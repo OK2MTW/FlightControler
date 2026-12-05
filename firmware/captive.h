@@ -7,10 +7,12 @@
 // WiFi a Web UI").
 //
 // DNS: malý vlastní server na UDP 53 (bez vlastního tasku - obsluhuje se
-// neblokujícím čtením z web tasku, captivePoll()). Na KAŽDÝ dotaz typu A
-// odpoví 192.168.4.1 (TTL 10 s) - díky tomu funguje jméno
-// flightcontroler.lan a testy připojení telefonů/PC (connectivitycheck.
-// gstatic.com, captive.apple.com, msftconnecttest.com...) míří na modul.
+// neblokujícím čtením z web tasku, captivePoll()). Na dotaz typu A pro
+// flightcontroler.lan a hostitele testů připojení (connectivitycheck.
+// gstatic.com, captive.apple.com, msftconnecttest.com... - seznam
+// DNS_NAMES v captive.cpp) odpoví 192.168.4.1 (TTL 10 s). Ostatní jména
+// dostanou prázdnou odpověď - aplikace v telefonu pak nezkouší HTTPS na
+// modul a nezabírají jediný TLS slot.
 //
 // Captive portal: na testy připojení (HTTP, port 80) modul napoprvé
 // odpoví přesměrováním na úvodní stránku /portal - telefon sám otevře

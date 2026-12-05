@@ -21,6 +21,50 @@ static uint8_t g_acceptedNext = 0;
 // ---------------------------------------------------------------------
 // DNS
 // ---------------------------------------------------------------------
+// Na adresu modulu se preklada JEN nase jmeno a hostitele testu pripojeni.
+// Ostatni jmena dostanou prazdnou odpoved: kdyby se prekladalo vse, aplikace
+// v telefonu (Gmail, Google sluzby...) by zkousely HTTPS na modul - kazdy
+// takovy pokus stoji TLS relaci (~45 kB) a blokuje jediny TLS slot
+// (namereno: stovky odmitnutych handshaku -0x7780, heap min 32 kB).
+static const char *const DNS_NAMES[] = {
+    AP_HOSTNAME,
+    "connectivitycheck.gstatic.com", "connectivitycheck.android.com", // Android
+    "clients1.google.com", "clients3.google.com", "www.gstatic.com",
+    "play.googleapis.com",
+    "connect.rom.miui.com", "connectivitycheck.platform.hicloud.com", // Xiaomi, Huawei
+    "captive.apple.com", "www.apple.com", "www.appleiphonecell.com",  // iOS, macOS
+    "www.msftconnecttest.com", "ipv6.msftconnecttest.com",            // Windows
+    "www.msftncsi.com",
+    "detectportal.firefox.com",                                       // Firefox
+    "nmcheck.gnome.org", "network-test.debian.org",                   // Linux
+};
+
+// QNAME z dotazu (od offsetu 12) -> "a.b.c" malymi pismeny; false = nelze
+static bool dnsQueryName(const uint8_t *buf, int n, char *out, size_t outLen) {
+    int pos = 12;
+    size_t o = 0;
+    while (pos < n && buf[pos] != 0) {
+        uint8_t l = buf[pos++];
+        if ((l & 0xC0) != 0 || pos + l > n) return false;
+        if (o != 0) { if (o + 1 >= outLen) return false; out[o++] = '.'; }
+        for (uint8_t k = 0; k < l; k++) {
+            if (o + 1 >= outLen) return false;
+            char c = (char)buf[pos + k];
+            out[o++] = (c >= 'A' && c <= 'Z') ? (char)(c + 32) : c;
+        }
+        pos += l;
+    }
+    out[o] = 0;
+    return true;
+}
+
+static bool dnsIsOurName(const char *name) {
+    for (size_t i = 0; i < sizeof(DNS_NAMES) / sizeof(DNS_NAMES[0]); i++) {
+        if (strcmp(name, DNS_NAMES[i]) == 0) return true;
+    }
+    return false;
+}
+
 void captiveBegin() {
     g_dnsSock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     if (g_dnsSock < 0) {
@@ -64,6 +108,8 @@ void captivePoll() {
         uint16_t qtype = (g_dnsBuf[pos + 1] << 8) | g_dnsBuf[pos + 2];
         uint16_t qclass = (g_dnsBuf[pos + 3] << 8) | g_dnsBuf[pos + 4];
         int qEnd = pos + 5;
+        char qname[80];
+        bool ours = dnsQueryName(g_dnsBuf, n, qname, sizeof(qname)) && dnsIsOurName(qname);
 
         // odpoved = hlavicka + otazka (+ odpoved pro typ A)
         g_dnsBuf[2] = 0x84 | (g_dnsBuf[2] & 0x01); // QR=1, AA=1, zachovat RD
@@ -72,7 +118,7 @@ void captivePoll() {
         g_dnsBuf[8] = 0; g_dnsBuf[9] = 0;           // NSCOUNT
         g_dnsBuf[10] = 0; g_dnsBuf[11] = 0;         // ARCOUNT
         int len = qEnd;
-        if (qtype == 1 && qclass == 1 && qEnd + 16 <= (int)sizeof(g_dnsBuf)) {
+        if (ours && qtype == 1 && qclass == 1 && qEnd + 16 <= (int)sizeof(g_dnsBuf)) {
             g_dnsBuf[7] = 1;
             const uint8_t ans[16] = {
                 0xC0, 0x0C,                 // jmeno = ukazatel na otazku
@@ -84,8 +130,8 @@ void captivePoll() {
             memcpy(g_dnsBuf + qEnd, ans, sizeof(ans));
             len += sizeof(ans);
         }
-        // AAAA a ostatni typy: prazdna odpoved (NOERROR bez zaznamu) - klient
-        // hned pouzije IPv4, nečeká na timeout
+        // AAAA, ostatni typy a cizi jmena: prazdna odpoved (NOERROR bez
+        // zaznamu) - klient to hned vzda / pouzije IPv4, neceka na timeout
         sendto(g_dnsSock, g_dnsBuf, len, 0, (struct sockaddr *)&from, fromLen);
     }
 }
