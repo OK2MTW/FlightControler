@@ -1,18 +1,22 @@
 #include "webui.h"
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WebServer.h>
+#include <esp_http_server.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <ArduinoJson.h>
-#include "html_page.h"
+#include "web_assets.h"
 #include "settings.h"
 #include "shared_state.h"
 #include "crsf.h"
 #include <atomic>
 
-static WebServer server(80);
+// ESP-IDF esp_http_server (misto Arduino WebServer) - bezi ve vlastnim
+// tasku s nizkou prioritou (viz webUiBegin), umi soubezna spojeni a je
+// zakladem pro HTTPS (esp_https_server, stejne API handleru).
+static httpd_handle_t g_httpServer = nullptr;
+static std::atomic<uint32_t> g_restartAtMs{0}; // 0 = zadny planovany restart (po OTA)
 
 static void settingsToJson(const Settings &s, JsonDocument &doc) {
     for (size_t i = 0; i < PARAM_TABLE_COUNT; i++) {
@@ -112,30 +116,87 @@ static void settingsFromJson(const JsonDocument &doc, Settings &s) {
     if (!doc["ep_max_ru"].isNull()) s.cal.endpointMax[AXIS_RUDDER] = percentToCrsf(doc["ep_max_ru"].as<int>());
 }
 
-static void handleRoot() {
-    server.send_P(200, "text/html", INDEX_HTML);
+// ---------------------------------------------------------------------
+// Pomocne funkce pro esp_http_server
+// ---------------------------------------------------------------------
+
+// Nacte cele telo pozadavku (JSON z web UI) do 'out'. Odmitne prazdne a
+// prilis velke telo (ochrana RAM - nastaveni ma ~2 kB).
+static bool readBody(httpd_req_t *req, String &out, size_t maxLen = 4096) {
+    size_t len = req->content_len;
+    if (len == 0 || len > maxLen) return false;
+    out = "";
+    out.reserve(len);
+    char buf[512];
+    size_t got = 0;
+    int timeouts = 0;
+    while (got < len) {
+        size_t want = len - got;
+        if (want > sizeof(buf)) want = sizeof(buf);
+        int r = httpd_req_recv(req, buf, want);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 3) continue;
+        if (r <= 0) return false;
+        out.concat(buf, (unsigned int)r);
+        got += (size_t)r;
+    }
+    return true;
 }
 
-static void handleGetSettings() {
+static esp_err_t sendText(httpd_req_t *req, const char *status, const char *type, const char *body, size_t len) {
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_type(req, type);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, body, len);
+}
+
+static esp_err_t sendJson(httpd_req_t *req, const JsonDocument &doc) {
+    String out;
+    serializeJson(doc, out);
+    return sendText(req, "200 OK", "application/json", out.c_str(), out.length());
+}
+
+static esp_err_t sendJsonRaw(httpd_req_t *req, const char *status, const char *json) {
+    return sendText(req, status, "application/json", json, strlen(json));
+}
+
+// Nacte JSON telo pozadavku; pri chybe rovnou odpovi 400 a vrati false.
+static bool readJsonBody(httpd_req_t *req, JsonDocument &doc) {
+    String body;
+    if (!readBody(req, body) || deserializeJson(doc, body)) {
+        sendJsonRaw(req, "400 Bad Request", "{\"error\":\"bad json\"}");
+        return false;
+    }
+    return true;
+}
+
+// ---------------------------------------------------------------------
+// Handlery
+// ---------------------------------------------------------------------
+
+// Staticke soubory web UI (firmware/web/ -> web_assets.h, gzip).
+static esp_err_t handleAsset(httpd_req_t *req) {
+    sharedNoteWebActivity();
+    const WebAsset *a = (const WebAsset *)req->user_ctx;
+    httpd_resp_set_type(req, a->mime);
+    httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
+    // no-cache = prohlizec si soubor muze drzet, ale pred pouzitim se zepta
+    // (po aktualizaci FW se stranka hned zmeni)
+    httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+    return httpd_resp_send(req, (const char *)a->gz, a->gzLen);
+}
+
+static esp_err_t handleGetSettings(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
     Settings s = sharedSettingsGetApplied();
     settingsToJson(s, doc);
-    String out;
-    serializeJson(doc, out);
-    server.send(200, "application/json", out);
+    return sendJson(req, doc);
 }
 
-static void handlePostSettings() {
-    if (!server.hasArg("plain")) {
-        server.send(400, "application/json", "{}");
-        return;
-    }
+static esp_err_t handlePostSettings(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
-    DeserializationError err = deserializeJson(doc, server.arg("plain"));
-    if (err) {
-        server.send(400, "application/json", "{\"error\":\"bad json\"}");
-        return;
-    }
+    if (!readJsonBody(req, doc)) return ESP_OK;
     Settings s = sharedSettingsGetApplied();
     settingsFromJson(doc, s);
     settingsClampAll(s);
@@ -144,24 +205,22 @@ static void handlePostSettings() {
 
     JsonDocument out;
     settingsToJson(s, out);
-    String outStr;
-    serializeJson(out, outStr);
-    server.send(200, "application/json", outStr);
+    return sendJson(req, out);
 }
 
-static void handleGetParamLimits() {
+static esp_err_t handleGetParamLimits(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
     for (size_t i = 0; i < PARAM_TABLE_COUNT; i++) {
         JsonArray a = doc[PARAM_TABLE[i].key].to<JsonArray>();
         a.add(PARAM_TABLE[i].minVal);
         a.add(PARAM_TABLE[i].maxVal);
     }
-    String out;
-    serializeJson(doc, out);
-    server.send(200, "application/json", out);
+    return sendJson(req, doc);
 }
 
-static void handleGetTelemetry() {
+static esp_err_t handleGetTelemetry(httpd_req_t *req) {
+    sharedNoteWebActivity();
     TelemetrySnapshot t = sharedStateRead();
     JsonDocument doc;
     doc["rollDeg"] = t.rollDeg;
@@ -209,21 +268,13 @@ static void handleGetTelemetry() {
     // sleduje se kvuli rezerve pro HTTPS/TLS spojeni a dalsi funkce
     doc["heapFree"] = (uint32_t)ESP.getFreeHeap();
     doc["heapMin"] = (uint32_t)ESP.getMinFreeHeap();
-    String out;
-    serializeJson(doc, out);
-    server.send(200, "application/json", out);
+    return sendJson(req, doc);
 }
 
-static void handlePostAction() {
-    if (!server.hasArg("plain")) {
-        server.send(400, "application/json", "{}");
-        return;
-    }
+static esp_err_t handlePostAction(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
-    if (deserializeJson(doc, server.arg("plain"))) {
-        server.send(400, "application/json", "{}");
-        return;
-    }
+    if (!readJsonBody(req, doc)) return ESP_OK;
     String action = doc["action"].as<String>();
     if (action == "start_accel_cal") sharedRequestAction(ACTION_START_ACCEL_CAL);
     else if (action == "accel_cal_capture") sharedRequestAction(ACTION_ACCEL_CAL_CAPTURE_STEP);
@@ -238,19 +289,13 @@ static void handlePostAction() {
     else if (action == "gimbal_cal_cancel") sharedRequestAction(ACTION_GIMBAL_CAL_CANCEL);
     else if (action == "wifi_keep_on") sharedSetWifiKeepOn(true);
     else if (action == "wifi_keep_off") sharedSetWifiKeepOn(false);
-    server.send(200, "application/json", "{\"ok\":true}");
+    return sendJsonRaw(req, "200 OK", "{\"ok\":true}");
 }
 
-static void handlePostServoTest() {
-    if (!server.hasArg("plain")) {
-        server.send(400, "application/json", "{}");
-        return;
-    }
+static esp_err_t handlePostServoTest(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
-    if (deserializeJson(doc, server.arg("plain"))) {
-        server.send(400, "application/json", "{}");
-        return;
-    }
+    if (!readJsonBody(req, doc)) return ESP_OK;
     ServoTestCommand cmd;
     cmd.active = doc["active"] | false;
     cmd.aileronL = (int16_t)(doc["aileronL"] | 0);
@@ -258,62 +303,11 @@ static void handlePostServoTest() {
     cmd.elevator = (int16_t)(doc["elevator"] | 0);
     cmd.rudder = (int16_t)(doc["rudder"] | 0);
     sharedServoTestSet(cmd);
-    server.send(200, "application/json", "{\"ok\":true}");
+    return sendJsonRaw(req, "200 OK", "{\"ok\":true}");
 }
 
-static bool otaHasError = false;
-// Cteno z RT tasku (viz webUiOtaInProgress()/firmware.ino) - dokud OTA
-// prenos bezi, WiFi se NESMI automaticky vypnout (5min casovac ani
-// throttle>15%), jinak by se prenos uprostred prerusil (presne toto
-// hlasil pilot jako "Chyba přenosu" - viz README-status.md).
-static std::atomic<bool> otaInProgress{false};
-
-static uint32_t otaBytesTotal = 0;
-
-static void handleOtaUpload() {
-    HTTPUpload &upload = server.upload();
-    if (upload.status == UPLOAD_FILE_START) {
-        otaInProgress.store(true);
-        otaHasError = false;
-        otaBytesTotal = 0;
-        // U_FLASH aktualizuje hlavní firmware oblast (ne filesystem).
-        bool beginOk = Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH);
-        if (!beginOk) otaHasError = true;
-        Serial.printf("[ota] START jmeno=%s begin=%d heap=%u\n",
-                      upload.filename.c_str(), beginOk, (unsigned)ESP.getFreeHeap());
-    } else if (upload.status == UPLOAD_FILE_WRITE) {
-        uint32_t beforeTotal = otaBytesTotal;
-        if (!otaHasError) {
-            size_t written = Update.write(upload.buf, upload.currentSize);
-            otaBytesTotal += written;
-            if (written != upload.currentSize) {
-                otaHasError = true;
-                Serial.printf("[ota] WRITE chyba: zapsano %u z %u, celkem %u, err=%s\n",
-                              (unsigned)written, (unsigned)upload.currentSize,
-                              (unsigned)otaBytesTotal, Update.errorString());
-            }
-        }
-        // priblizny progress log kazdych ~64KB (bez ohledu na presnou velikost chunku)
-        if ((beforeTotal / 65536) != (otaBytesTotal / 65536)) {
-            Serial.printf("[ota] prubeh: %u B, heap=%u\n", (unsigned)otaBytesTotal, (unsigned)ESP.getFreeHeap());
-        }
-    } else if (upload.status == UPLOAD_FILE_END) {
-        bool endOk = otaHasError ? false : Update.end(true);
-        if (!otaHasError && !endOk) otaHasError = true;
-        Serial.printf("[ota] END celkem=%u endOk=%d err=%s\n",
-                      (unsigned)otaBytesTotal, endOk, Update.errorString());
-        otaInProgress.store(false);
-    } else if (upload.status == UPLOAD_FILE_ABORTED) {
-        Update.end(false);
-        otaHasError = true;
-        Serial.printf("[ota] ABORTED celkem=%u\n", (unsigned)otaBytesTotal);
-        otaInProgress.store(false);
-    }
-}
-
-bool webUiOtaInProgress() { return otaInProgress.load(); }
-
-static void handleGetVersion() {
+static esp_err_t handleGetVersion(httpd_req_t *req) {
+    sharedNoteWebActivity();
     JsonDocument doc;
     doc["build"] = FW_BUILD_INFO;
     // Oddil, ze ktereho firmware bezi (app0/app1) - kazda uspesna OTA
@@ -325,21 +319,95 @@ static void handleGetVersion() {
     char chipId[7];
     snprintf(chipId, sizeof(chipId), "%06llX", (unsigned long long)(ESP.getEfuseMac() >> 24) & 0xFFFFFF);
     doc["chipId"] = chipId;
-    String out;
-    serializeJson(doc, out);
-    server.send(200, "application/json", out);
+    return sendJson(req, doc);
 }
 
-static void handleOtaResult() {
-    if (otaHasError) {
-        server.send(500, "text/plain", String("Chyba OTA: ") + Update.errorString());
-    } else {
-        server.send(200, "text/plain", "OK - restartuji...");
-        delay(200);
-        ESP.restart();
+// ---------------------------------------------------------------------
+// OTA aktualizace firmware - telo pozadavku je primo binarni obraz
+// aplikace (build/ota/*.bin), zadny multipart formular. Zapisuje se
+// prubezne po 4 kB do neaktivniho oddilu (app0/app1), po overeni
+// (Update.end) se prepne bootovaci oddil a modul se restartuje.
+// ---------------------------------------------------------------------
+
+// Cteno z RT tasku (viz webUiOtaInProgress()/firmware.ino) - dokud OTA
+// prenos bezi, WiFi se NESMI automaticky vypnout (5min casovac ani
+// throttle>15%), jinak by se prenos uprostred prerusil.
+static std::atomic<bool> otaInProgress{false};
+
+bool webUiOtaInProgress() { return otaInProgress.load(); }
+
+static esp_err_t otaFail(httpd_req_t *req, uint8_t *buf, const String &msg) {
+    if (buf) free(buf);
+    Update.abort();
+    otaInProgress.store(false);
+    Serial.printf("[ota] CHYBA: %s\n", msg.c_str());
+    String body = "Chyba OTA: " + msg;
+    sendText(req, "500 Internal Server Error", "text/plain; charset=utf-8", body.c_str(), body.length());
+    return ESP_FAIL; // zavrit spojeni - zbytek tela uz necteme
+}
+
+static esp_err_t handleOta(httpd_req_t *req) {
+    sharedNoteWebActivity();
+    const size_t total = req->content_len;
+    const esp_partition_t *target = esp_ota_get_next_update_partition(nullptr);
+    char fileName[64] = "?";
+    httpd_req_get_hdr_value_str(req, "X-File-Name", fileName, sizeof(fileName));
+
+    if (!target) return otaFail(req, nullptr, "nenalezen OTA oddil (spatna tabulka oddilu?)");
+    if (total == 0 || total > target->size) {
+        return otaFail(req, nullptr, String("neplatna velikost souboru ") + total + " B (max " + target->size +
+                                         " B) - .merged.bin je jen pro USB, pro web pouzijte build/ota/*.bin");
     }
+
+    otaInProgress.store(true);
+    Serial.printf("[ota] START jmeno=%s velikost=%u cil=%s heap=%u\n", fileName, (unsigned)total,
+                  target->label, (unsigned)ESP.getFreeHeap());
+    if (!Update.begin(total, U_FLASH)) return otaFail(req, nullptr, String("Update.begin: ") + Update.errorString());
+
+    const size_t BUF_SIZE = 4096;
+    uint8_t *buf = (uint8_t *)malloc(BUF_SIZE);
+    if (!buf) return otaFail(req, nullptr, "malo pameti (buffer)");
+
+    size_t got = 0;
+    int timeouts = 0;
+    while (got < total) {
+        size_t want = total - got;
+        if (want > BUF_SIZE) want = BUF_SIZE;
+        int r = httpd_req_recv(req, (char *)buf, want);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+            if (++timeouts > 3) return otaFail(req, buf, String("vyprsel cas prijmu po ") + got + " B");
+            continue;
+        }
+        if (r <= 0) return otaFail(req, buf, String("spojeni preruseno po ") + got + " B");
+        timeouts = 0;
+        if (got == 0 && buf[0] != 0xE9) return otaFail(req, buf, "soubor neni firmware ESP32 (chybi hlavicka 0xE9)");
+        if (Update.write(buf, (size_t)r) != (size_t)r) {
+            return otaFail(req, buf, String("zapis do flash po ") + got + " B: " + Update.errorString());
+        }
+        if ((got / 65536) != ((got + r) / 65536)) {
+            Serial.printf("[ota] prubeh: %u B, heap=%u\n", (unsigned)(got + r), (unsigned)ESP.getFreeHeap());
+        }
+        got += (size_t)r;
+    }
+    free(buf);
+
+    if (!Update.end(true)) {
+        otaInProgress.store(false);
+        Serial.printf("[ota] END chyba overeni: %s\n", Update.errorString());
+        String body = String("Chyba OTA: overeni obrazu selhalo - ") + Update.errorString();
+        return sendText(req, "500 Internal Server Error", "text/plain; charset=utf-8", body.c_str(), body.length());
+    }
+    Serial.printf("[ota] END celkem=%u OK, restart za 0.5 s\n", (unsigned)got);
+    // Restart az z webUiHandle() (web task), ne tady - odpoved musi
+    // nejdriv odejit k prohlizeci. otaInProgress zustava true az do
+    // restartu, aby RT task mezitim nevypnul WiFi.
+    g_restartAtMs.store(millis() + 500);
+    return sendJsonRaw(req, "200 OK", "{\"ok\":true,\"msg\":\"OK - restartuji...\"}");
 }
 
+// ---------------------------------------------------------------------
+// WiFi AP
+// ---------------------------------------------------------------------
 static char g_apSsid[32];
 static bool g_radioEnabled = true;
 
@@ -360,8 +428,18 @@ void webUiSetRadioEnabled(bool enable) {
     } else {
         WiFi.softAPdisconnect(true);
         WiFi.mode(WIFI_OFF);
-        Serial.println("[web] WiFi AP vypnuto (5 min od startu nebo throttle > 15 %)");
+        Serial.println("[web] WiFi AP vypnuto (5 min bez aktivity web UI nebo throttle > 15 %)");
     }
+}
+
+static void registerUri(const char *uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t *), void *ctx = nullptr) {
+    httpd_uri_t u = {};
+    u.uri = uri;
+    u.method = method;
+    u.handler = handler;
+    u.user_ctx = ctx;
+    esp_err_t err = httpd_register_uri_handler(g_httpServer, &u);
+    if (err != ESP_OK) Serial.printf("[web] registrace %s selhala: %s\n", uri, esp_err_to_name(err));
 }
 
 void webUiBegin() {
@@ -369,18 +447,40 @@ void webUiBegin() {
     snprintf(g_apSsid, sizeof(g_apSsid), "FlightStabilizer-%04X", (unsigned)chipSuffix);
     startApRadio();
 
-    server.on("/", HTTP_GET, handleRoot);
-    server.on("/api/settings", HTTP_GET, handleGetSettings);
-    server.on("/api/settings", HTTP_POST, handlePostSettings);
-    server.on("/api/param_limits", HTTP_GET, handleGetParamLimits);
-    server.on("/api/telemetry", HTTP_GET, handleGetTelemetry);
-    server.on("/api/action", HTTP_POST, handlePostAction);
-    server.on("/api/servotest", HTTP_POST, handlePostServoTest);
-    server.on("/api/version", HTTP_GET, handleGetVersion);
-    server.on("/api/ota", HTTP_POST, handleOtaResult, handleOtaUpload);
-    server.begin();
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.server_port = 80;
+    cfg.ctrl_port = 32768;          // HTTPS server (faze 3) dostane jiny ctrl_port
+    cfg.task_priority = 1;          // stejne jako web task - NIKDY nad RT smyckou (priorita 5)
+    cfg.stack_size = 8192;          // ArduinoJson dokumenty + OTA
+    cfg.max_uri_handlers = 32;
+    cfg.max_open_sockets = 5;
+    cfg.lru_purge_enable = true;    // pri plnem poctu spojeni zavrit nejstarsi (prohlizece otviraji vic spojeni)
+    cfg.recv_wait_timeout = 10;     // s - OTA pres slabsi WiFi
+    cfg.send_wait_timeout = 10;
+    esp_err_t err = httpd_start(&g_httpServer, &cfg);
+    Serial.printf("[web] httpd start port %u: %s\n", (unsigned)cfg.server_port, esp_err_to_name(err));
+    if (err != ESP_OK) return;
+
+    for (size_t i = 0; i < WEB_ASSETS_COUNT; i++) {
+        registerUri(WEB_ASSETS[i].path, HTTP_GET, handleAsset, (void *)&WEB_ASSETS[i]);
+    }
+    registerUri("/api/settings", HTTP_GET, handleGetSettings);
+    registerUri("/api/settings", HTTP_POST, handlePostSettings);
+    registerUri("/api/param_limits", HTTP_GET, handleGetParamLimits);
+    registerUri("/api/telemetry", HTTP_GET, handleGetTelemetry);
+    registerUri("/api/action", HTTP_POST, handlePostAction);
+    registerUri("/api/servotest", HTTP_POST, handlePostServoTest);
+    registerUri("/api/version", HTTP_GET, handleGetVersion);
+    registerUri("/api/ota", HTTP_POST, handleOta);
 }
 
 void webUiHandle() {
-    server.handleClient();
+    // Pozadavky obsluhuje vlastni task esp_http_server - tady jen
+    // naplanovany restart po uspesne OTA aktualizaci (odpoved uz odesla).
+    uint32_t at = g_restartAtMs.load();
+    if (at != 0 && (int32_t)(millis() - at) >= 0) {
+        Serial.println("[web] restart po OTA aktualizaci");
+        Serial.flush();
+        ESP.restart();
+    }
 }

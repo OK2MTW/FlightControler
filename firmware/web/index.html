@@ -1,10 +1,4 @@
-#pragma once
-#include <Arduino.h>
-
-// Mobilně optimalizované web UI (jedna stránka, vanilla JS, žádné
-// externí závislosti - CDN by v AP režimu bez internetu stejně nešlo
-// načíst). Viz docs/functional-spec.md - "Web UI".
-const char INDEX_HTML[] PROGMEM = R"HTMLPAGE(<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="cs">
 <head>
 <meta charset="utf-8">
@@ -741,10 +735,12 @@ function startAccelWizardUi(){
 $('#ota-upload').addEventListener('click',()=>{
   const f=$('#ota-file').files[0];
   if(!f){$('#ota-status').textContent='Vyberte soubor .bin';return;}
-  const fd=new FormData(); fd.append('firmware',f);
+  if(f.size>2031616||/merged/i.test(f.name)){$('#ota-status').textContent='Tento soubor není pro web (kompletní obraz .merged.bin je jen pro USB). Použijte build/ota/FlightControler-….bin.';return;}
   const before={partition:($('#ota-partition').textContent||'').split(' ')[0]};
   const xhr=new XMLHttpRequest();
   xhr.open('POST','/api/ota');
+  xhr.setRequestHeader('Content-Type','application/octet-stream');
+  xhr.setRequestHeader('X-File-Name',encodeURIComponent(f.name).slice(0,60));
   xhr.timeout=120000;
   xhr.upload.addEventListener('progress',(e)=>{
     if(e.lengthComputable){
@@ -755,8 +751,8 @@ $('#ota-upload').addEventListener('click',()=>{
     }
   });
   xhr.addEventListener('load',()=>{
-    $('#ota-status').textContent='HTTP '+xhr.status+': '+xhr.responseText;
-    if(xhr.status===200) otaWaitForReboot(before);
+    if(xhr.status===200){$('#ota-status').textContent='Nahráno a ověřeno, modul se restartuje...'; otaWaitForReboot(before);}
+    else $('#ota-status').textContent='HTTP '+xhr.status+': '+xhr.responseText;
   });
   xhr.addEventListener('error',()=>{
     $('#ota-status').textContent='Chyba přenosu (spojení přerušeno) - zkuste znovu, případně blíž k modulu.';
@@ -768,9 +764,8 @@ $('#ota-upload').addEventListener('click',()=>{
     $('#ota-status').textContent='Přenos zrušen.';
   });
   $('#ota-status').textContent='Nahrávám... 0%';
-  xhr.send(fd);
+  xhr.send(f); // binární obraz přímo jako tělo požadavku (žádný multipart)
 });
 </script>
 </body>
 </html>
-)HTMLPAGE";

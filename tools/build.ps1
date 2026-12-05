@@ -27,6 +27,8 @@ $sketch = Join-Path $root "firmware"
 # no_fs = 2x 1984 kB aplikace (OTA), bez souboroveho systemu - viz docs/build.md
 $fqbn = "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=no_fs"
 
+& (Join-Path $PSScriptRoot "gen_web_assets.ps1")
+
 & $cli --config-file $cfg compile --fqbn $fqbn --output-dir $out $sketch
 if ($LASTEXITCODE -ne 0) { throw "Kompilace selhala" }
 

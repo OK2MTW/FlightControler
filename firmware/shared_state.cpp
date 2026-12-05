@@ -1,4 +1,5 @@
 #include "shared_state.h"
+#include <Arduino.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <atomic>
@@ -117,3 +118,7 @@ bool sharedGetWifiShouldBeOff() { return g_wifiShouldBeOff.load(); }
 
 void sharedSetWifiKeepOn(bool keep) { g_wifiKeepOn.store(keep); }
 bool sharedGetWifiKeepOn() { return g_wifiKeepOn.load(); }
+
+static std::atomic<uint32_t> g_lastWebActivityMs{0};
+void sharedNoteWebActivity() { g_lastWebActivityMs.store(millis()); }
+uint32_t sharedGetLastWebActivityMs() { return g_lastWebActivityMs.load(); }

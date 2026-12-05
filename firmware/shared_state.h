@@ -128,3 +128,11 @@ bool sharedGetWifiShouldBeOff();         // web task
 // zapomenuté WiFi za letu.
 void sharedSetWifiKeepOn(bool keep);    // web task
 bool sharedGetWifiKeepOn();             // RT task
+
+// Poslední aktivita ve web UI (millis() posledního API požadavku, 0 = od
+// startu žádná). 5minutový časovač automatického vypnutí WiFi se počítá
+// od tohoto okamžiku (resp. od startu), ne jen od startu - dokud je web UI
+// otevřené (dotazuje se na telemetrii), WiFi se po 5 min nevypne. Vypnutí
+// při throttle > 15 % platí beze změny (viz firmware.ino krok 6b).
+void sharedNoteWebActivity();           // web task (každý API požadavek)
+uint32_t sharedGetLastWebActivityMs();  // RT task

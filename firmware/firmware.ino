@@ -385,7 +385,14 @@ static void rtTaskFunc(void *) {
             static uint32_t throttleHighSinceMs = 0; // 0 = throttle pod prahem
             bool suppressAutoOff = gimbalCalWizard.active() || webUiOtaInProgress() || sharedGetWifiKeepOn();
             if (!wifiOffLatched) {
-                bool timeExpired = !suppressAutoOff && nowMs >= WIFI_AUTO_OFF_MS;
+                // 5 min od startu NEBO od poslední aktivity ve web UI (co je
+                // později) - otevřené web UI se dotazuje na telemetrii, takže
+                // při práci na zemi WiFi "pod rukama" nezmizí.
+                uint32_t idleSinceMs = sharedGetLastWebActivityMs(); // 0 = od startu žádná aktivita
+                // (web task může aktivitu zapsat až po přečtení nowMs - pak by
+                // rozdíl podtekl na obří číslo, proto ochrana idleSinceMs > nowMs)
+                bool timeExpired = !suppressAutoOff && idleSinceMs <= nowMs &&
+                                   (nowMs - idleSinceMs) >= WIFI_AUTO_OFF_MS;
                 // throttle musí být nad prahem souvisle WIFI_AUTO_OFF_THROTTLE_HOLD_MS
                 // při platném spojení - krátký zákmit (např. hned po startu
                 // přijímače) WiFi neshodí
