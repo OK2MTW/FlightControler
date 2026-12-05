@@ -112,6 +112,11 @@ static void initReceiverUart(RxProtocol proto) {
         SerialRx.begin(SBUS_BAUDRATE, SERIAL_8E2, PIN_UART_ELRS_RX, PIN_UART_ELRS_TX, true);
         sbusParser.reset();
     } else {
+        // TX buffer pro telemetrii (vlastní + přeposlané od Matek rámce) -
+        // zápis se bez volného místa zahodí, RT smyčka nečeká (telemetry.h).
+        // Jde nastavit jen před prvním begin() - při změně protokolu za
+        // běhu core jen zaloguje chybu a buffer zůstane.
+        SerialRx.setTxBufferSize(512);
         SerialRx.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_UART_ELRS_RX, PIN_UART_ELRS_TX);
         elrsParser.reset();
     }
@@ -171,8 +176,6 @@ static void rtTaskFunc(void *) {
     Serial.println("[rt] receiver uart ready, entering loop");
 
     uint32_t lastLoopMs = 0;
-    uint32_t lastTelemetryAttitudeMs = 0;
-    uint32_t lastTelemetryBaroMs = 0;
     uint32_t lastMagReadMs = 0;
     uint32_t loopCount = 0;
 
@@ -350,12 +353,9 @@ static void rtTaskFunc(void *) {
                     parseMatekBattery(matekTelemetryParser.payload(), matekTelemetryParser.payloadLen(), nowMs);
                 }
                 if (activeProtocol == RX_CRSF && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
-                    uint8_t telFrame[CRSF_MAX_FRAME_LEN];
-                    uint8_t telFrameLen = crsfBuildFrame(telFrame, CRSF_ADDR_FLIGHT_CONTROLLER,
-                                                          matekTelemetryParser.type(),
-                                                          matekTelemetryParser.payload(),
-                                                          matekTelemetryParser.payloadLen());
-                    if (telFrameLen > 0) SerialRx.write(telFrame, telFrameLen);
+                    // typ od Matek má přednost před vlastním rámcem stejného typu (telemetry.h)
+                    telemetryForward(SerialRx, matekTelemetryParser.type(), matekTelemetryParser.payload(),
+                                     matekTelemetryParser.payloadLen(), nowMs);
                 }
             }
         }
@@ -509,7 +509,7 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s)\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -518,20 +518,32 @@ static void rtTaskFunc(void *) {
                           (unsigned long)diagRxLinkStats, (int)sharedGetWifiKeepOn(),
                           (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
                           (unsigned long)webUiTlsSessionCount(), batteryVoltage(), matekBatt.voltageV,
-                          (matekBatt.lastMs != 0 && nowMs - matekBatt.lastMs < MATEK_BATT_STALE_MS) ? "ok" : "stale");
+                          (matekBatt.lastMs != 0 && nowMs - matekBatt.lastMs < MATEK_BATT_STALE_MS) ? "ok" : "stale",
+                          (unsigned long)telemetryStats().ownFrames, (unsigned long)telemetryStats().fwdFrames,
+                          (unsigned long)telemetryStats().dropped, (unsigned long)telemetryStats().suppressed);
         }
 
-        // 10) telemetrie zpět k přijímači - jen v CRSF režimu (SBUS je jednosměrný)
+        // 10) vlastní telemetrie zpět k přijímači - jen v CRSF režimu (SBUS
+        // je jednosměrný). Vše, co modul měří a má zapnuté; nekoliduje s
+        // rámci od Matek (krok 5b) - viz telemetry.h.
         if (activeProtocol == RX_CRSF) {
-            if (nowMs - lastTelemetryAttitudeMs >= (1000 / TELEMETRY_ATTITUDE_HZ)) {
-                lastTelemetryAttitudeMs = nowMs;
-                telemetrySendAttitude(SerialRx, ahrs.state().rollDeg, ahrs.state().pitchDeg);
-            }
-            uint32_t baroPeriodMs = 1000 / (g_settings.baroRateHz ? g_settings.baroRateHz : 1);
-            if (nowMs - lastTelemetryBaroMs >= baroPeriodMs) {
-                lastTelemetryBaroMs = nowMs;
-                telemetrySendBaroAltitude(SerialRx, altitudeTracker.altitudeM(), altitudeTracker.climbRateMs());
-            }
+            TelemetryInputs ti;
+            ti.imuOk = imuOk;
+            ti.rollDeg = ahrs.state().rollDeg;
+            ti.pitchDeg = ahrs.state().pitchDeg;
+            // kurz z kompasu jen jako informace a jen zkalibrovaný (jinak yaw=0)
+            ti.headingValid = hmc5883l.ok() && ahrs.state().headingValid && g_settings.cal.magValid;
+            ti.headingDeg = ahrs.state().headingDeg;
+            ti.baroOk = altitudeTracker.valid();
+            ti.altitudeM = altitudeTracker.altitudeM();
+            ti.climbRateMs = altitudeTracker.climbRateMs();
+            ti.baroRateHz = g_settings.baroRateHz;
+            ti.battActive = batteryActive();
+            ti.battVoltage = batteryVoltage();
+            ti.linkOk = linkOk;
+            ti.sysState = (uint8_t)sysState;
+            ti.flightMode = flightMode;
+            telemetryUpdate(SerialRx, ti, nowMs);
         }
 
         // 11) stavová LED (WS2812, GPIO10) - viz status_led.h pro prioritu barev.
@@ -570,7 +582,7 @@ static void rtTaskFunc(void *) {
         snap.matekBattRemainingPct = matekBatt.remainingPct;
         snap.imuOk = imuOk;
         snap.baroOk = baroOk;
-        snap.magOk = magOk;
+        snap.magOk = hmc5883l.ok(); // false i po opakovaném selhání čtení za běhu
         snap.i2cHealthy = i2cBusHealthy();
         snap.crsfLinkOk = linkOk;
         snap.crsfFrameIntervalMs = rateTracker.avgIntervalMs();

@@ -19,14 +19,14 @@ magnetometru a GPS.
   accel-odvozeným gravitačním vektorem (dlouhodobá reference proti
   driftu) – stejný princip jako INAV/Betaflight IMU fusion pro ANGLE
   mode.
-- **Yaw**: HMC5883L je fyzicky přítomný, ale v tomto prototypu se
-  používá jen jako **informativní telemetrie** (heading), ne pro
-  regulaci - chybí hard/soft-iron kalibrace kompasu. Rudder stabilizace
-  proto zůstává **rate-damping** – tlumení nechtěné rotace kolem
-  svislé osy pomocí gyro Z osy, ne heading-hold. Odpovídá principu
-  jednoduchých "tail gyro" stabilizátorů (běžné u RC vrtulníků/letadel
-  bez použitého kompasu), ne navigaci ArduPilotu. Přechod na
-  heading-hold je možné budoucí rozšíření, až bude kompas kalibrovaný.
+- **Yaw**: HMC5883L se používá **jen jako informativní telemetrie**
+  (kurz), nikdy pro regulaci – rozhodnutí uživatele: kompas je citlivý
+  na elektrické/magnetické rušení (motor, kabely), stabilizace na něm
+  nesmí záviset. Rudder stabilizace je **rate-damping** – tlumení
+  nechtěné rotace kolem svislé osy pomocí gyro Z osy, ne heading-hold.
+  Odpovídá principu jednoduchých "tail gyro" stabilizátorů. Kompas může
+  mít význam leda pro budoucí failsafe funkce (držení kurzu), ne pro
+  běžnou stabilizaci.
 
 ## I2C sběrnice ke GY-86 - neblokující čtení a auto-recovery
 

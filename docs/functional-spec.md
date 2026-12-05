@@ -56,12 +56,13 @@ Jediný 10-DOF modul na I2C sběrnici (400 kHz Fast Mode):
   (500 Hz), DLPF nastaven na 42 Hz nebo 20 Hz kvůli vibracím od motoru
   při vzletu (100 % PWM = nejhorší případ EMI/vibrací)
 - **HMC5883L** (0x1E) – kompas, přístupný přes I2C bypass mód MPU-6050
-  (bit BYPASS_EN v registru INT_PIN_CFG). Čte se 10–20 Hz. V tomto
-  prototypu jde zatím jen o **informativní telemetrii** (heading v
-  CRSF Attitude rámci) – **není zapojen do regulace rudder** (ta
-  zůstává rate-damping bez kompasu, viz algorithm.md), protože by
-  vyžadoval vlastní hard/soft-iron kalibraci, která zatím není součástí
-  specifikace.
+  (bit BYPASS_EN v registru INT_PIN_CFG). Čte se 15 Hz. Jde **jen o
+  informativní telemetrii** (kurz jako yaw v CRSF Attitude rámci, jen
+  po kalibraci kompasu) – **stabilizace ani rudder ho nepoužívají**
+  (rudder je rate-damping z gyra, viz algorithm.md). Rozhodnutí: kompas
+  je citlivý na rušení od motoru a kabelů, stabilizace na něm nesmí
+  záviset. Po 15 chybách čtení po sobě se kompas vyřadí (už se nečte,
+  web UI ho ukáže jako nefunkční).
 - **MS5611** (0x77/0x76) – barometr, neblokující stavový automat
   (konverze OSR4096 trvá ~9ms), čte se ~50 Hz. Nahrazuje dřívější
   BMP280 - zbytek chování (nulová referenční výška ze selfcheck,
@@ -340,19 +341,39 @@ nastavení mezi lety, aniž by bylo nutné modul odpojit od baterie).
 Existují DVA zdroje telemetrie, které se kombinují a posílají stejnou
 cestou (GPIO21) k přijímači:
 
-- **Vlastní telemetrie ESP32**:
-  - **Výška** (MS5611) – CRSF Barometric Altitude (0x09), perioda
-    1/5/10 Hz nastavitelná ve web UI (výchozí 5 Hz)
-  - **Orientace** (roll/pitch z IMU, heading z HMC5883L) – CRSF Attitude
-    (0x1E). Heading je informativní (bez hard/soft-iron kalibrace), do
-    regulace se nepoužívá.
+- **Vlastní telemetrie ESP32** – vše, co modul měří a má podle
+  konfigurace zapnuté (`telemetry.h/.cpp`):
+
+  | Rámec | Obsah | Perioda | Posílá se, když |
+  |---|---|---|---|
+  | 0x1E Attitude | roll, pitch (IMU); yaw = kurz z kompasu | 10 Hz | IMU OK; yaw jen při funkčním a zkalibrovaném kompasu, jinak 0 |
+  | 0x09 Baro Altitude | výška + stoupání (MS5611) | 1/5/10 Hz (web UI, výchozí 5) | barometr OK |
+  | 0x08 Battery | napětí z děliče na GP0 (proud/kapacita/% = 0) | 2 Hz | zapnuté měření baterie (`battAdcEnabled`) |
+  | 0x21 Flight Mode | text: `MANUAL` / `STAB` / `ALT+BANK` / `FAILSAFE` / `ALT LIMIT` / `SELFCHECK` / `NO LINK` | 2 Hz | vždy |
+
 - **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
   RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii
-  skutečně generuje a umí navíc přeposlat i telemetrii z periferie
-  připojené na jeho vlastní AUX UART (typicky GPS modul). ESP32 tyto
-  příchozí rámce čte, a každý (kromě RC_CHANNELS, který by Matek posílat
-  neměl) rovnou přeposílá k přijímači stejným mechanismem jako vlastní
-  telemetrii – rámce se tedy jen proloží, žádná kolize ani duplicita.
+  skutečně generuje (potvrzeno: 0x08 baterie) a umí navíc přeposlat i
+  telemetrii z periferie na svém AUX UART (typicky GPS). ESP32 tyto
+  rámce čte a každý (kromě RC_CHANNELS) přeposílá k přijímači beze změny.
+
+**Jak spolu nekolidují:**
+- Do UART k přijímači píše jen RT smyčka a vždy celý rámec najednou –
+  bajty dvou rámců se nepromíchají.
+- **Matek má přednost:** typ rámce, který Matek posílá, modul sám
+  neposílá (dokud Matek ten typ posílá + 3 s). Typicky baterie 0x08 –
+  vysílač by jinak ukazoval střídavě napětí z Mateku a z děliče na GP0.
+  Napětí z GP0 je pak vidět jen ve web UI.
+- Vlastní rámce: nejvýš 1 na průchod smyčkou, odstup min. 4 ms,
+  round-robin podle splatnosti – linka se nezahltí.
+- Rámec, který se nevejde do TX bufferu UART (512 B), se zahodí –
+  smyčka nikdy nečeká. Počítadla `telem=own/fwd/drop/supp` jsou v
+  `[diag]` řádku na USB sériové lince.
+- ELRS přijímač posílá telemetrii k vysílači omezenou rychlostí (dle
+  telemetry ratio); z rámců stejného typu ve frontě drží jen nejnovější.
+
+**Stav: připraveno, zatím neověřeno s vysílačem** (zobrazení senzorů
+v EdgeTX – Telemetrie → Objevit senzory).
 
 ## Stavová LED (WS2812, GPIO10)
 

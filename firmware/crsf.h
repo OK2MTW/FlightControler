@@ -18,6 +18,7 @@
 #define CRSF_FRAMETYPE_LINK_STATISTICS 0x14
 #define CRSF_FRAMETYPE_RC_CHANNELS    0x16
 #define CRSF_FRAMETYPE_ATTITUDE       0x1E
+#define CRSF_FRAMETYPE_FLIGHT_MODE    0x21
 
 uint8_t crsfCrc8(const uint8_t *data, uint8_t len);
 

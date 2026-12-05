@@ -37,11 +37,16 @@ MagSample Hmc5883l::read() {
     // POZOR: pořadí registrů HMC5883L je X, Z, Y (ne X,Y,Z) - datasheet kvirk.
     uint8_t raw[6];
     if (!i2cReadRegs(HMC5883L_ADDR, REG_DATA_X_MSB, raw, 6)) {
+        if (++_failCount >= HMC_MAX_FAIL) {
+            _ok = false; // vyřadit - dál se nečte (viz hmc5883l.h)
+            Serial.println("[rt] hmc5883l: opakovane selhani cteni - kompas vyrazen");
+        }
         s.valid = false;
         s.magGauss[0] = s.magGauss[1] = s.magGauss[2] = 0;
         return s;
     }
 
+    _failCount = 0;
     int16_t x = (int16_t)((raw[0] << 8) | raw[1]);
     int16_t z = (int16_t)((raw[2] << 8) | raw[3]);
     int16_t y = (int16_t)((raw[4] << 8) | raw[5]);
