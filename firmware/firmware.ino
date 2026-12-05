@@ -605,7 +605,9 @@ static void rtTaskFunc(void *) {
 static void webTaskFunc(void *) {
     Serial.println("[web] start");
     webUiBegin();
-    Serial.println("[web] AP started");
+    // rezerva zasobniku po nejnarocnejsi fazi (parsovani certifikatu v
+    // httpd_ssl_start) - podklad pro pripadne zmenseni 8 kB zasobniku
+    Serial.printf("[web] AP started, stack free %u B\n", (unsigned)uxTaskGetStackHighWaterMark(nullptr));
     bool lastWifiShouldBeOff = false;
     for (;;) {
         webUiHandle();
