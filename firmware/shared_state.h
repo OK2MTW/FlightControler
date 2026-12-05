@@ -26,7 +26,7 @@ struct TelemetrySnapshot {
     float battVoltage = 0; // viz battery.h - napětí baterie z odporového děliče (GP0)
     bool battActive = false; // false = vypnuto uživatelem ve web UI
     // Baterie z telemetrie Matek převodníku (CRSF 0x08) - nezávislá na ADC výše
-    bool matekBattValid = false; // false = rámec 0x08 nepřišel posledních 2 s
+    bool matekBattValid = false; // false = rámec 0x08 nepřišel posledních 5 s (Matek ho posílá jen jako odpověď na rámce, bez vysílače řidčeji)
     float matekBattVoltage = 0, matekBattCurrent = 0;
     uint32_t matekBattCapacityMah = 0;
     uint8_t matekBattRemainingPct = 0;

@@ -27,6 +27,7 @@ $sketch = Join-Path $root "firmware"
 # no_fs = 2x 1984 kB aplikace (OTA), bez souboroveho systemu - viz docs/build.md
 $fqbn = "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=no_fs"
 
+& (Join-Path $PSScriptRoot "gen_certs.ps1") -NoNewCa   # server_cert.h + web/ca.crt (CA musi existovat)
 & (Join-Path $PSScriptRoot "gen_web_assets.ps1")
 
 & $cli --config-file $cfg compile --fqbn $fqbn --output-dir $out $sketch

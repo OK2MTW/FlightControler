@@ -16,3 +16,6 @@ certs/private/
 # Lokalni nastaveni Claude Code / editoru
 .claude/settings.local.json
 .vscode/
+
+# Generovany certifikat+klic serveru pro firmware (tools/gen_certs.ps1)
+firmware/server_cert.h

@@ -2,11 +2,13 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_http_server.h>
+#include <esp_https_server.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
 #include <ArduinoJson.h>
 #include "web_assets.h"
+#include "server_cert.h"   // generuje tools/gen_certs.ps1 (neni v gitu)
 #include "settings.h"
 #include "shared_state.h"
 #include "crsf.h"
@@ -15,7 +17,8 @@
 // ESP-IDF esp_http_server (misto Arduino WebServer) - bezi ve vlastnim
 // tasku s nizkou prioritou (viz webUiBegin), umi soubezna spojeni a je
 // zakladem pro HTTPS (esp_https_server, stejne API handleru).
-static httpd_handle_t g_httpServer = nullptr;
+static httpd_handle_t g_httpServer = nullptr;   // port 80 - zalozni pristup, stazeni CA, (faze 4) captive portal
+static httpd_handle_t g_httpsServer = nullptr;  // port 443 - hlavni pristup (certifikat vlastni CA, viz docs/https-certifikat.md)
 static std::atomic<uint32_t> g_restartAtMs{0}; // 0 = zadny planovany restart (po OTA)
 
 static void settingsToJson(const Settings &s, JsonDocument &doc) {
@@ -319,6 +322,11 @@ static esp_err_t handleGetVersion(httpd_req_t *req) {
     char chipId[7];
     snprintf(chipId, sizeof(chipId), "%06llX", (unsigned long long)(ESP.getEfuseMac() >> 24) & 0xFFFFFF);
     doc["chipId"] = chipId;
+    doc["secure"] = (req->handle == g_httpsServer); // dotaz prisel pres HTTPS
+    doc["certNotAfter"] = SERVER_CERT_NOT_AFTER;
+    // Stranka nactena pres HTTP si timto endpointem na https:// overuje, jestli
+    // prohlizec certifikatu duveruje (pak prepne na HTTPS) - potrebuje CORS.
+    httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
     return sendJson(req, doc);
 }
 
@@ -432,14 +440,30 @@ void webUiSetRadioEnabled(bool enable) {
     }
 }
 
-static void registerUri(const char *uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t *), void *ctx = nullptr) {
+static void registerUri(httpd_handle_t h, const char *uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t *), void *ctx = nullptr) {
     httpd_uri_t u = {};
     u.uri = uri;
     u.method = method;
     u.handler = handler;
     u.user_ctx = ctx;
-    esp_err_t err = httpd_register_uri_handler(g_httpServer, &u);
+    esp_err_t err = httpd_register_uri_handler(h, &u);
     if (err != ESP_OK) Serial.printf("[web] registrace %s selhala: %s\n", uri, esp_err_to_name(err));
+}
+
+// Stejne handlery na HTTP i HTTPS serveru - HTTP zustava jako zalozni
+// pristup (bez nainstalovaneho certifikatu, po jeho vyprseni).
+static void registerAll(httpd_handle_t h) {
+    for (size_t i = 0; i < WEB_ASSETS_COUNT; i++) {
+        registerUri(h, WEB_ASSETS[i].path, HTTP_GET, handleAsset, (void *)&WEB_ASSETS[i]);
+    }
+    registerUri(h, "/api/settings", HTTP_GET, handleGetSettings);
+    registerUri(h, "/api/settings", HTTP_POST, handlePostSettings);
+    registerUri(h, "/api/param_limits", HTTP_GET, handleGetParamLimits);
+    registerUri(h, "/api/telemetry", HTTP_GET, handleGetTelemetry);
+    registerUri(h, "/api/action", HTTP_POST, handlePostAction);
+    registerUri(h, "/api/servotest", HTTP_POST, handlePostServoTest);
+    registerUri(h, "/api/version", HTTP_GET, handleGetVersion);
+    registerUri(h, "/api/ota", HTTP_POST, handleOta);
 }
 
 void webUiBegin() {
@@ -459,19 +483,32 @@ void webUiBegin() {
     cfg.send_wait_timeout = 10;
     esp_err_t err = httpd_start(&g_httpServer, &cfg);
     Serial.printf("[web] httpd start port %u: %s\n", (unsigned)cfg.server_port, esp_err_to_name(err));
-    if (err != ESP_OK) return;
+    if (err == ESP_OK) registerAll(g_httpServer);
 
-    for (size_t i = 0; i < WEB_ASSETS_COUNT; i++) {
-        registerUri(WEB_ASSETS[i].path, HTTP_GET, handleAsset, (void *)&WEB_ASSETS[i]);
-    }
-    registerUri("/api/settings", HTTP_GET, handleGetSettings);
-    registerUri("/api/settings", HTTP_POST, handlePostSettings);
-    registerUri("/api/param_limits", HTTP_GET, handleGetParamLimits);
-    registerUri("/api/telemetry", HTTP_GET, handleGetTelemetry);
-    registerUri("/api/action", HTTP_POST, handlePostAction);
-    registerUri("/api/servotest", HTTP_POST, handlePostServoTest);
-    registerUri("/api/version", HTTP_GET, handleGetVersion);
-    registerUri("/api/ota", HTTP_POST, handleOta);
+    // HTTPS (TLS, certifikat vlastni CA). Kazde otevrene TLS spojeni si
+    // vezme ~40 kB RAM (buffery mbedTLS 2x16 kB jsou dane predkompilovanou
+    // knihovnou), proto max. 2 soubezna spojeni + LRU purge - prohlizec
+    // ostatni pozadavky posle po stejnych (keep-alive) spojenich.
+    httpd_ssl_config_t ssl = HTTPD_SSL_CONFIG_DEFAULT();
+    ssl.httpd.task_priority = 1;     // NIKDY nad RT smyckou (TLS handshake je narocny na CPU)
+    ssl.httpd.stack_size = 10240;
+    ssl.httpd.ctrl_port = 32769;     // jiny nez HTTP server
+    ssl.httpd.max_uri_handlers = 32;
+    ssl.httpd.max_open_sockets = 2;
+    ssl.httpd.lru_purge_enable = true;
+    ssl.httpd.recv_wait_timeout = 10;
+    ssl.httpd.send_wait_timeout = 10;
+    ssl.servercert = (const uint8_t *)SERVER_CERT_PEM;
+    ssl.servercert_len = sizeof(SERVER_CERT_PEM);   // vcetne koncove nuly (pozadavek mbedTLS pro PEM)
+    ssl.prvtkey_pem = (const uint8_t *)SERVER_KEY_PEM;
+    ssl.prvtkey_len = sizeof(SERVER_KEY_PEM);
+    ssl.session_tickets = false;     // predkompilovane mbedTLS v Arduino core je nepodporuje (ESP_ERR_NOT_SUPPORTED)
+    uint32_t heapBefore = ESP.getFreeHeap();
+    err = httpd_ssl_start(&g_httpsServer, &ssl);
+    Serial.printf("[web] https start port 443: %s (heap %u -> %u)\n", esp_err_to_name(err),
+                  (unsigned)heapBefore, (unsigned)ESP.getFreeHeap());
+    if (err == ESP_OK) registerAll(g_httpsServer);
+    else g_httpsServer = nullptr;
 }
 
 void webUiHandle() {

@@ -12,6 +12,13 @@
   header h1{font-size:17px;margin:0;}
   header .fwline{font-size:11px;color:var(--muted,#8a94a6);margin-top:2px;}
   header .fwline.off{color:#e5484d;}
+  .secbanner{display:none;margin:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--warn);background:rgba(224,168,62,.10);font-size:13px;}
+  .secbanner a{color:var(--accent);}
+  .secbanner .btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}
+  .linkbtn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--accent);color:#fff !important;text-decoration:none;font-size:14px;}
+  details.howto{margin-top:8px;font-size:13px;}
+  details.howto summary{cursor:pointer;color:var(--accent);}
+  details.howto ol{padding-left:20px;margin:6px 0;}
   .tabbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);position:sticky;top:64px;z-index:4;border-bottom:1px solid var(--border);}
   .tab-arrow{flex:0 0 auto;width:42px;height:38px;padding:0;margin:0;border-radius:8px;background:#2a323f;color:var(--fg);border:none;font-size:20px;line-height:1;}
   .tab-arrow:active{background:var(--accent);}
@@ -77,6 +84,14 @@
   <button id="tabPrev" class="tab-arrow" aria-label="Předchozí záložka">‹</button>
   <div id="tabLabel" class="tab-label">Stav</div>
   <button id="tabNext" class="tab-arrow" aria-label="Další záložka">›</button>
+</div>
+
+<div class="secbanner" id="sec-banner">
+  <b>Nezabezpečené připojení (HTTP).</b> Pro šifrované HTTPS a instalaci aplikace do telefonu nainstalujte jednou certifikát modulu (návod v záložce FW update).
+  <div class="btns">
+    <a class="linkbtn" href="/ca.crt" download="FlightControler-CA.crt">Stáhnout certifikát</a>
+    <a class="linkbtn" id="sec-try" href="#">Zkusit HTTPS</a>
+  </div>
 </div>
 
 <section id="status">
@@ -240,6 +255,29 @@
 </section>
 
 <section id="ota">
+  <div class="card">
+    <h2>Zabezpečené připojení (HTTPS)</h2>
+    <div class="row"><label>Aktuální připojení</label><span class="val" id="sec-state">-</span></div>
+    <div class="row"><label>Certifikát modulu platí do</label><span class="val" id="sec-expiry">-</span></div>
+    <div class="hint">Modul používá vlastní certifikační autoritu (CA) omezenou jen na adresy <code>192.168.4.1</code> a <code>flightcontroler.lan</code> - nedá se s ní podvrhnout žádný jiný web. Stačí ji jednou nainstalovat do telefonu/PC.</div>
+    <a class="linkbtn" href="/ca.crt" download="FlightControler-CA.crt">Stáhnout certifikát CA</a>
+    <details class="howto"><summary>Android</summary><ol>
+      <li>Stáhněte certifikát tlačítkem výše.</li>
+      <li>Nastavení → vyhledejte „certifikát CA“ (obvykle Zabezpečení → Další nastavení zabezpečení → Šifrování a pověření → Instalovat certifikát → <b>Certifikát CA</b>).</li>
+      <li>Potvrďte „Přesto nainstalovat“ a vyberte stažený soubor <code>FlightControler-CA.crt</code>.</li>
+      <li>Otevřete <code>https://192.168.4.1</code> - bez varování.</li>
+    </ol></details>
+    <details class="howto"><summary>iPhone / iPad</summary><ol>
+      <li>Otevřete tuto stránku v Safari a stáhněte certifikát, potvrďte „Povolit“.</li>
+      <li>Nastavení → Profil stažen → Instalovat.</li>
+      <li>Nastavení → Obecné → Informace → Nastavení důvěryhodnosti certifikátů → zapnout „FlightControler local CA“.</li>
+    </ol></details>
+    <details class="howto"><summary>Windows (Chrome, Edge)</summary><ol>
+      <li>Stáhněte certifikát a otevřete ho dvojklikem → Nainstalovat certifikát.</li>
+      <li>Aktuální uživatel → Všechny certifikáty umístit do následujícího úložiště → <b>Důvěryhodné kořenové certifikační autority</b> → Dokončit.</li>
+      <li>Restartujte prohlížeč. (Firefox má vlastní úložiště: Nastavení → Certifikáty → Importovat.)</li>
+    </ol></details>
+  </div>
   <div class="card">
     <h2>Aktualizace firmware přes web UI</h2>
     <div class="row"><label>Aktuálně nahraná verze</label><span class="val" id="ota-version">-</span></div>
@@ -463,6 +501,8 @@ function loadVersion(){
     const h=$('#hdr-fw'); h.classList.remove('off');
     h.textContent='FW '+v.build+' · '+(v.partition||'?')+(v.chipId?' · modul '+v.chipId:'');
     versionLoaded=true;
+    $('#sec-state').textContent=v.secure?'HTTPS ✓ (šifrované)':'HTTP (nešifrované)';
+    if(v.certNotAfter) $('#sec-expiry').textContent=v.certNotAfter;
     return v;
   });
 }
@@ -589,6 +629,21 @@ function pollStatus(){
     if(linkToModule){linkToModule=false; const h=$('#hdr-fw'); h.classList.add('off'); h.textContent='Modul nedostupný - připojte se k WiFi FlightStabilizer-XXXX';}
   });
 }
+// Na HTTP: zkusit, jestli prohlížeč důvěřuje certifikátu modulu (je
+// nainstalovaná CA). Pokud ano, přepnout na HTTPS; jinak nabídnout stažení.
+// Nedůvěryhodný certifikát se tu projeví jen tichou chybou fetch, žádné varování.
+function httpsUrl(){return 'https://'+location.hostname+location.pathname;}
+function probeHttps(auto){
+  const ctl=new AbortController(); setTimeout(()=>ctl.abort(),4000);
+  return fetch('https://'+location.hostname+'/api/version',{cache:'no-store',signal:ctl.signal})
+    .then(r=>{if(!r.ok)throw 0; location.replace(httpsUrl());})
+    .catch(()=>{$('#sec-banner').style.display='block'; if(!auto) alert('HTTPS zatím nejde - certifikát modulu není v tomto zařízení nainstalovaný (nebo mu prohlížeč nedůvěřuje). Návod je v záložce FW update.');});
+}
+if(location.protocol==='http:'){
+  probeHttps(true);
+  $('#sec-try').addEventListener('click',e=>{e.preventDefault(); probeHttps(false);});
+}
+
 showTab(0); // nastaví i pocatecni pollovaci frekvenci dle zalozky
 pollStatus();
 loadAll();

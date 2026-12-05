@@ -74,7 +74,7 @@ struct MatekBattery {
     uint32_t lastMs = 0;   // 0 = zatím nepřišel žádný rámec
 };
 static MatekBattery matekBatt;
-#define MATEK_BATT_STALE_MS 2000 // starší hodnota se ve web UI nezobrazí (převodník odpojen / přestal posílat)
+#define MATEK_BATT_STALE_MS 5000 // starší hodnota se ve web UI nezobrazí (převodník odpojen / přestal posílat)
 
 // CRSF 0x08 payload (big-endian): napětí u16 [0.1 V], proud u16 [0.1 A],
 // spotřebovaná kapacita u24 [mAh], zbývající kapacita u8 [%].
@@ -619,6 +619,13 @@ static void webTaskFunc(void *) {
 }
 
 void setup() {
+    // Výpisy na USB sériovou linku NESMÍ blokovat: výchozí HWCDC čeká až
+    // 20x100 ms, když je kabel v PC, ale port nikdo nečte (např. hned po
+    // nahrání přes esptool) - [diag] v RT smyčce pak shodil modul task
+    // watchdogem (300 ms, reset reason 6). Timeout 0 = při plném bufferu se
+    // výpis zahodí; větší buffer, aby se při běžném čtení nic neztrácelo.
+    Serial.setTxBufferSize(4096);
+    Serial.setTxTimeoutMs(0);
     Serial.begin(115200); // nativní USB CDC - jen bring-up diagnostika, CRSF/SBUS/PWM jedou na Serial0/Serial1
     delay(200); // krátká rezerva, ať se USB CDC stihne na hostu zaregistrovat pro první výpisy
     Serial.printf("[setup] booting, reset reason=%d\n", (int)esp_reset_reason());
