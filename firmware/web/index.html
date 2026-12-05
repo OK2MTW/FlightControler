@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>Stabilizator</title>
+<title>FlightControler</title>
 <link rel="icon" href="data:,"><!-- bez požadavku na /favicon.ico (zbytečné další TLS spojení) -->
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#1b212b">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <style>
   :root{--bg:#12161c;--card:#1b212b;--fg:#e8ecf1;--muted:#8a94a3;--accent:#3d8bfd;--ok:#3fbf6f;--warn:#e0a83e;--bad:#e0524e;--border:#2a323f;}
   *{box-sizing:border-box;}
@@ -77,6 +80,14 @@
   .cube .f-left{transform:rotateY(-90deg) translateZ(86px);}
   .save-bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;background:var(--card);border-top:1px solid var(--border);display:none;}
   .save-bar.show{display:block;}
+  /* bez spojení s modulem: banner + ovládací prvky nastavení neaktivní */
+  .offbanner{display:none;margin:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--bad);background:rgba(224,82,78,.10);font-size:13px;}
+  body.offline .offbanner{display:block;}
+  body.offline section .card:not(.keep) button,
+  body.offline section .card:not(.keep) input,
+  body.offline section .card:not(.keep) select{pointer-events:none;opacity:.4;}
+  body.offline .save-bar{display:none;}
+  .appstate{font-size:13px;margin:6px 0;}
 </style>
 </head>
 <body>
@@ -85,6 +96,12 @@
   <button id="tabPrev" class="tab-arrow" aria-label="Předchozí záložka">‹</button>
   <div id="tabLabel" class="tab-label">Stav</div>
   <button id="tabNext" class="tab-arrow" aria-label="Další záložka">›</button>
+</div>
+
+<div class="offbanner" id="off-banner">
+  <b>Modul není připojený.</b> Aplikace běží z telefonu, nastavení nejde měnit.
+  Připojte se k WiFi <b>FlightStabilizer-XXXX</b> - aplikace se připojí sama.
+  <div class="hint">WiFi modulu se sama vypne 5 min po poslední aktivitě ve web UI nebo při plynu nad 15 %. Znovu zapnout: restart modulu (odpojit napájení) nebo na zemi gesto - plyn, výškovka, směrovka a aspoň jedno křidélko na minimum.</div>
 </div>
 
 <div class="secbanner" id="sec-banner">
@@ -256,7 +273,28 @@
 </section>
 
 <section id="ota">
-  <div class="card">
+  <div class="card keep">
+    <h2>Aplikace v telefonu</h2>
+    <div class="appstate" id="app-state">-</div>
+    <button id="app-install" style="display:none">Instalovat aplikaci</button>
+    <div class="hint">Nainstalovaná aplikace má ikonu na ploše, otevírá se bez adresního řádku a spustí se i bez připojení k modulu (uložená kopie v telefonu). Po aktualizaci FW si novou verzi stránky stáhne sama při příštím připojení.</div>
+    <details class="howto"><summary>Android (Chrome) - jak nainstalovat</summary><ol>
+      <li>Nejdřív musí fungovat HTTPS bez varování - nainstalujte certifikát (karta níže). Na <code>http://</code> instalace nejde.</li>
+      <li>Připojte se k WiFi modulu a v <b>Chrome</b> otevřete <code>https://192.168.4.1</code>.</li>
+      <li>Pokud je vidět tlačítko <b>Instalovat aplikaci</b> výše, stiskněte ho. Jinak menu <b>⋮</b> → <b>Instalovat aplikaci</b> (nebo <b>Přidat na plochu</b> → <b>Instalovat</b>).</li>
+      <li>Ponechte zapnutá <b>mobilní data</b> - Android při instalaci ověřuje aplikaci u Googlu. Bez internetu se místo aplikace vytvoří jen zástupce na ploše (funguje taky, jen s malou ikonou Chrome v rohu).</li>
+      <li>Hotovo - ikona <b>FlightControler</b> je na ploše / v seznamu aplikací.</li>
+    </ol>
+    Nejde to? Zkontrolujte: adresa začíná <code>https://</code> a bez varování (zámek), používáte Chrome (ne Samsung Internet / prohlížeč ve Facebooku), stránka se aspoň jednou celá načetla. Případně menu ⋮ → Nastavení → Nastavení webu → Úložiště → vymazat data pro 192.168.4.1 a načíst znovu.</details>
+    <details class="howto"><summary>iPhone / iPad (Safari)</summary><ol>
+      <li>Nainstalujte certifikát (karta níže) a otevřete <code>https://192.168.4.1</code> v Safari.</li>
+      <li>Tlačítko Sdílet → <b>Přidat na plochu</b>.</li>
+    </ol></details>
+    <details class="howto"><summary>Windows (Chrome, Edge)</summary><ol>
+      <li>V adresním řádku ikona <b>Instalovat</b> (monitor se šipkou), nebo menu → Aplikace → Instalovat.</li>
+    </ol></details>
+  </div>
+  <div class="card keep">
     <h2>Zabezpečené připojení (HTTPS)</h2>
     <div class="row"><label>Aktuální připojení</label><span class="val" id="sec-state">-</span></div>
     <div class="row"><label>Certifikát modulu platí do</label><span class="val" id="sec-expiry">-</span></div>
@@ -323,7 +361,7 @@
   };
 })();
 const $=s=>document.querySelector(s);
-let settings={}, limits={}, dirty=false;
+let settings={}, limits={}, dirty=false, settingsLoaded=false;
 let magWizardWasRunning=false;
 let gimbalCalWasRunning=false;
 let lastRxByteCount=-1; // -1 = jeste nenacteno, aby prvni poll neukazal falesne "prestalo rust"
@@ -515,14 +553,18 @@ function renderFailsafe(){
 
 function loadAll(){
   Promise.all([fetch('/api/param_limits').then(r=>r.json()), fetch('/api/settings').then(r=>r.json())])
-    .then(([l,s])=>{limits=l; settings=s; renderChannels(); renderGains(); renderAltLimit(); renderFailsafe(); renderMagRemap(); renderBattery(); dirty=false; $('#saveBar').classList.remove('show');});
+    .then(([l,s])=>{limits=l; settings=s; settingsLoaded=true; renderChannels(); renderGains(); renderAltLimit(); renderFailsafe(); renderMagRemap(); renderBattery(); dirty=false; $('#saveBar').classList.remove('show');})
+    .catch(()=>{}); // bez modulu (aplikace offline) - načte se po připojení, viz pollStatus
   loadVersion().catch(()=>{});
 }
 
-let versionLoaded=false, linkToModule=true;
+let versionLoaded=false, linkToModule=true, lastChipId=null;
 function fmtUptime(s){return s<120?s+' s':(s<7200?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h');}
 function loadVersion(){
   return fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{
+    // jiný modul než před výpadkem spojení -> načíst jeho nastavení (ne ukazovat cizí)
+    if(lastChipId!==null && v.chipId && v.chipId!==lastChipId){ lastChipId=v.chipId; loadAll(); }
+    if(v.chipId) lastChipId=v.chipId;
     $('#ota-version').textContent=v.build;
     $('#ota-partition').textContent=(v.partition||'?')+' / '+fmtUptime(v.uptimeS||0);
     const h=$('#hdr-fw'); h.classList.remove('off');
@@ -572,7 +614,10 @@ function pollStatus(){
   pollBusy=true;
   fetch('/api/telemetry').then(r=>r.json()).then(t=>{
     // spojení s modulem obnoveno (restart po aktualizaci, návrat WiFi) -> znovu načíst verzi FW
-    if(!linkToModule||!versionLoaded){linkToModule=true; loadVersion().catch(()=>{});}
+    if(!linkToModule||!versionLoaded){
+      linkToModule=true; setOffline(false);
+      if(!settingsLoaded) loadAll(); else loadVersion().catch(()=>{});
+    }
     $('#st-link').innerHTML=fmtLink(t.crsfLinkOk);
     $('#st-mode').textContent=fmtMode(t.flightMode);
     $('#st-attitude').textContent=t.rollDeg.toFixed(1)+' / '+t.pitchDeg.toFixed(1)+' °';
@@ -656,7 +701,7 @@ function pollStatus(){
       $('#orient-viz').style.display='none';
     }
   }).catch(()=>{
-    if(linkToModule){linkToModule=false; const h=$('#hdr-fw'); h.classList.add('off'); h.textContent='Modul nedostupný - připojte se k WiFi FlightStabilizer-XXXX';}
+    if(linkToModule){linkToModule=false; setOffline(true); const h=$('#hdr-fw'); h.classList.add('off'); h.textContent='Modul nedostupný - připojte se k WiFi FlightStabilizer-XXXX';}
   }).finally(()=>{pollBusy=false;});
 }
 // Na HTTP: zkusit, jestli prohlížeč důvěřuje certifikátu modulu (je
@@ -673,6 +718,34 @@ if(location.protocol==='http:'){
   probeHttps(true);
   $('#sec-try').addEventListener('click',e=>{e.preventDefault(); probeHttps(false);});
 }
+
+// ---------------------------------------------------------------------
+// Spojení s modulem a aplikace v telefonu (PWA)
+// ---------------------------------------------------------------------
+function setOffline(off){ document.body.classList.toggle('offline',off); }
+
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
+let installPrompt=null;
+function updateAppState(){
+  const el=$('#app-state'); if(!el) return;
+  if(isStandalone) el.innerHTML='<span class="badge ok">Běží jako nainstalovaná aplikace</span>';
+  else if(location.protocol!=='https:') el.innerHTML='<span class="badge warn">Instalace jde jen přes HTTPS</span> - nainstalujte certifikát (karta níže) a otevřete https://192.168.4.1';
+  else if(installPrompt) el.innerHTML='<span class="badge ok">Připraveno k instalaci</span>';
+  else el.innerHTML='<span class="badge warn">Instalace přes menu prohlížeče</span> (návod níže) - nebo je už nainstalovaná';
+  $('#app-install').style.display=installPrompt?'block':'none';
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault(); installPrompt=e; updateAppState();});
+window.addEventListener('appinstalled',()=>{installPrompt=null; $('#app-state').innerHTML='<span class="badge ok">Nainstalováno</span> - ikona FlightControler je na ploše';$('#app-install').style.display='none';});
+$('#app-install').addEventListener('click',()=>{
+  if(!installPrompt) return;
+  installPrompt.prompt();
+  installPrompt.userChoice.finally(()=>{installPrompt=null; updateAppState();});
+});
+// Service worker (offline start) - jen v zabezpečeném kontextu (HTTPS)
+if('serviceWorker' in navigator && window.isSecureContext){
+  navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('SW:',err));
+}
+updateAppState();
 
 showTab(0); // nastaví i pocatecni pollovaci frekvenci dle zalozky
 pollStatus();
