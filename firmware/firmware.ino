@@ -64,6 +64,29 @@ static uint32_t diagRxLinkStats = 0;
 static uint32_t diagMatekRxFrames = 0;
 static uint8_t diagMatekLastType = 0;
 
+// Baterie z telemetrie Matek převodníku (CRSF 0x08 BATTERY_SENSOR, viz krok
+// 5b) - druhý, nezávislý zdroj napětí vedle vlastního ADC na GP0 (battery.h).
+struct MatekBattery {
+    float voltageV = 0.0f;
+    float currentA = 0.0f;
+    uint32_t capacityMah = 0;
+    uint8_t remainingPct = 0;
+    uint32_t lastMs = 0;   // 0 = zatím nepřišel žádný rámec
+};
+static MatekBattery matekBatt;
+#define MATEK_BATT_STALE_MS 2000 // starší hodnota se ve web UI nezobrazí (převodník odpojen / přestal posílat)
+
+// CRSF 0x08 payload (big-endian): napětí u16 [0.1 V], proud u16 [0.1 A],
+// spotřebovaná kapacita u24 [mAh], zbývající kapacita u8 [%].
+static void parseMatekBattery(const uint8_t *p, uint8_t len, uint32_t nowMs) {
+    if (len < 8) return;
+    matekBatt.voltageV = ((p[0] << 8) | p[1]) / 10.0f;
+    matekBatt.currentA = ((p[2] << 8) | p[3]) / 10.0f;
+    matekBatt.capacityMah = ((uint32_t)p[4] << 16) | ((uint32_t)p[5] << 8) | p[6];
+    matekBatt.remainingPct = p[7];
+    matekBatt.lastMs = nowMs | 1; // |1 - nowMs==0 by jinak znamenal "nikdy"
+}
+
 static void applyAccelCalibration(ImuSample &s, const Settings &set) {
     if (!set.cal.accelValid) return;
     for (int i = 0; i < 3; i++) {
@@ -323,6 +346,9 @@ static void rtTaskFunc(void *) {
             if (matekTelemetryParser.processByte(b)) {
                 diagMatekRxFrames++;
                 diagMatekLastType = matekTelemetryParser.type();
+                if (matekTelemetryParser.type() == CRSF_FRAMETYPE_BATTERY_SENSOR) {
+                    parseMatekBattery(matekTelemetryParser.payload(), matekTelemetryParser.payloadLen(), nowMs);
+                }
                 if (activeProtocol == RX_CRSF && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
                     uint8_t telFrame[CRSF_MAX_FRAME_LEN];
                     uint8_t telFrameLen = crsfBuildFrame(telFrame, CRSF_ADDR_FLIGHT_CONTROLLER,
@@ -476,14 +502,16 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u batt=%.2f matekBatt=%.1f(%s)\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
                           (unsigned long)diagMatekTxFrames, (unsigned long)diagMatekRxBytes,
                           (unsigned long)diagMatekRxFrames, diagMatekLastType,
                           (unsigned long)diagRxLinkStats, (int)sharedGetWifiKeepOn(),
-                          (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+                          (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+                          batteryVoltage(), matekBatt.voltageV,
+                          (matekBatt.lastMs != 0 && nowMs - matekBatt.lastMs < MATEK_BATT_STALE_MS) ? "ok" : "stale");
         }
 
         // 10) telemetrie zpět k přijímači - jen v CRSF režimu (SBUS je jednosměrný)
@@ -528,6 +556,11 @@ static void rtTaskFunc(void *) {
         snap.climbRateMs = altitudeTracker.climbRateMs();
         snap.battVoltage = batteryVoltage();
         snap.battActive = batteryActive();
+        snap.matekBattValid = matekBatt.lastMs != 0 && (nowMs - matekBatt.lastMs) < MATEK_BATT_STALE_MS;
+        snap.matekBattVoltage = matekBatt.voltageV;
+        snap.matekBattCurrent = matekBatt.currentA;
+        snap.matekBattCapacityMah = matekBatt.capacityMah;
+        snap.matekBattRemainingPct = matekBatt.remainingPct;
         snap.imuOk = imuOk;
         snap.baroOk = baroOk;
         snap.magOk = magOk;

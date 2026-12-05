@@ -171,6 +171,11 @@ static void handleGetTelemetry() {
     doc["climbRateMs"] = t.climbRateMs;
     doc["battVoltage"] = t.battVoltage;
     doc["battActive"] = t.battActive;
+    doc["matekBattValid"] = t.matekBattValid;
+    doc["matekBattVoltage"] = t.matekBattVoltage;
+    doc["matekBattCurrent"] = t.matekBattCurrent;
+    doc["matekBattCapacityMah"] = t.matekBattCapacityMah;
+    doc["matekBattRemainingPct"] = t.matekBattRemainingPct;
     doc["wifiKeepOn"] = sharedGetWifiKeepOn();
     doc["imuOk"] = t.imuOk;
     doc["baroOk"] = t.baroOk;

@@ -145,12 +145,10 @@ struct Settings {
     // Měření napětí baterie (GP0/ADC1_0, viz battery.h) - klasický
     // odporový dělič Vbat -> R1 -> ADC pin -> R2 -> GND. Výchozí 10k/1k
     // (poměr 11:1) pokryje až ~34 V (6S s rezervou). Hodnoty v kΩ.
-    // battAdcEnabled = uživatelský vypínač (např. dělič není zapojen).
-    // Efektivně je měření AKTIVNÍ jen když je to TRUE A SOUČASNĚ
-    // outputMode != OUTPUT_CRSF_CONVERTER - Matek převodník už vlastní
-    // napětí baterie posílá svou telemetrií (viz functional-spec.md
-    // "kombinovaná telemetrie"), takže s ním by šlo o duplicitní/
-    // konfliktní zdroj stejné informace.
+    // battAdcEnabled = uživatelský vypínač (např. dělič není zapojen -
+    // plovoucí ADC pin pak ukazuje nesmyslné napětí). Nezávislé na
+    // výstupním režimu; napětí od Matek převodníku (CRSF 0x08) je druhý
+    // zdroj zobrazovaný vedle tohoto, viz firmware.ino MatekBattery.
     bool  battAdcEnabled    = true;
     float battDividerR1kOhm = 10.0f;
     float battDividerR2kOhm = 1.0f;

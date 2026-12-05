@@ -11,9 +11,9 @@
 // kalibraci čipu, přesnější než surový analogRead()) zpět na napětí
 // baterie: Vbat = Vadc * (R1+R2)/R2.
 //
-// Aktivní jen když s.battAdcEnabled a zároveň NENÍ zvolený
-// OUTPUT_CRSF_CONVERTER (viz settings.h battAdcEnabled) - jinak vrací
-// 0 a batteryActive()==false, viz batteryActive().
+// Aktivní, když s.battAdcEnabled (nezávisle na výstupním režimu) - jinak
+// vrací 0 a batteryActive()==false. Napětí z telemetrie Matek převodníku
+// (CRSF 0x08) je samostatný druhý zdroj, viz firmware.ino MatekBattery.
 // ---------------------------------------------------------------------
 void batteryInit();
 // Volat každý RT cyklus (neblokující - jen ADC čtení + EMA filtr).

@@ -97,7 +97,8 @@ const char INDEX_HTML[] PROGMEM = R"HTMLPAGE(<!DOCTYPE html>
       <div class="stat"><div class="l">Baro</div><div class="v" id="st-baro">-</div></div>
       <div class="stat"><div class="l">Kompas (heading)</div><div class="v" id="st-heading">-</div></div>
       <div class="stat"><div class="l">I2C sběrnice</div><div class="v" id="st-i2c">-</div></div>
-      <div class="stat"><div class="l">Napětí baterie</div><div class="v" id="st-batt">-</div></div>
+      <div class="stat"><div class="l">Baterie (ADC GP0)</div><div class="v" id="st-batt">-</div></div>
+      <div class="stat"><div class="l">Baterie (Matek)</div><div class="v" id="st-mbatt">-</div></div>
       <div class="stat"><div class="l">Volná RAM (min)</div><div class="v" id="st-heap">-</div></div>
     </div>
     <div class="hint">Aktualizuje se každou sekundu.</div>
@@ -357,9 +358,7 @@ window.onNum=function(el){
 
 function renderBattery(){
   $('#batt-toggle').innerHTML = toggleRow('batt_adc_enabled','Měření zapnuto');
-  $('#batt-auto-hint').textContent = settings['output_mode']==0
-    ? 'Aktuálně automaticky VYPNUTO - je zvolen výstupní režim "Konvertor (CRSF)" (záložka Kanály), Matek převodník už posílá napětí baterie vlastní telemetrií, dvě souběžná měření by byla duplicitní.'
-    : '';
+  $('#batt-auto-hint').textContent = 'Vlastní měření ESP32 přes dělič na GP0, nezávislé na výstupním režimu. Napětí od Matek převodníku (jeho telemetrie) se v záložce Stav zobrazuje zvlášť. Pokud dělič není zapojený, měření vypněte - plovoucí pin ukazuje nesmyslnou hodnotu.';
   $('#batt-divider').innerHTML =
     numRow('batt_r1','R1 (horní, k baterii)',0,1000,' kΩ')+
     numRow('batt_r2','R2 (dolní, k zemi)',0.1,1000,' kΩ');
@@ -483,6 +482,9 @@ function pollStatus(){
     $('#st-heading').textContent=t.headingValid?t.headingDeg.toFixed(0)+'°':'-';
     $('#st-i2c').innerHTML=t.i2cHealthy?'<span class="badge ok">OK</span>':'<span class="badge warn">Recovery</span>';
     $('#st-batt').textContent=t.battActive?(t.battVoltage.toFixed(2)+' V'):'Vypnuto';
+    $('#st-mbatt').textContent=!t.matekBattValid?'—':
+      (t.matekBattVoltage.toFixed(1)+' V'+(t.matekBattCurrent>0?' / '+t.matekBattCurrent.toFixed(1)+' A':'')+
+       (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':''));
     if(t.heapFree!==undefined)$('#st-heap').textContent=Math.round(t.heapFree/1024)+' kB ('+Math.round(t.heapMin/1024)+')';
     $('#cal-selfcheck').outerHTML='<span class="badge '+(t.selfcheckValid?'ok':'warn')+'" id="cal-selfcheck">'+(t.selfcheckValid?'ANO':'NE')+'</span>';
     $('#cal-accel').outerHTML='<span class="badge '+(t.accelValid?'ok':'warn')+'" id="cal-accel">'+(t.accelValid?'ANO':'NE')+'</span>';

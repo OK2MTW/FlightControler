@@ -24,7 +24,12 @@ struct TelemetrySnapshot {
     bool headingValid = false;
     float altitudeM = 0, climbRateMs = 0;
     float battVoltage = 0; // viz battery.h - napětí baterie z odporového děliče (GP0)
-    bool battActive = false; // false = vypnuto uživatelem NEBO automaticky (aktivní Matek konvertor)
+    bool battActive = false; // false = vypnuto uživatelem ve web UI
+    // Baterie z telemetrie Matek převodníku (CRSF 0x08) - nezávislá na ADC výše
+    bool matekBattValid = false; // false = rámec 0x08 nepřišel posledních 2 s
+    float matekBattVoltage = 0, matekBattCurrent = 0;
+    uint32_t matekBattCapacityMah = 0;
+    uint8_t matekBattRemainingPct = 0;
     bool imuOk = false, baroOk = false, magOk = false, i2cHealthy = true;
     bool crsfLinkOk = false;
     uint32_t crsfFrameIntervalMs = 0;

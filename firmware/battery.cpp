@@ -12,11 +12,10 @@ void batteryInit() {
 }
 
 void batteryUpdate(const Settings &s) {
-    // S Matek převodníkem (OUTPUT_CRSF_CONVERTER) už napětí baterie
-    // posílá jeho vlastní telemetrie (viz functional-spec.md) - vlastní
-    // ADC měření by bylo duplicitní/potenciálně konfliktní, proto se v
-    // tomto režimu automaticky potlačí bez ohledu na battAdcEnabled.
-    activeNow = s.battAdcEnabled && s.outputMode != OUTPUT_CRSF_CONVERTER;
+    // Měří se nezávisle na výstupním režimu - napětí z telemetrie Matek
+    // převodníku (CRSF 0x08, firmware.ino) je samostatný druhý zdroj a web
+    // UI zobrazuje obě hodnoty vedle sebe (dříve se ADC s Matek potlačilo).
+    activeNow = s.battAdcEnabled;
     if (!activeNow) {
         filterInit = false; // pri pristim zapnuti zacit cistou stopu, ne skokem ze stare hodnoty
         return;
