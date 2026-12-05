@@ -504,7 +504,7 @@ void webUiBegin() {
         registerAll(g_httpServer);
         captiveRegister(g_httpServer); // testy pripojeni telefonu/PC + /portal (jen HTTP)
     }
-    captiveBegin(); // DNS server - vsechna jmena (i flightcontroler.lan) -> 192.168.4.1
+    captiveBegin(); // DNS server - hostitele testu pripojeni -> 192.168.4.1 (captive portal)
 
     // HTTPS (TLS, certifikat vlastni CA). Kazde otevrene TLS spojeni si
     // vezme ~45 kB RAM (buffery mbedTLS 2x16 kB jsou dane predkompilovanou

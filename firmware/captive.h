@@ -8,7 +8,7 @@
 //
 // DNS: malý vlastní server na UDP 53 (bez vlastního tasku - obsluhuje se
 // neblokujícím čtením z web tasku, captivePoll()). Na dotaz typu A pro
-// flightcontroler.lan a hostitele testů připojení (connectivitycheck.
+// hostitele testů připojení (connectivitycheck.
 // gstatic.com, captive.apple.com, msftconnecttest.com... - seznam
 // DNS_NAMES v captive.cpp) odpoví 192.168.4.1 (TTL 10 s). Ostatní jména
 // dostanou prázdnou odpověď - aplikace v telefonu pak nezkouší HTTPS na
@@ -27,8 +27,7 @@ void captiveBegin();
 void captivePoll();
 // Zaregistruje handlery testů připojení + /portal na HTTP server (port 80).
 void captiveRegister(httpd_handle_t httpServer);
-// true, pokud požadavek míří na cizí jméno (ne 192.168.4.1 ani
-// flightcontroler.lan) - typicky test připojení nebo stránka, kterou si
+// true, pokud požadavek míří na cizí jméno (ne 192.168.4.1) - typicky test připojení nebo stránka, kterou si
 // uživatel otevřel ze zvyku; takový požadavek se přesměruje na /portal.
 bool captiveIsForeignHost(httpd_req_t *req);
 // Odpoví přesměrováním (302) na úvodní stránku portálu.

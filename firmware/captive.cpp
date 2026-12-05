@@ -7,7 +7,8 @@
 #include "shared_state.h"
 
 #define AP_IP_STR      "192.168.4.1"
-#define AP_HOSTNAME    "flightcontroler.lan"
+// Vlastni jmeno (flightcontroler.lan) se nepouziva - v praxi nespolehlive
+// (castecne nactene stranky na PC, na Androidu vubec); aplikace bezi na IP.
 #define DNS_PORT       53
 #define DNS_TTL_S      10      // kratke - po odchodu ze site modulu si telefon "google.com -> 192.168.4.1" dlouho nepamatuje
 #define MAX_ACCEPTED   8       // pocet zarizeni, ktera uz portal videla (kruhovy buffer)
@@ -27,7 +28,6 @@ static uint8_t g_acceptedNext = 0;
 // takovy pokus stoji TLS relaci (~45 kB) a blokuje jediny TLS slot
 // (namereno: stovky odmitnutych handshaku -0x7780, heap min 32 kB).
 static const char *const DNS_NAMES[] = {
-    AP_HOSTNAME,
     "connectivitycheck.gstatic.com", "connectivitycheck.android.com", // Android
     "clients1.google.com", "clients3.google.com", "www.gstatic.com",
     "play.googleapis.com",
@@ -173,7 +173,7 @@ bool captiveIsForeignHost(httpd_req_t *req) {
     if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK) return false;
     char *colon = strchr(host, ':'); // bez portu
     if (colon) *colon = 0;
-    return strcmp(host, AP_IP_STR) != 0 && strcasecmp(host, AP_HOSTNAME) != 0;
+    return strcmp(host, AP_IP_STR) != 0;
 }
 
 esp_err_t captiveRedirectToPortal(httpd_req_t *req) {
