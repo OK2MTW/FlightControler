@@ -3,6 +3,8 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Update.h>
+#include <esp_ota_ops.h>
+#include <esp_system.h>
 #include <ArduinoJson.h>
 #include "html_page.h"
 #include "settings.h"
@@ -314,6 +316,15 @@ bool webUiOtaInProgress() { return otaInProgress.load(); }
 static void handleGetVersion() {
     JsonDocument doc;
     doc["build"] = FW_BUILD_INFO;
+    // Oddil, ze ktereho firmware bezi (app0/app1) - kazda uspesna OTA
+    // aktualizace ho prepne, takze je poznat i nahrani stejneho souboru.
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    doc["partition"] = running ? running->label : "?";
+    doc["uptimeS"] = (uint32_t)(millis() / 1000);
+    doc["resetReason"] = (int)esp_reset_reason();
+    char chipId[7];
+    snprintf(chipId, sizeof(chipId), "%06llX", (unsigned long long)(ESP.getEfuseMac() >> 24) & 0xFFFFFF);
+    doc["chipId"] = chipId;
     String out;
     serializeJson(doc, out);
     server.send(200, "application/json", out);

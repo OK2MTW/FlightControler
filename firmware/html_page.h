@@ -247,8 +247,9 @@ const char INDEX_HTML[] PROGMEM = R"HTMLPAGE(<!DOCTYPE html>
   <div class="card">
     <h2>Aktualizace firmware přes web UI</h2>
     <div class="row"><label>Aktuálně nahraná verze</label><span class="val" id="ota-version">-</span></div>
-    <div class="hint">Datum a čas kompilace běžícího firmware - po úspěšné aktualizaci (USB i tato OTA cesta) se po restartu změní. Slouží k vizuálnímu potvrzení, že nahrání skutečně proběhlo.</div>
-    <div class="hint">Nahrajte soubor <code>firmware.ino.bin</code> z <code>build/</code> (NE <code>.merged.bin</code> - ten je jen pro přímé nahrání přes USB/esptool). Primární způsob aktualizace je USB, toto je alternativa/test OTA cesty přes WiFi.</div>
+    <div class="row"><label>Oddíl / běží</label><span class="val" id="ota-partition">-</span></div>
+    <div class="hint">Datum a čas kompilace běžícího firmware. Každá úspěšná aktualizace přes WiFi přepne oddíl (app0 ↔ app1), takže je nahrání poznat i u stejného souboru.</div>
+    <div class="hint">Nahrajte balíček <code>build/ota/FlightControler-…bin</code> (nebo <code>build/firmware.ino.bin</code>), NE <code>.merged.bin</code> - ten je jen pro nahrání přes USB.</div>
     <input type="file" id="ota-file" accept=".bin">
     <button id="ota-upload">Nahrát a flashnout</button>
     <div class="hint" id="ota-status"></div>
@@ -454,7 +455,39 @@ function renderFailsafe(){
 function loadAll(){
   Promise.all([fetch('/api/param_limits').then(r=>r.json()), fetch('/api/settings').then(r=>r.json())])
     .then(([l,s])=>{limits=l; settings=s; renderChannels(); renderGains(); renderAltLimit(); renderFailsafe(); renderMagRemap(); renderBattery(); dirty=false; $('#saveBar').classList.remove('show');});
-  fetch('/api/version').then(r=>r.json()).then(v=>{$('#ota-version').textContent=v.build;}).catch(()=>{});
+  loadVersion().catch(()=>{});
+}
+
+function fmtUptime(s){return s<120?s+' s':(s<7200?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h');}
+function loadVersion(){
+  return fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{
+    $('#ota-version').textContent=v.build;
+    $('#ota-partition').textContent=(v.partition||'?')+' / '+fmtUptime(v.uptimeS||0);
+    return v;
+  });
+}
+// Po úspěšném nahrání počká na restart modulu a ověří, že běží z druhého
+// oddílu (OTA ho vždy přepne). Modul je při restartu ~2-5 s nedostupný,
+// u telefonu se navíc může na chvíli odpojit WiFi.
+function otaWaitForReboot(before){
+  const t0=Date.now();
+  const tick=()=>{
+    const el=(Date.now()-t0)/1000|0;
+    if(el>90){$('#ota-status').textContent='Modul neodpovídá ani po 90 s. Zkontrolujte připojení k WiFi modulu a obnovte stránku.';return;}
+    loadVersion().then(v=>{
+      if(v.uptimeS>el+5){ // ještě starý běh (restart zatím neproběhl)
+        $('#ota-status').textContent='Čekám na restart modulu... '+el+' s';setTimeout(tick,1000);return;
+      }
+      const ok=v.partition!==before.partition;
+      $('#ota-status').textContent=ok
+        ? '✓ Hotovo - modul běží z nového firmware: '+v.build+' (oddíl '+v.partition+').'
+        : '⚠ Modul se restartoval, ale běží ze stejného oddílu ('+v.partition+') - nový firmware se nespustil, běží původní.';
+    }).catch(()=>{
+      $('#ota-status').textContent='Čekám na restart modulu... '+el+' s (při odpojení se připojte znovu k WiFi modulu)';
+      setTimeout(tick,1500);
+    });
+  };
+  setTimeout(tick,2000);
 }
 
 $('#saveBtn').addEventListener('click',()=>{
@@ -699,6 +732,7 @@ $('#ota-upload').addEventListener('click',()=>{
   const f=$('#ota-file').files[0];
   if(!f){$('#ota-status').textContent='Vyberte soubor .bin';return;}
   const fd=new FormData(); fd.append('firmware',f);
+  const before={partition:($('#ota-partition').textContent||'').split(' ')[0]};
   const xhr=new XMLHttpRequest();
   xhr.open('POST','/api/ota');
   xhr.timeout=120000;
@@ -712,6 +746,7 @@ $('#ota-upload').addEventListener('click',()=>{
   });
   xhr.addEventListener('load',()=>{
     $('#ota-status').textContent='HTTP '+xhr.status+': '+xhr.responseText;
+    if(xhr.status===200) otaWaitForReboot(before);
   });
   xhr.addEventListener('error',()=>{
     $('#ota-status').textContent='Chyba přenosu (spojení přerušeno) - zkuste znovu, případně blíž k modulu.';
