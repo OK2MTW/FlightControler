@@ -16,7 +16,9 @@ const char INDEX_HTML[] PROGMEM = R"HTMLPAGE(<!DOCTYPE html>
   body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:40px;}
   header{padding:14px 16px;background:var(--card);position:sticky;top:0;z-index:5;border-bottom:1px solid var(--border);}
   header h1{font-size:17px;margin:0;}
-  .tabbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);position:sticky;top:49px;z-index:4;border-bottom:1px solid var(--border);}
+  header .fwline{font-size:11px;color:var(--muted,#8a94a6);margin-top:2px;}
+  header .fwline.off{color:#e5484d;}
+  .tabbar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);position:sticky;top:64px;z-index:4;border-bottom:1px solid var(--border);}
   .tab-arrow{flex:0 0 auto;width:42px;height:38px;padding:0;margin:0;border-radius:8px;background:#2a323f;color:var(--fg);border:none;font-size:20px;line-height:1;}
   .tab-arrow:active{background:var(--accent);}
   .tab-label{flex:1 1 auto;text-align:center;font-size:14px;font-weight:600;}
@@ -76,7 +78,7 @@ const char INDEX_HTML[] PROGMEM = R"HTMLPAGE(<!DOCTYPE html>
 </style>
 </head>
 <body>
-<header><h1>Letecký stabilizátor</h1></header>
+<header><h1>Letecký stabilizátor</h1><div class="fwline" id="hdr-fw">FW: -</div></header>
 <div class="tabbar">
   <button id="tabPrev" class="tab-arrow" aria-label="Předchozí záložka">‹</button>
   <div id="tabLabel" class="tab-label">Stav</div>
@@ -458,11 +460,15 @@ function loadAll(){
   loadVersion().catch(()=>{});
 }
 
+let versionLoaded=false, linkToModule=true;
 function fmtUptime(s){return s<120?s+' s':(s<7200?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h');}
 function loadVersion(){
   return fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(v=>{
     $('#ota-version').textContent=v.build;
     $('#ota-partition').textContent=(v.partition||'?')+' / '+fmtUptime(v.uptimeS||0);
+    const h=$('#hdr-fw'); h.classList.remove('off');
+    h.textContent='FW '+v.build+' · '+(v.partition||'?')+(v.chipId?' · modul '+v.chipId:'');
+    versionLoaded=true;
     return v;
   });
 }
@@ -501,6 +507,8 @@ function fmtMode(m){return ['Vypnuto','Plná stabilizace','Výška a náklon'][m
 
 function pollStatus(){
   fetch('/api/telemetry').then(r=>r.json()).then(t=>{
+    // spojení s modulem obnoveno (restart po aktualizaci, návrat WiFi) -> znovu načíst verzi FW
+    if(!linkToModule||!versionLoaded){linkToModule=true; loadVersion().catch(()=>{});}
     $('#st-link').innerHTML=fmtLink(t.crsfLinkOk);
     $('#st-mode').textContent=fmtMode(t.flightMode);
     $('#st-attitude').textContent=t.rollDeg.toFixed(1)+' / '+t.pitchDeg.toFixed(1)+' °';
@@ -583,7 +591,9 @@ function pollStatus(){
       $('#orient-gate').style.display='block';
       $('#orient-viz').style.display='none';
     }
-  }).catch(()=>{});
+  }).catch(()=>{
+    if(linkToModule){linkToModule=false; const h=$('#hdr-fw'); h.classList.add('off'); h.textContent='Modul nedostupný - připojte se k WiFi FlightStabilizer-XXXX';}
+  });
 }
 showTab(0); // nastaví i pocatecni pollovaci frekvenci dle zalozky
 pollStatus();
