@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightControler</title>
+<link rel="icon" href="data:,">
+<style>
+  body{margin:0;background:#12161c;color:#e8ecf1;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px;}
+  h1{font-size:20px;margin:0 0 6px;}
+  p{color:#8a94a3;margin:6px 0 16px;font-size:14px;}
+  a.btn{display:block;text-align:center;padding:14px;border-radius:10px;background:#3d8bfd;color:#fff;text-decoration:none;font-weight:600;margin:10px 0;}
+  a.btn.alt{background:#1b212b;border:1px solid #2a323f;color:#e8ecf1;font-weight:500;}
+  .small{font-size:13px;color:#8a94a3;}
+</style>
+</head>
+<body>
+<h1>✈ Připojeno k modulu FlightControler</h1>
+<p>Toto okno otevřel telefon/počítač automaticky po připojení k WiFi modulu.</p>
+
+<a class="btn" id="open-app" href="https://flightcontroler.lan/" target="_blank" rel="noopener">Otevřít aplikaci (HTTPS)</a>
+<a class="btn alt" href="http://192.168.4.1/">Pokračovat zde bez HTTPS</a>
+<a class="btn alt" href="/ca.crt" download="FlightControler-CA.crt">Stáhnout certifikát (jednou, pro HTTPS)</a>
+
+<p class="small">Pokud se po „Otevřít aplikaci“ ukáže varování o certifikátu, není v zařízení ještě nainstalovaný certifikát modulu - stáhněte ho tlačítkem výše, návod je v aplikaci v záložce FW update.<br>
+Adresa aplikace: <b>https://flightcontroler.lan</b> nebo <b>https://192.168.4.1</b>. Nainstalovanou aplikaci (ikona na ploše) stačí po připojení k WiFi modulu otevřít.</p>
+
+<script>
+// Android: okno "Přihlásit se k síti" je omezený prohlížeč bez důvěry k
+// vlastním certifikátům - HTTPS aplikaci otevřít v Chrome (intent odkaz).
+if(/Android/i.test(navigator.userAgent)){
+  document.getElementById('open-app').href=
+    'intent://flightcontroler.lan/#Intent;scheme=https;package=com.android.chrome;'+
+    'S.browser_fallback_url=https%3A%2F%2Fflightcontroler.lan%2F;end';
+}
+</script>
+</body>
+</html>

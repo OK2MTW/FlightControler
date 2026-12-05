@@ -647,7 +647,8 @@ void setup() {
     Serial.printf("[setup] task wdt %ums: %s\n", (unsigned)RT_WATCHDOG_MS, esp_err_to_name(wdtErr));
 
     xTaskCreate(rtTaskFunc, "rt_stab", 8192, nullptr, 5, nullptr);
-    xTaskCreate(webTaskFunc, "web_ui", 8192, nullptr, 1, nullptr);
+    // web task: start AP/serveru (parsovani certifikatu ~2.7 kB zasobniku, namereno) + DNS
+    xTaskCreate(webTaskFunc, "web_ui", 5120, nullptr, 1, nullptr);
 }
 
 void loop() {
