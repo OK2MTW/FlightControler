@@ -223,6 +223,17 @@ static esp_err_t handlePortal(httpd_req_t *req) {
     return httpd_resp_send(req, (const char *)a->gz, a->gzLen);
 }
 
+// /portal na HTTPS: Chrome sam prepina http:// -> https:// (HTTPS-Upgrades),
+// kdyz HTTPS funguje. Certifikat je tedy v poradku - rovnou do aplikace.
+static esp_err_t handlePortalHttps(httpd_req_t *req) {
+    sharedNoteWebActivity();
+    markAccepted(clientIp(req));
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", "/");
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, nullptr, 0);
+}
+
 // Neznama cesta na HTTP: cizi jmeno -> portal, nase jmeno -> 404.
 static esp_err_t handleNotFound(httpd_req_t *req, httpd_err_code_t) {
     if (captiveIsForeignHost(req)) return captiveRedirectToPortal(req);
@@ -252,4 +263,8 @@ void captiveRegister(httpd_handle_t h) {
         if (strcmp(WEB_ASSETS[i].path, "/portal.html") == 0) reg(h, "/portal", handlePortal, (void *)&WEB_ASSETS[i]);
     }
     httpd_register_err_handler(h, HTTPD_404_NOT_FOUND, handleNotFound);
+}
+
+void captiveRegisterHttps(httpd_handle_t h) {
+    if (h) reg(h, "/portal", handlePortalHttps, nullptr);
 }

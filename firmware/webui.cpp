@@ -509,15 +509,17 @@ void webUiBegin() {
     // HTTPS (TLS, certifikat vlastni CA). Kazde otevrene TLS spojeni si
     // vezme ~45 kB RAM (buffery mbedTLS 2x16 kB jsou dane predkompilovanou
     // knihovnou, nejdou zmensit). Namereno na HW: 2 spojeni + OTA = volna
-    // RAM az 1.6 kB (!), proto JEN 1 spojeni + LRU purge - prohlizec
-    // pozadavky posila po sobe pres stejne keep-alive spojeni, nove spojeni
-    // zavre to stare (necinne). Volna RAM s 1 spojenim ~85 kB.
+    // RAM az 1.6 kB (!) - tehdy ale jeste s wildcard DNS (aplikace telefonu
+    // zkousely HTTPS na modul). 1 spojeni se neosvedcilo: Chrome si k
+    // nacitani stranky otevre i druhe (prípravne) spojeni, LRU purge pak
+    // zabije prvni uprostred handshaku -> ERR_SOCKET_NOT_CONNECTED na
+    // mobilu i PC. Proto 2 spojeni + LRU; OTA hlida pojistka volne RAM.
     httpd_ssl_config_t ssl = HTTPD_SSL_CONFIG_DEFAULT();
     ssl.httpd.task_priority = 1;     // NIKDY nad RT smyckou (TLS handshake je narocny na CPU)
     ssl.httpd.stack_size = 10240;
     ssl.httpd.ctrl_port = 32769;     // jiny nez HTTP server
     ssl.httpd.max_uri_handlers = 32;
-    ssl.httpd.max_open_sockets = 1;
+    ssl.httpd.max_open_sockets = 2;
     ssl.httpd.lru_purge_enable = true;
     ssl.httpd.recv_wait_timeout = 10;
     ssl.httpd.send_wait_timeout = 10;
@@ -531,8 +533,12 @@ void webUiBegin() {
     err = httpd_ssl_start(&g_httpsServer, &ssl);
     Serial.printf("[web] https start port 443: %s (heap %u -> %u)\n", esp_err_to_name(err),
                   (unsigned)heapBefore, (unsigned)ESP.getFreeHeap());
-    if (err == ESP_OK) registerAll(g_httpsServer);
-    else g_httpsServer = nullptr;
+    if (err == ESP_OK) {
+        registerAll(g_httpsServer);
+        captiveRegisterHttps(g_httpsServer);
+    } else {
+        g_httpsServer = nullptr;
+    }
 }
 
 void webUiHandle() {

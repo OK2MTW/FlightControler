@@ -27,6 +27,9 @@ void captiveBegin();
 void captivePoll();
 // Zaregistruje handlery testů připojení + /portal na HTTP server (port 80).
 void captiveRegister(httpd_handle_t httpServer);
+// HTTPS server: /portal -> přesměrování do aplikace (Chrome si http://
+// adresu portálu sám přepne na https://, pokud HTTPS funguje).
+void captiveRegisterHttps(httpd_handle_t httpsServer);
 // true, pokud požadavek míří na cizí jméno (ne 192.168.4.1) - typicky test připojení nebo stránka, kterou si
 // uživatel otevřel ze zvyku; takový požadavek se přesměruje na /portal.
 bool captiveIsForeignHost(httpd_req_t *req);
