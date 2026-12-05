@@ -8,7 +8,6 @@
 #include <esp_system.h>
 #include <ArduinoJson.h>
 #include "web_assets.h"
-#include "captive.h"
 #include "server_cert.h"   // generuje tools/gen_certs.ps1 (neni v gitu)
 #include "settings.h"
 #include "shared_state.h"
@@ -18,7 +17,7 @@
 // ESP-IDF esp_http_server (misto Arduino WebServer) - bezi ve vlastnim
 // tasku s nizkou prioritou (viz webUiBegin), umi soubezna spojeni a je
 // zakladem pro HTTPS (esp_https_server, stejne API handleru).
-static httpd_handle_t g_httpServer = nullptr;   // port 80 - zalozni pristup, stazeni CA, (faze 4) captive portal
+static httpd_handle_t g_httpServer = nullptr;   // port 80 - zalozni pristup, stazeni CA
 static httpd_handle_t g_httpsServer = nullptr;  // port 443 - hlavni pristup (certifikat vlastni CA, viz docs/https-certifikat.md)
 static std::atomic<uint32_t> g_restartAtMs{0};
 static std::atomic<uint32_t> g_tlsSessions{0};  // pocet uspesnych TLS handshaku od startu (diagnostika, [diag] tls=)
@@ -186,8 +185,6 @@ static bool readJsonBody(httpd_req_t *req, JsonDocument &doc) {
 
 // Staticke soubory web UI (firmware/web/ -> web_assets.h, gzip).
 static esp_err_t handleAsset(httpd_req_t *req) {
-    // HTTP pozadavek na cizi jmeno (test pripojeni, zvykova stranka) -> portal
-    if (req->handle == g_httpServer && captiveIsForeignHost(req)) return captiveRedirectToPortal(req);
     sharedNoteWebActivity();
     const WebAsset *a = (const WebAsset *)req->user_ctx;
     httpd_resp_set_type(req, a->mime);
@@ -493,18 +490,17 @@ void webUiBegin() {
     cfg.ctrl_port = 32768;          // HTTPS server (faze 3) dostane jiny ctrl_port
     cfg.task_priority = 1;          // stejne jako web task - NIKDY nad RT smyckou (priorita 5)
     cfg.stack_size = 8192;          // ArduinoJson dokumenty + OTA
-    cfg.max_uri_handlers = 40;       // soubory webu + API + testy pripojeni (captive.cpp)
+    cfg.max_uri_handlers = 32;       // soubory webu + API
     cfg.max_open_sockets = 5;
     cfg.lru_purge_enable = true;    // pri plnem poctu spojeni zavrit nejstarsi (prohlizece otviraji vic spojeni)
     cfg.recv_wait_timeout = 10;     // s - OTA pres slabsi WiFi
     cfg.send_wait_timeout = 10;
     esp_err_t err = httpd_start(&g_httpServer, &cfg);
     Serial.printf("[web] httpd start port %u: %s\n", (unsigned)cfg.server_port, esp_err_to_name(err));
-    if (err == ESP_OK) {
-        registerAll(g_httpServer);
-        captiveRegister(g_httpServer); // testy pripojeni telefonu/PC + /portal (jen HTTP)
-    }
-    captiveBegin(); // DNS server - hostitele testu pripojeni -> 192.168.4.1 (captive portal)
+    if (err == ESP_OK) registerAll(g_httpServer);
+    // Captive portal + vlastni DNS byly vyzkouseny a zruseny (2026-12-06):
+    // na Androidu se okno neotevrelo, na PC delalo problemy. Web se otevira
+    // rucne na https://192.168.4.1.
 
     // HTTPS (TLS, certifikat vlastni CA). Kazde otevrene TLS spojeni si
     // vezme ~45 kB RAM (buffery mbedTLS 2x16 kB jsou dane predkompilovanou
@@ -533,16 +529,11 @@ void webUiBegin() {
     err = httpd_ssl_start(&g_httpsServer, &ssl);
     Serial.printf("[web] https start port 443: %s (heap %u -> %u)\n", esp_err_to_name(err),
                   (unsigned)heapBefore, (unsigned)ESP.getFreeHeap());
-    if (err == ESP_OK) {
-        registerAll(g_httpsServer);
-        captiveRegisterHttps(g_httpsServer);
-    } else {
-        g_httpsServer = nullptr;
-    }
+    if (err == ESP_OK) registerAll(g_httpsServer);
+    else g_httpsServer = nullptr;
 }
 
 void webUiHandle() {
-    captivePoll(); // DNS dotazy (neblokujici)
     // Pozadavky obsluhuje vlastni task esp_http_server - tady jen
     // naplanovany restart po uspesne OTA aktualizaci (odpoved uz odesla).
     uint32_t at = g_restartAtMs.load();
