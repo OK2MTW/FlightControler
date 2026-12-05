@@ -1,0 +1,399 @@
+---
+title: Funkční specifikace – letecký stabilizátor
+status: návrh
+---
+
+# Funkční specifikace
+
+ESP32-C3 modul vložený mezi RC přijímač a Matek CRSF→6xPWM převodník
+(viz [pinout.md](pinout.md)). Upravuje 4 kanály podle dat z GY-86
+(10-DOF: MPU-6050 gyro/accel, HMC5883L kompas, MS5611 baro), zajišťuje
+forward komunikaci přijímač↔PWM převodník, telemetrii zpět k přijímači
+(jen v CRSF režimu) a konfiguraci přes web UI (WiFi).
+
+## Vstupní protokol (CRSF / SBUS)
+
+Vstup od přijímače je přepínatelný ve web UI:
+
+- **CRSF** (výchozí) – obousměrný, ELRS/Crossfire přijímače, včetně
+  telemetrie zpět (výška, orientace)
+- **SBUS** – jednosměrný (jen kanály přijímač→ESP32), umožňuje použít
+  i jiné typy přijímačů (FrSky a další SBUS-kompatibilní), **bez
+  telemetrie** - signál je invertovaný, řešeno softwarově na ESP32
+  (viz pinout.md), baud 100000, 8E2
+
+Výstup k Matek převodníku je vždy CRSF (Matek jiný protokol nepodporuje).
+Kanálová konvence (11-bit, 172–1811, střed 992) je u CRSF i SBUS shodná,
+takže gainy/endpointy/mapování kanálů fungují stejně bez ohledu na
+zvolený vstupní protokol.
+
+## Digitální ESC výstup (DShot, volitelný)
+
+Přídavný, **rozšiřující** výstup na GPIO4 (viz pinout.md) – ne náhrada
+Matek PWM6 kanálu, ale alternativa k němu. Umožňuje připojit ESC s
+čistě digitálním DShot vstupem (běžné u moderních brushless ESC z
+dronové scény bez PWM vstupu), místo přes Matek převodník.
+
+- Nastavení ve web UI: Vypnuto / DShot300 / DShot600 (jen tyto dvě
+  rychlosti, žádné DShot150/1200)
+- **Jednosměrné** – bez zpětné eRPM telemetrie (bidirectional DShot
+  není implementováno, viz otevřené body)
+- Throttle hodnota je vždy shodná s tou, která jde do Matek převodníku
+  (stejná failsafe/selfcheck/výškový strop logika platí pro oba výstupy
+  současně) – uživatel fyzicky zapojí buď Matek PWM6, nebo tento pin,
+  ne oba na stejný ESC
+- Přepínatelný směr otáčení (DShot příkaz spin direction) – u
+  analogových ESC to obvykle jde jen, pokud to bylo od výroby zamýšlené,
+  DShot to má nativně
+- Implementováno přes knihovnu `DShotRMT` (ESP32 RMT periferie,
+  hardwarově časované, zanedbatelná zátěž CPU), viz algorithm.md
+
+## Senzor (GY-86, I2C)
+
+Jediný 10-DOF modul na I2C sběrnici (400 kHz Fast Mode):
+
+- **MPU-6050** (0x68) – gyro+accel, čte se každý cyklus hlavní smyčky
+  (500 Hz), DLPF nastaven na 42 Hz nebo 20 Hz kvůli vibracím od motoru
+  při vzletu (100 % PWM = nejhorší případ EMI/vibrací)
+- **HMC5883L** (0x1E) – kompas, přístupný přes I2C bypass mód MPU-6050
+  (bit BYPASS_EN v registru INT_PIN_CFG). Čte se 10–20 Hz. V tomto
+  prototypu jde zatím jen o **informativní telemetrii** (heading v
+  CRSF Attitude rámci) – **není zapojen do regulace rudder** (ta
+  zůstává rate-damping bez kompasu, viz algorithm.md), protože by
+  vyžadoval vlastní hard/soft-iron kalibraci, která zatím není součástí
+  specifikace.
+- **MS5611** (0x77/0x76) – barometr, neblokující stavový automat
+  (konverze OSR4096 trvá ~9ms), čte se ~50 Hz. Nahrazuje dřívější
+  BMP280 - zbytek chování (nulová referenční výška ze selfcheck,
+  klesavá rychlost, výškový strop) je beze změny.
+
+Hlavní smyčka běží na **500 Hz** (dt=2ms) místo původních 250 Hz.
+
+## Kanály a jejich mapování
+
+Mapování logických funkcí (throttle, aileron L/R, elevator, rudder,
+mode kanály) na konkrétní CRSF kanály je **plně konfigurovatelné ve
+web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
+
+- **CH7 (3-poloha, -100/0/+100)** – režim letu, přiřazení pozice→režim
+  konfigurovatelné ve web UI:
+  - **Vypnuto** – čistý passthrough, žádná korekce
+  - **Plná stabilizace** – aileron + elevator + rudder korekce
+  - **Výška a náklon** – jen aileron + elevator (úhlové srovnání
+    pitch+roll), rudder beze změny (passthrough)
+- **CH8 (2-poloha, -100/+100)** – nouzová plná stabilizace s maximální
+  účinností (např. záchrana z vývrtky). Při aktivaci přepíše aktuální
+  CH7 režim, po deaktivaci návrat k CH7.
+- **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
+  pouze pokud throttle == -100 (motor vypnutý).
+
+## Stabilizační signály
+
+4 modifikované signály: **Rudder, Elevator, Aileron L, Aileron R**.
+
+- **Gain**: samostatný pro Rudder a Elevator, společný pro Aileron
+  (L i R sdílí jednu hodnotu)
+- **Inverze (reverse)**: samostatná pro každý ze 4 signálů (orientace
+  konkrétního serva)
+- Výsledná korekce je vždy ořezána naučenými koncovými hodnotami
+  (-100..100) z selfcheck kalibrace
+
+### Model bez aileronů (v2.4)
+
+Web UI přepínač "Model má ailerony" (výchozí Ano). Vypnuto = model má
+jen rudder + elevator (typicky cvičné/kluzáky s velkým V dihedry, kde
+rudder sám vyvolává náklon a ailerony nejsou potřeba):
+
+- Roll korekce se **neposílá** na aileronL/R (tam v této konfiguraci
+  není servo) - tyto kanály zůstanou čistě passthrough.
+- Místo toho se volitelně (gain `gain_roll_to_rudder`, výchozí 0 =
+  vypnuto) přimíchá proporcionální část roll korekce do rudder -
+  využívá dihedrální efekt typický pro tento typ draku. Jde o méně
+  účinné řízení náklonu než ailerony, ale pro tento typ modelu je to
+  odpovídající technika.
+- Kalibrace koncových výchylek gimbalů (viz níže) automaticky
+  přeskočí kroky Aileron L/R.
+
+## Selfcheck (vyrovnání nulových referencí)
+
+Spouští se CH9 = +100 při throttle = -100, **nebo tlačítkem ve web UI**
+(stejná podmínka throttle = -100 platí i pro ruční spuštění). Model
+musí stát vodorovně, v klidu, na zemi po celou dobu.
+
+1. **Referenční fáze (~5 s)** – průměruje se orientace ze senzoru
+   (referenční vodorovná poloha, zeroing gyra) a nulová výška z MS5611
+2. **Potvrzení**: 3x pípnutí ESC na GP4 DShot příkazem BEACON (motor
+   se neroztočí, throttle zůstává celou dobu na -100). U ESC přes Matek
+   převodník nebo se standardním PWM se nepípá - selfcheck signalizuje
+   jen stavová LED. (Dřívější pípání pulzem throttle +15 % ve skutečnosti
+   roztočilo motor na ~57 % výkonu.)
+3. Referenční orientace, nulový drift gyra a nulová výška se uloží do
+   NVS (přetrvá odpojení napájení)
+
+Selfcheck **neobsahuje** kalibraci koncových výchylek gimbalů – ta je
+od něj oddělená, viz níže. Bezpečnostní pojistka: kdykoli během
+selfcheck throttle stick opustí -100, sekvence se okamžitě přeruší.
+
+## Kalibrace koncových výchylek gimbalů
+
+Samostatný web UI průvodce (**ne** CH9, jen tlačítko ve web UI), oddělený
+od selfcheck – spouští se, jen když throttle = -100. Na rozdíl od
+dřívějšího řešení (kdy byly všechny 4 gimbaly zaznamenávány společně
+v jednom časovém okně) se **každý gimbal kalibruje samostatně, jeden po
+druhém, bez časového limitu**:
+
+1. Pořadí kroků: Aileron L → Aileron R → Elevator → Rudder
+2. V každém kroku pilot vychýlí JEN příslušný gimbal do obou krajních
+   poloh (libovolně dlouho, web UI průběžně zobrazuje zaznamenané
+   min/max), pak ve web UI potvrdí ("Uložit a další osa")
+3. Potvrzený krok se uloží NEZÁVISLE (samostatný zápis do NVS za každou
+   osu) – i kdyby byl průvodce pak zrušen, dřív potvrzené osy zůstávají
+   uložené
+4. Po posledním kroku (Rudder) se průvodce ukončí
+
+Po celou dobu aktivního průvodce se neposílá vůbec nic na PWM převodník
+ani na volitelný DShot výstup – throttle stick tak může při manipulaci
+s rudder (sdílí páčku s throttle na typickém mode-2 vysílači) klidně
+mírně vybočit z -100, aniž by to kalibraci přerušilo nebo riskovalo
+roztočení motoru. (Dřívější řešení, kdy všechny 4 gimbaly byly v jednom
+30s okně a throttle-drift kdykoli přerušil celou kalibraci, vedlo k
+tomu, že se rudder – jehož vychýlení nejsnáze vyvolá souběžný pohyb
+throttle páčky – nikdy nestihl správně zkalibrovat, viz
+[README-status.md](README-status.md).)
+
+Naučené koncové hodnoty jsou dál editovatelné ručně ve web UI.
+
+## Kalibrace akcelerometru (6-bodová)
+
+- Průvodce ve web UI s vizuální nápovědou orientace senzoru
+- 6 orientací, každá měří/průměruje po vhodnou dobu, uloží se do NVS
+- Gyro nulový drift se kalibruje **pouze na vyžádání** – je součástí
+  selfcheck sekvence výše (krok 1), ne samostatná automatická kalibrace
+  při každém zapnutí
+
+## Kalibrace magnetometru
+
+- Spouští se tlačítkem ve web UI, žádná bezpečnostní podmínka (throttle
+  se netýká, jde jen o kompas)
+- Uživatel cca 20 s volně otáčí senzorem ve všech směrech ("osmička"),
+  firmware průběžně zaznamenává min/max na každé (surové) ose
+- Po uplynutí doby se spočítá hard-iron offset (střed rozsahu) a
+  jednoduché per-osé škálování (stejný princip jako INAV - ne plný 3D
+  ellipsoid fit), uloží se do NVS
+- Pokud se senzorem dostatečně neotočilo (rozsah < 0.05 Gauss na některé
+  ose), kalibrace se neuloží (radši žádná než špatná)
+
+## Přemapování os magnetometru
+
+HMC5883L bývá na GY-86 desce fyzicky pootočený vůči MPU-6050, takže
+jeho syrové osy neodpovídají osám X/Y/Z používaným pro roll/pitch.
+Namísto spoléhání na obecnou dokumentaci desky (osvědčilo se to jako
+nespolehlivé, viz README-status.md - stejná zkušenost s LED pinem) je
+mapování syrové osy → logické X/Y/Z (s možností invertovat směr)
+nastavitelné ve web UI. Ověřuje se prakticky - otočit senzor a
+zkontrolovat, že se heading v záložce Orientace točí správným směrem.
+
+## Failsafe – ztráta spojení přijímač ↔ vysílač
+
+- Aktivuje se bez ohledu na aktuální CH7 režim
+- Vyžaduje předchozí selfcheck a kalibraci; bez nich neaktivní. Lze i
+  zcela vypnout ve web UI
+- **Když failsafe aktivní není** (vypnutý nebo chybí selfcheck), ztráta
+  spojení throttle okamžitě stáhne na -100 (motor vypnut), servo kanály
+  zůstanou na posledních hodnotách. Nespoléhá se na failsafe Matek
+  převodníku - ten se neuplatní, protože ESP32 mu rámce posílá dál, a
+  ESC na GP4 žádný vlastní failsafe nemá.
+- **Throttle**:
+  - throttle > 40 % → sníženo na 40 %
+  - throttle ≤ 40 % (včetně 0) → ponechána poslední známá hodnota
+  - po max 10 s od ztráty spojení → throttle vypnut na 0 %
+- **Řízení**: cílový pitch úhel -3° (nose-down, přes ANGLE regulátor)
+  + max 20 % výchylka rudder → klouzavý sestup v kruzích
+- Trvá do obnovení spojení nebo dosednutí na zem
+
+## Maximální letová výška (geofence)
+
+Web UI umožní nastavit maximální výšku v metrech od místa startu
+(relativně k nulové výšce z MS5611 zjištěné při selfcheck), výchozí
+hodnota 200 m, nastavitelný rozsah 0–600 m. Vyžaduje platnou nulovou
+referenci ze selfcheck – bez ní neaktivní. Funguje nezávisle na CH7
+režimu (podobně jako failsafe) a lze ji ve web UI zcela vypnout.
+
+**Zobrazená výška** (telemetrie, web UI) je nezávislá na tomhle - nuluje
+se automaticky na aktuální tlak při každém zapnutí modulu (bez nutnosti
+selfcheck), případně kdykoli ručně tlačítkem "Vynulovat výšku" ve
+web UI. Je to čistě zobrazovací/orientační hodnota pro pozemní testy a
+pilota - jakmile proběhne selfcheck, výškový strop a failsafe používají
+svou vlastní persistentní referenci nezávisle na tomhle zobrazení.
+
+- **Měkký strop**: jakmile výška dosáhne nastaveného maxima, stabilizátor
+  nedovolí další stoupání – ani pilotovi, ani vlivem mírného termického
+  stoupání. Realizováno jako přiměřená nose-down korekce úměrná
+  překročení stropu (viz [algorithm.md](algorithm.md)).
+- **Razantní sestup**: pokud nastane souběh stoupání ≥ 5 m/s *a*
+  současně překročení maximální výšky ("neúměrné stoupání", typicky
+  silný termický proud), stabilizátor:
+  - okamžitě vypne motor (throttle 0 %)
+  - nastaví klesání v kroužení s cílovým průměrem kruhu ~40 m; úhel
+    klesání (nose-down) se volí adaptivně podle síly stoupavého proudu
+    tak, aby se výška dostala pod maximum do 10 s – ne rovnou na
+    maximum, jen tak strmě, jak je potřeba. Úhel 45° je horní strop
+    použitý jen při silném stoupavém proudu, kdy mírnější úhel
+    nestačí
+  - jakmile výška klesne pod nastavenou maximální výšku, řízení se
+    vrací operátorovi v aktuálně nastaveném CH7 režimu
+
+## Výstupní režim (v2.3)
+
+Web UI umožní přepnout, jak firmware odesílá 4 stabilizované servo
+kanály (aileron L/R, elevator, rudder):
+
+- **Konvertor (CRSF)** – výchozí, jako dosud: CRSF rámec se posílá na
+  UART (GP2/GP3) k Matek CRSF→PWM převodníku.
+- **Přímé PWM** – firmware generuje standardní servo PWM (50Hz,
+  1000–2000 µs, LEDC periferie) přímo na 4 GPIO (GP2, GP3, GP5, GP6),
+  Matek převodník se pro tyto 4 kanály vůbec nepoužívá. Uživatel jen
+  fyzicky přepojí serva na tyto piny místo do převodníku.
+
+**Kanál 3 (throttle/ESC, GP4) je na této volbě NEZÁVISLÝ** ("plná
+kombinace") – má svůj vlastní přepínač s možnostmi Vypnuto / Standardní
+PWM / DShot300 / DShot600, funguje stejně bez ohledu na to, jestli jsou
+ostatní 4 kanály řešené přes Matek nebo přímým PWM.
+
+Změna výstupního režimu servo kanálů vyžaduje restart modulu (GP2/GP3
+mění typ periferie z UART na PWM, nelze bezpečně přepnout za běhu) –
+firmware po uložení nastavení automaticky restartuje sám.
+
+## Web UI
+
+Optimalizováno primárně pro mobilní telefon (responzivní layout,
+ovládací prvky vhodné pro dotyk).
+
+### Připojení k WiFi a Web UI
+
+Modul po zapnutí vytvoří vlastní WiFi přístupový bod (AP), žádný
+router není potřeba.
+
+| Položka | Hodnota |
+| --- | --- |
+| SSID | `FlightStabilizer-XXXX` (XXXX = 4 hex znaky z MAC/ID čipu, každý kus má jiné) |
+| Heslo | `stabilizer123` (WPA2) |
+| Adresa Web UI | **<http://192.168.4.1>** (port 80, jen HTTP) |
+
+Postup:
+
+1. Zapnout modul (napájení z baterie nebo USB).
+2. Na telefonu/PC se připojit k síti `FlightStabilizer-XXXX` heslem
+   `stabilizer123`. Telefon může hlásit „síť bez internetu" – zvolit
+   „zůstat připojen", jinak se sám přepne zpět na mobilní data/jinou WiFi.
+3. V prohlížeči otevřít `http://192.168.4.1` (ručně zadat `http://`,
+   některé prohlížeče jinak zkouší HTTPS).
+
+Přesné SSID a IP adresa se při startu vypíší i na sériovou linku
+(115200 Bd) řádkem `[web] softAP('FlightStabilizer-XXXX') = 1, IP = 192.168.4.1`.
+
+Pokud síť není vidět: WiFi se automaticky vypíná 5 minut od startu
+nebo při throttle > 15 % (viz [Automatické vypnutí WiFi](#automatické-vypnutí-wifi)).
+Zapnout znovu jde gestem gimbaly na minimu nebo restartem modulu.
+
+Kde je to v kódu: SSID/heslo `firmware/webui.cpp` (`startApRadio()`,
+`webUiBegin()`), IP adresa je výchozí adresa ESP32 SoftAP (firmware ji
+nemění přes `softAPConfig`).
+
+Všechny parametry regulačních smyček (gainy, prahy, časování failsafe
+a výškového stropu) jsou ve web UI viditelné a upravitelné, ale s
+vynuceným omezeným rozsahem – viz [parameters.md](parameters.md).
+
+Tlačítka, která spouští akci na pozadí (selfcheck, kalibrace, nulování
+výšky, test serv...), vizuálně reagují na klik ihned (text "Odesílám...",
+dočasně zakázaná), a po přijetí odpovědi ze serveru krátce zezelenají
+s potvrzením ("Odesláno ✓") – bez toho nešlo poznat, jestli klik vůbec
+něco udělal, než se spustila samotná funkce.
+
+### Test serv
+
+Samostatná záložka s přepínačem "Aktivní" a čtyřmi posuvníky
+(aileron L/R, elevator, rudder, rozsah -100..100 %). Dokud je aktivní,
+přepíše výstup těchto 4 kanálů přímo (obchází gimbaly i stabilizaci) –
+throttle se tímto nikdy nemění. Failsafe a výškový strop mají i tak
+přednost na rudder (viz stabilizer.cpp). Bezpečnostní pojistka: odchod
+ze záložky test automaticky deaktivuje, aby aktivní test nezůstal
+zapomenutý na pozadí.
+
+### Automatické vypnutí WiFi
+
+Z bezpečnostních/rušivých důvodů (WiFi AP za letu nemá důvod běžet a
+zbytečně vysílá) se WiFi automaticky vypne:
+
+- 5 minut od zapnutí modulu, **nebo**
+- jakmile throttle překročí 15 % výkonu motoru
+
+podle toho, co nastane dřív. Poté zůstává vypnuté, dokud nenastane buď
+napěťový restart modulu, nebo **gesto gimbaly na minimu** – throttle
+i aileron L/R, elevator a rudder současně na svém minimu (≤ -95 %) –
+kterým jde WiFi znovu ručně zapnout na zemi (např. pro doladění
+nastavení mezi lety, aniž by bylo nutné modul odpojit od baterie).
+
+## Telemetrie (ESP32 → přijímač, přímo přes GPIO21)
+
+**Jen v CRSF režimu** (SBUS je jednosměrný, telemetrie tam odpadá).
+Existují DVA zdroje telemetrie, které se kombinují a posílají stejnou
+cestou (GPIO21) k přijímači:
+
+- **Vlastní telemetrie ESP32**:
+  - **Výška** (MS5611) – CRSF Barometric Altitude (0x09), perioda
+    1/5/10 Hz nastavitelná ve web UI (výchozí 5 Hz)
+  - **Orientace** (roll/pitch z IMU, heading z HMC5883L) – CRSF Attitude
+    (0x1E). Heading je informativní (bez hard/soft-iron kalibrace), do
+    regulace se nepoužívá.
+- **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
+  RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii
+  skutečně generuje a umí navíc přeposlat i telemetrii z periferie
+  připojené na jeho vlastní AUX UART (typicky GPS modul). ESP32 tyto
+  příchozí rámce čte, a každý (kromě RC_CHANNELS, který by Matek posílat
+  neměl) rovnou přeposílá k přijímači stejným mechanismem jako vlastní
+  telemetrii – rámce se tedy jen proloží, žádná kolize ani duplicita.
+
+## Stavová LED (WS2812, GPIO10)
+
+Onboard RGB LED (potvrzeno na reálném HW, viz pinout.md) signalizuje
+aktuální stav barvou a blikáním. Priorita (nejzávažnější vyhrává, LED
+je jedna, nejde zobrazit víc stavů najednou):
+
+1. Failsafe aktivní – červená, rychlé blikání
+2. Výškový strop, razantní sestup – purpurová, rychlé blikání
+3. Selfcheck probíhá – žlutá, pomalé blikání
+4. Není spojení s přijímačem – oranžová, pomalé blikání
+5. Chybí platná selfcheck kalibrace – modrá, pomalé blikání
+6. Model v klidu na zemi (throttle na minimu A žádný pohyb, viz práh
+   `LED_MOVEMENT_GYRO_DPS_THRESH` v config.h): WiFi AP aktivní – červená
+   trvale; WiFi AP automaticky vypnutá (viz výše) – žlutá trvale
+7. Za letu (throttle běží NEBO se model pohybuje) – normální provoz
+   podle CH7 režimu: vypnuto – tlumeně bílá; plná stabilizace – zelená;
+   výška a náklon – azurová (vše trvale svítí)
+
+## Adaptace na packet rate přijímače
+
+V CRSF režimu se po startu měří skutečný interval mezi příchozími
+rámci a smyčka i telemetrie se tomu přizpůsobí – žádný pevně
+předpokládaný frame rate ve firmware. SBUS má prakticky pevný interval
+(běžně ~14ms), failsafe timeout se odvozuje stejným mechanismem i tam.
+
+## Firmware update
+
+- Primárně přes USB
+- Pokud zbyde místo ve flash: OTA přes web UI (upload firmware balíčku,
+  potvrzení, flash)
+
+## Otevřené body
+
+- Pořadí/mapování pozic CH7 (-100/0/+100 → která odpovídá kterému
+  režimu) bude nastavitelné ve web UI, výchozí návrh: -100 = vypnuto,
+  0 = plná stabilizace, +100 = výška a náklon.
+- Přesná výchylka rudder pro cílový průměr kruhu ~40 m je jen
+  orientační – bez GPS/měření vzdušné rychlosti nelze poloměr zatáčky
+  zaručit (závisí na rychlosti letu, větru, konkrétním modelu).
+  Bude nastavitelná ve web UI a doladěná letovým testem.
+- Hystereze u návratu řízení (výška klesne pod maximum) – navrhuji
+  malé pásmo (např. -5 m) proti oscilaci na hranici. Potvrdit nebo
+  upravit.

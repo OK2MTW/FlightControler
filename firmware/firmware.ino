@@ -1,0 +1,608 @@
+// ---------------------------------------------------------------------
+// Letecký stabilizátor - ESP32-C3 Super Mini + GY-86
+// Viz docs/ (pinout.md, functional-spec.md, algorithm.md, parameters.md)
+//
+// Architektura: dva FreeRTOS tasky na jediném jádru ESP32-C3.
+//  - rtTask (vyšší priorita, 500 Hz): vstup CRSF/SBUS, úprava kanálů,
+//    GY-86 (MPU-6050+HMC5883L+MS5611), AHRS, stabilizace, failsafe,
+//    výškový strop, selfcheck. NIKDY neblokuje (žádné dlouhé delay(),
+//    neblokující I2C i mutexy). Hlídána task watchdogem.
+//  - webTask (nízká priorita): WiFi AP + konfigurační web UI.
+// ---------------------------------------------------------------------
+#include <Arduino.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#include <esp_task_wdt.h>
+#include <esp_system.h>
+#include <string.h>
+
+#include "config.h"
+#include "settings.h"
+#include "shared_state.h"
+#include "crsf.h"
+#include "sbus.h"
+#include "i2c_bus.h"
+#include "mpu6050.h"
+#include "hmc5883l.h"
+#include "baro.h"
+#include "ahrs.h"
+#include "stabilizer.h"
+#include "failsafe.h"
+#include "altitude_limit.h"
+#include "selfcheck.h"
+#include "gimbal_cal.h"
+#include "accel_cal.h"
+#include "mag_cal.h"
+#include "telemetry.h"
+#include "webui.h"
+#include "status_led.h"
+#include "dshot_esc.h"
+#include "pwm_servo.h"
+#include "battery.h"
+
+static HardwareSerial &SerialRx = Serial0;   // vstup od přijímače, GPIO20/21 (CRSF nebo SBUS)
+static HardwareSerial SerialPwm(1);          // UART_PWM, GPIO2/3 (UART1), vždy CRSF
+
+static Settings g_settings;
+static CrsfParser elrsParser;
+static CrsfParser matekTelemetryParser; // telemetrie prichazejici OD Matek prevodniku (napr. GPS)
+static SbusParser sbusParser;
+static CrsfRateTracker rateTracker;
+static uint16_t chIn[CRSF_NUM_CHANNELS];
+static bool haveChannels = false;
+static uint32_t lastFrameMs = 0;
+static RxProtocol activeProtocol = RX_CRSF;
+static uint32_t rxByteCount = 0; // diagnostika (web UI Monitor) - viz shared_state.h
+// diagnostika [diag] řádku (viz krok 9c v rtTaskFunc)
+static uint32_t diagMatekTxFrames = 0;
+static uint32_t diagMatekRxBytes = 0;
+static uint32_t diagLastPrintMs = 0;
+static int16_t diagOut[5] = {0, 0, 0, 0, 0};
+static uint8_t diagSysState = 0;
+static uint8_t diagFlightMode = 0;
+static uint32_t diagRxLinkStats = 0;
+static uint32_t diagMatekRxFrames = 0;
+static uint8_t diagMatekLastType = 0;
+
+static void applyAccelCalibration(ImuSample &s, const Settings &set) {
+    if (!set.cal.accelValid) return;
+    for (int i = 0; i < 3; i++) {
+        s.accelG[i] = (s.accelG[i] - set.cal.accelOffset[i]) * set.cal.accelScale[i];
+    }
+}
+
+// Odečte nulový drift gyra zjištěný v REFERENCE fázi selfcheck (viz
+// selfcheck.cpp). Bez selfcheck kalibrace zůstává gyro neupravené -
+// to je vědomě bezpečná strana (žádná korekce != špatná korekce).
+static void applyGyroBias(ImuSample &s, const Settings &set) {
+    if (!set.cal.selfcheckValid) return;
+    for (int i = 0; i < 3; i++) {
+        s.gyroDps[i] -= set.cal.gyroBiasDps[i];
+    }
+}
+
+// (Re)inicializuje UART pro zvolený vstupní protokol a vyresetuje
+// stav parseru - volá se při startu i při změně nastavení za běhu.
+static void initReceiverUart(RxProtocol proto) {
+    if (proto == RX_SBUS) {
+        // 100000 baud, 8E2, invertovaný signál (řešeno softwarově)
+        SerialRx.begin(SBUS_BAUDRATE, SERIAL_8E2, PIN_UART_ELRS_RX, PIN_UART_ELRS_TX, true);
+        sbusParser.reset();
+    } else {
+        SerialRx.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_UART_ELRS_RX, PIN_UART_ELRS_TX);
+        elrsParser.reset();
+    }
+    activeProtocol = proto;
+    haveChannels = false;
+    rxByteCount = 0; // reset diagnostiky při (re)startu UARTu, viz shared_state.h
+}
+
+static void rtTaskFunc(void *) {
+    // Watchdog se registruje až těsně před hlavní smyčku (viz níže) -
+    // jednorázová inicializace senzorů (I2C timeouty při chybějícím/
+    // neodpovídajícím GY-86) může v nejhorším případě trvat déle než
+    // RT_WATCHDOG_MS, a to není totéž jako zaseknutá stabilizace za
+    // letu. Kdyby watchdog hlídal i tuhle fázi, hrozí boot-loop dřív,
+    // než se vůbec rozběhne web/WiFi task.
+
+    // Veškerá inicializace periferií probíhá v tomto tasku (vyšší priorita),
+    // aby I2C/UART transakce nebyly nikdy rušeny web taskem.
+    // POZN.: UART k Matek převodníku (GP2/GP3) se inicializuje až níže,
+    // AŽ PO settingsLoad() - závisí na ServoOutputMode (viz níže).
+    statusLedInit();
+    batteryInit();
+
+    Serial.println("[rt] start");
+    i2cBusInit();
+    bool imuOk = mpu6050.begin();  // nastaví i I2C bypass pro HMC5883L
+    Serial.printf("[rt] mpu6050 begin: %d\n", imuOk);
+    bool magOk = hmc5883l.begin();
+    Serial.printf("[rt] hmc5883l begin: %d\n", magOk);
+    bool baroOk = altitudeTracker.begin();
+    Serial.printf("[rt] baro begin: %d\n", baroOk);
+
+    settingsLoad(g_settings);
+    Serial.println("[rt] settings loaded");
+    sharedSettingsPublishApplied(g_settings);
+    // Persistentní (selfcheck) referenci použij jen pokud selfcheck
+    // skutečně proběhl - jinak necháme AltitudeTracker auto-zero se
+    // na první čerstvé čtení (viz baro.cpp), aby výška ukazovala ~0m
+    // hned po startu i bez provedeného selfcheck.
+    if (g_settings.cal.selfcheckValid) {
+        altitudeTracker.setZeroReference(g_settings.cal.baroZeroPressurePa);
+    }
+    initReceiverUart(g_settings.inputProtocol);
+    dshotEscApply(g_settings.dshotMode);
+    dshotEscSetReversed(g_settings.dshotReversed);
+
+    // Výstup pro serva (GP2/GP3/GP5/GP6) - buď UART k Matek převodníku
+    // (výchozí), nebo přímý PWM (viz settings.h ServoOutputMode). Volba
+    // se rozhoduje jen tady při startu - změna za běhu vyžaduje restart
+    // (viz "2) jednorázové akce" níže), protože nejde bezpečně přepnout
+    // typ periferie (UART <-> LEDC) na stejných pinech za chodu.
+    if (g_settings.outputMode == OUTPUT_DIRECT_PWM) {
+        pwmServoInit();
+    } else {
+        SerialPwm.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_UART_PWM_RX, PIN_UART_PWM_TX);
+    }
+    Serial.println("[rt] receiver uart ready, entering loop");
+
+    uint32_t lastLoopMs = 0;
+    uint32_t lastTelemetryAttitudeMs = 0;
+    uint32_t lastTelemetryBaroMs = 0;
+    uint32_t lastMagReadMs = 0;
+    uint32_t loopCount = 0;
+
+    TickType_t lastWake = xTaskGetTickCount();
+    const TickType_t period = pdMS_TO_TICKS(RT_LOOP_PERIOD_MS);
+
+    esp_task_wdt_add(NULL); // od teď už jsme v opakující se RT smyčce - hlídat
+
+    for (;;) {
+        uint32_t loopStartUs = micros();
+        uint32_t nowMs = millis();
+        float dtS = (lastLoopMs == 0) ? (1.0f / RT_LOOP_HZ) : ((nowMs - lastLoopMs) / 1000.0f);
+        if (dtS <= 0.0f) dtS = 1.0f / RT_LOOP_HZ;
+        lastLoopMs = nowMs;
+
+        // 1) neblokující převzetí případných nových nastavení z web UI
+        Settings pending;
+        if (sharedSettingsApplyPending(pending)) {
+            RxProtocol oldProto = g_settings.inputProtocol;
+            ServoOutputMode oldOutputMode = g_settings.outputMode;
+            DshotMode oldDshotMode = g_settings.dshotMode;
+            bool oldDshotReversed = g_settings.dshotReversed;
+            g_settings = pending;
+            if (g_settings.outputMode != oldOutputMode) {
+                // GP2/GP3/GP5/GP6 mění typ periferie (UART <-> LEDC PWM) -
+                // nelze bezpečně přepnout za běhu, vyžaduje čistý restart.
+                // Nastavení je už uložené v NVS (viz webui.cpp handlePostSettings),
+                // takže po restartu naběhne rovnou ve zvoleném režimu.
+                Serial.println("[rt] zmena vystupniho rezimu servo (Matek/primy PWM) - restartuji...");
+                delay(100);
+                ESP.restart();
+            }
+            if (g_settings.inputProtocol != oldProto) {
+                initReceiverUart(g_settings.inputProtocol);
+            }
+            if (g_settings.dshotMode != oldDshotMode) {
+                dshotEscApply(g_settings.dshotMode);
+            }
+            if (g_settings.dshotReversed != oldDshotReversed) {
+                dshotEscSetReversed(g_settings.dshotReversed);
+            }
+            sharedSettingsPublishApplied(g_settings);
+        }
+
+        // 2) jednorázové akce vyžádané z web UI
+        RequestedAction act = sharedTakeAction();
+        if (act == ACTION_START_ACCEL_CAL) {
+            accelCalWizard.start();
+        } else if (act == ACTION_ACCEL_CAL_CAPTURE_STEP) {
+            accelCalWizard.requestCapture();
+        } else if (act == ACTION_ACCEL_CAL_CANCEL) {
+            accelCalWizard.cancel();
+        } else if (act == ACTION_START_SELFCHECK) {
+            selfcheckSequence.requestManualStart();
+        } else if (act == ACTION_START_MAG_CAL) {
+            magCalWizard.start();
+        } else if (act == ACTION_MAG_CAL_CANCEL) {
+            magCalWizard.cancel();
+        } else if (act == ACTION_ZERO_ALTITUDE) {
+            altitudeTracker.setZeroReference(altitudeTracker.lastPressurePa());
+        } else if (act == ACTION_FACTORY_RESET) {
+            bool outputModeChanged = (g_settings.outputMode != OUTPUT_CRSF_CONVERTER);
+            g_settings = Settings();
+            settingsClampAll(g_settings);
+            settingsSave(g_settings);
+            sharedSettingsPublishApplied(g_settings);
+            altitudeTracker.requestAutoZero(); // ne setZeroReference() - vyhne se vychozi "hladine more" konstante
+            if (outputModeChanged) {
+                // stejny duvod jako u 1) vyse - GP2/GP3/GP5/GP6 mění typ periferie
+                Serial.println("[rt] factory reset zmenil vystupni rezim servo - restartuji...");
+                delay(100);
+                ESP.restart();
+            }
+            initReceiverUart(g_settings.inputProtocol);
+            dshotEscApply(g_settings.dshotMode);
+            dshotEscSetReversed(g_settings.dshotReversed);
+        } else if (act == ACTION_START_GIMBAL_CAL) {
+            gimbalCalWizard.requestStart();
+        } else if (act == ACTION_GIMBAL_CAL_NEXT_STEP) {
+            gimbalCalWizard.requestNextStep();
+        } else if (act == ACTION_GIMBAL_CAL_CANCEL) {
+            gimbalCalWizard.cancel();
+        }
+
+        // 3) MPU-6050 - jedno čtení, sdílené pro AHRS (kalibrované) i cal. wizard (surové)
+        ImuSample rawSample = mpu6050.read();
+        ImuSample calibratedSample = rawSample;
+        applyAccelCalibration(calibratedSample, g_settings);
+        applyGyroBias(calibratedSample, g_settings);
+        ahrs.update(calibratedSample, dtS);
+
+        bool accelCalJustFinished = false;
+        if (accelCalWizard.active()) {
+            accelCalWizard.update(rawSample, nowMs, g_settings, accelCalJustFinished);
+            if (accelCalJustFinished) {
+                settingsClampAll(g_settings);
+                settingsSave(g_settings);
+                sharedSettingsPublishApplied(g_settings);
+            }
+        }
+
+        // 3b) HMC5883L - jen 10-20 Hz, informativní heading (viz ahrs.h)
+        if (nowMs - lastMagReadMs >= (1000 / 15)) {
+            lastMagReadMs = nowMs;
+            MagSample magSample = hmc5883l.read();
+            ahrs.updateHeading(magSample, g_settings);
+
+            bool magCalJustFinished = false;
+            if (magCalWizard.active()) {
+                magCalWizard.update(magSample, nowMs, g_settings, magCalJustFinished);
+                if (magCalJustFinished) {
+                    settingsClampAll(g_settings);
+                    settingsSave(g_settings);
+                    sharedSettingsPublishApplied(g_settings);
+                }
+            }
+        }
+
+        // 4) MS5611 - neblokující stavový automat, vlastní ~50Hz kadence
+        altitudeTracker.update(nowMs);
+
+        // 4b) napětí baterie (GP0/ADC1_0, odporový dělič) - neblokující, viz battery.h
+        batteryUpdate(g_settings);
+
+        // 5) neblokující zpracování příchozích bajtů od přijímače (CRSF nebo SBUS)
+        while (SerialRx.available()) {
+            uint8_t b = (uint8_t)SerialRx.read();
+            rxByteCount++; // diagnostika (web UI Monitor) - roste bez ohledu na platnost rámce
+            if (activeProtocol == RX_SBUS) {
+                if (sbusParser.processByte(b)) {
+                    memcpy(chIn, sbusParser.channels(), sizeof(chIn));
+                    haveChannels = true;
+                    lastFrameMs = nowMs;
+                    rateTracker.onFrame(nowMs);
+                }
+            } else {
+                if (elrsParser.processByte(b)) {
+                    if (elrsParser.type() == CRSF_FRAMETYPE_RC_CHANNELS && elrsParser.payloadLen() >= 22) {
+                        crsfUnpackChannels(elrsParser.payload(), chIn);
+                        haveChannels = true;
+                        lastFrameMs = nowMs;
+                        rateTracker.onFrame(nowMs);
+                    } else if (g_settings.outputMode == OUTPUT_CRSF_CONVERTER) {
+                        // Ostatní rámce od přijímače (hlavně LINK_STATISTICS) přeposlat
+                        // Matek převodníku beze změny - ten jinak vidí jen RC_CHANNELS
+                        // a nemusí spojení považovat za platné (skutečný ELRS
+                        // přijímač mu LINK_STATISTICS posílá vždy).
+                        if (elrsParser.type() == CRSF_FRAMETYPE_LINK_STATISTICS) diagRxLinkStats++;
+                        uint8_t fwd[CRSF_MAX_FRAME_LEN];
+                        uint8_t fwdLen = crsfBuildFrame(fwd, CRSF_ADDR_FLIGHT_CONTROLLER, elrsParser.type(),
+                                                        elrsParser.payload(), elrsParser.payloadLen());
+                        if (fwdLen > 0) SerialPwm.write(fwd, fwdLen);
+                    }
+                }
+            }
+        }
+
+        // 5b) telemetrie přicházející OD Matek převodníku (např. GPS modul
+        // připojený na jeho AUX UART) - přečte a přepošle k přijímači,
+        // jen v CRSF režimu (SBUS je jednosměrný, není kam to poslat) A JEN
+        // pokud je aktivní OUTPUT_CRSF_CONVERTER (v OUTPUT_DIRECT_PWM se
+        // UART k Matek vůbec nezapojuje, GP2/GP3 slouží jako PWM výstup).
+        // Čte se vždy (i v SBUS režimu), aby se nepřeteklo UART1 RX FIFO.
+        // RC_CHANNELS typ se ignoruje (Matek by ho posílat neměl, jen
+        // obrana proti nesmyslnému vstupu). Kombinuje se s vlastní
+        // telemetrií (Attitude/BaroAltitude) v kroku 10 - každý typ
+        // rámce se posílá samostatně, přijímač je jen předá dál k TX.
+        while (g_settings.outputMode == OUTPUT_CRSF_CONVERTER && SerialPwm.available()) {
+            uint8_t b = (uint8_t)SerialPwm.read();
+            diagMatekRxBytes++;
+            if (matekTelemetryParser.processByte(b)) {
+                diagMatekRxFrames++;
+                diagMatekLastType = matekTelemetryParser.type();
+                if (activeProtocol == RX_CRSF && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
+                    uint8_t telFrame[CRSF_MAX_FRAME_LEN];
+                    uint8_t telFrameLen = crsfBuildFrame(telFrame, CRSF_ADDR_FLIGHT_CONTROLLER,
+                                                          matekTelemetryParser.type(),
+                                                          matekTelemetryParser.payload(),
+                                                          matekTelemetryParser.payloadLen());
+                    if (telFrameLen > 0) SerialRx.write(telFrame, telFrameLen);
+                }
+            }
+        }
+
+        bool linkOk = haveChannels && (nowMs - lastFrameMs) < rateTracker.failsafeTimeoutMs();
+        // SBUS přijímač umí sám hlásit ztrátu spojení k vysílači (na rozdíl
+        // od CRSF, kde to poznáme jen z absence rámců) - zohlednit hned.
+        if (activeProtocol == RX_SBUS && sbusParser.failsafe()) linkOk = false;
+
+        // 6) výškový strop - potřebuje běžet nezávisle na stavu RX spojení
+        altitudeLimitController.update(nowMs, altitudeTracker.altitudeM(), altitudeTracker.climbRateMs(), g_settings);
+
+        // 6b) automatické vypnutí WiFi AP (viz functional-spec.md) - poté, co
+        // uplyne 5 minut od startu NEBO se zapne throttle nad 15 %, se WiFi
+        // natrvalo vypne (dokud nepřijde napěťový restart), s výjimkou gesta
+        // "throttle + aspoň jeden aileron kanál + elevator + rudder na
+        // minimu" pro znovu-zapnutí na zemi. Latch přežívá i výpadek RX
+        // spojení. Během aktivní kalibrace gimbalů (gimbalCalWizard) NEBO
+        // probíhajícího OTA přenosu (webUiOtaInProgress) se WiFi vypnutí
+        // úplně potlačí (ani 5min časovač, ani throttle>15%) - pilot
+        // potřebuje web UI po celou dobu průvodce (throttle stick může
+        // kvůli manipulaci s rudder, sdílená packa na mode-2 vysílači,
+        // nechtěně vybočit), a přerušení WiFi uprostřed OTA přenosu firmware
+        // by shodilo spojení a přenos selhal ("Chyba přenosu").
+        {
+            static bool wifiOffLatched = false;
+            static uint32_t throttleHighSinceMs = 0; // 0 = throttle pod prahem
+            bool suppressAutoOff = gimbalCalWizard.active() || webUiOtaInProgress() || sharedGetWifiKeepOn();
+            if (!wifiOffLatched) {
+                bool timeExpired = !suppressAutoOff && nowMs >= WIFI_AUTO_OFF_MS;
+                // throttle musí být nad prahem souvisle WIFI_AUTO_OFF_THROTTLE_HOLD_MS
+                // při platném spojení - krátký zákmit (např. hned po startu
+                // přijímače) WiFi neshodí
+                bool throttleAbove = linkOk &&
+                    crsfToPercent(chIn[g_settings.map.throttle - 1]) > WIFI_AUTO_OFF_THROTTLE_PCT;
+                if (!throttleAbove) throttleHighSinceMs = 0;
+                else if (throttleHighSinceMs == 0) throttleHighSinceMs = nowMs | 1;
+                bool throttleHigh = !suppressAutoOff && throttleHighSinceMs != 0 &&
+                    nowMs - throttleHighSinceMs >= WIFI_AUTO_OFF_THROTTLE_HOLD_MS;
+                if (timeExpired || throttleHigh) {
+                    Serial.printf("[rt] wifi auto-off: %s, throttle CH%u=%d%%, ch1-8:",
+                                  timeExpired ? "5 min" : "throttle",
+                                  (unsigned)g_settings.map.throttle,
+                                  haveChannels ? crsfToPercent(chIn[g_settings.map.throttle - 1]) : 0);
+                    for (int i = 0; i < 8; i++) Serial.printf(" %d", haveChannels ? crsfToPercent(chIn[i]) : 0);
+                    Serial.println();
+                    wifiOffLatched = true;
+                    sharedSetWifiShouldBeOff(true);
+                }
+            } else if (haveChannels) {
+                // aileronL/aileronR nemusí být fyzicky svázané se stejnou
+                // packou 1:1 (různé mixy na vysílači) - stačí, když na
+                // minimu je ALESPOŇ JEDEN z nich, jinak by gesto na
+                // některých vysílačích nebylo prakticky proveditelné.
+                bool gesture =
+                    crsfToPercent(chIn[g_settings.map.throttle - 1]) <= WIFI_GESTURE_STICK_THRESH &&
+                    crsfToPercent(chIn[g_settings.map.elevator - 1]) <= WIFI_GESTURE_STICK_THRESH &&
+                    crsfToPercent(chIn[g_settings.map.rudder - 1]) <= WIFI_GESTURE_STICK_THRESH &&
+                    (crsfToPercent(chIn[g_settings.map.aileronL - 1]) <= WIFI_GESTURE_STICK_THRESH ||
+                     crsfToPercent(chIn[g_settings.map.aileronR - 1]) <= WIFI_GESTURE_STICK_THRESH);
+                if (gesture) {
+                    wifiOffLatched = false;
+                    sharedSetWifiShouldBeOff(false);
+                }
+            }
+        }
+
+        SystemState sysState = SYS_NORMAL;
+        uint8_t flightMode = 0;
+
+        if (haveChannels) {
+            bool ch9High = crsfToPercent(chIn[g_settings.map.chSelfcheck - 1]) > 50;
+            int16_t throttlePercent = crsfToPercent(chIn[g_settings.map.throttle - 1]);
+
+            // 7) selfcheck sekvence (jen vyrovnani nulovych referenci -
+            // roll/pitch, gyro bias, nulova vyska; NEobsahuje kalibraci
+            // koncovych vychylek gimbalu, viz gimbal_cal.h/krok 7b nize)
+            bool scChanged = false;
+            selfcheckSequence.update(nowMs, ch9High, throttlePercent,
+                                      ahrs.state(), rawSample.gyroDps, altitudeTracker.lastPressurePa(),
+                                      g_settings, scChanged);
+            if (scChanged) {
+                settingsClampAll(g_settings);
+                altitudeTracker.setZeroReference(g_settings.cal.baroZeroPressurePa);
+                settingsSave(g_settings);
+                sharedSettingsPublishApplied(g_settings);
+            }
+
+            // 7b) kalibrace koncových výchylek gimbalů (web UI průvodce,
+            // nezávislá na selfcheck/CH9 - viz gimbal_cal.h)
+            bool gcChanged = false;
+            gimbalCalWizard.update(chIn, g_settings.map, throttlePercent, g_settings, gcChanged);
+            if (gcChanged) {
+                settingsClampAll(g_settings);
+                settingsSave(g_settings);
+                sharedSettingsPublishApplied(g_settings);
+            }
+
+            // 8) hlavní mixer
+            uint16_t chOut[CRSF_NUM_CHANNELS];
+            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, sysState, flightMode);
+
+            // 9) odeslání upravených kanálů na servo výstup - buď CRSF
+            // rámec na Matek převodník, nebo přímé PWM ze 4 GPIO (viz
+            // settings.h ServoOutputMode). Během aktivní kalibrace
+            // koncových výchylek gimbalů se NEODESÍLÁ vůbec nic (ani na
+            // servo výstup, ani na ESC) - pilot může mít throttle jinde
+            // než -100 kvůli manipulaci s gimbaly (rudder sdílí packu s
+            // throttle na mode-2 vysílači), nechceme riskovat roztočení
+            // motoru (viz gimbal_cal.h).
+            if (!gimbalCalWizard.active()) {
+                if (g_settings.outputMode == OUTPUT_CRSF_CONVERTER) {
+                    uint8_t payload[22];
+                    crsfPackChannels(chOut, payload);
+                    uint8_t frame[CRSF_MAX_FRAME_LEN];
+                    uint8_t frameLen = crsfBuildFrame(frame, CRSF_ADDR_FLIGHT_CONTROLLER, CRSF_FRAMETYPE_RC_CHANNELS, payload, 22);
+                    if (frameLen > 0) {
+                        SerialPwm.write(frame, frameLen);
+                        diagMatekTxFrames++;
+                    }
+                } else { // OUTPUT_DIRECT_PWM
+                    pwmServoWrite(AXIS_AILERON_L, crsfToPercent(chOut[g_settings.map.aileronL - 1]));
+                    pwmServoWrite(AXIS_AILERON_R, crsfToPercent(chOut[g_settings.map.aileronR - 1]));
+                    pwmServoWrite(AXIS_ELEVATOR,  crsfToPercent(chOut[g_settings.map.elevator - 1]));
+                    pwmServoWrite(AXIS_RUDDER,    crsfToPercent(chOut[g_settings.map.rudder - 1]));
+                }
+
+                // 9b) ESC výstup (throttle, GP4) - NEZÁVISLÝ na volbě výše
+                // (viz dshot_esc.h "plná kombinace"), stejná (už failsafe/
+                // selfcheck/výškovým stropem upravená) throttle hodnota.
+                dshotEscSendThrottle(crsfToPercent(chOut[g_settings.map.throttle - 1]));
+            }
+            diagOut[0] = crsfToPercent(chOut[g_settings.map.aileronL - 1]);
+            diagOut[1] = crsfToPercent(chOut[g_settings.map.aileronR - 1]);
+            diagOut[2] = crsfToPercent(chOut[g_settings.map.elevator - 1]);
+            diagOut[3] = crsfToPercent(chOut[g_settings.map.rudder - 1]);
+            diagOut[4] = crsfToPercent(chOut[g_settings.map.throttle - 1]);
+            diagSysState = (uint8_t)sysState;
+            diagFlightMode = flightMode;
+        }
+
+        // 9c) diagnostika na USB sériovou linku 1x za sekundu - jen když je
+        // připojený host (jinak by zápis do USB CDC mohl zdržet RT smyčku).
+        // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
+        if (Serial && nowMs - diagLastPrintMs >= 1000) {
+            diagLastPrintMs = nowMs;
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u\n",
+                          (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
+                          (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
+                          diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
+                          (unsigned long)diagMatekTxFrames, (unsigned long)diagMatekRxBytes,
+                          (unsigned long)diagMatekRxFrames, diagMatekLastType,
+                          (unsigned long)diagRxLinkStats, (int)sharedGetWifiKeepOn(),
+                          (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+        }
+
+        // 10) telemetrie zpět k přijímači - jen v CRSF režimu (SBUS je jednosměrný)
+        if (activeProtocol == RX_CRSF) {
+            if (nowMs - lastTelemetryAttitudeMs >= (1000 / TELEMETRY_ATTITUDE_HZ)) {
+                lastTelemetryAttitudeMs = nowMs;
+                telemetrySendAttitude(SerialRx, ahrs.state().rollDeg, ahrs.state().pitchDeg);
+            }
+            uint32_t baroPeriodMs = 1000 / (g_settings.baroRateHz ? g_settings.baroRateHz : 1);
+            if (nowMs - lastTelemetryBaroMs >= baroPeriodMs) {
+                lastTelemetryBaroMs = nowMs;
+                telemetrySendBaroAltitude(SerialRx, altitudeTracker.altitudeM(), altitudeTracker.climbRateMs());
+            }
+        }
+
+        // 11) stavová LED (WS2812, GPIO10) - viz status_led.h pro prioritu barev.
+        // "Za letu" = throttle běží NEBO se model pohybuje (gyro rate nad
+        // prahem) - odlišuje "v klidu na zemi" (WiFi červená/žlutá) od
+        // normální provozní barvy dle CH7 režimu.
+        bool throttleRunningForLed = haveChannels &&
+            crsfToPercent(chIn[g_settings.map.throttle - 1]) > -95;
+        bool movingForLed =
+            ahrs.state().rollRateDps  >  LED_MOVEMENT_GYRO_DPS_THRESH ||
+            ahrs.state().rollRateDps  < -LED_MOVEMENT_GYRO_DPS_THRESH ||
+            ahrs.state().pitchRateDps >  LED_MOVEMENT_GYRO_DPS_THRESH ||
+            ahrs.state().pitchRateDps < -LED_MOVEMENT_GYRO_DPS_THRESH ||
+            ahrs.state().yawRateDps   >  LED_MOVEMENT_GYRO_DPS_THRESH ||
+            ahrs.state().yawRateDps   < -LED_MOVEMENT_GYRO_DPS_THRESH;
+        bool flightActiveForLed = throttleRunningForLed || movingForLed;
+        statusLedUpdate(nowMs, sysState, flightMode, linkOk, g_settings.cal.selfcheckValid,
+                         !sharedGetWifiShouldBeOff(), flightActiveForLed);
+
+        // 12) publikace telemetrie pro web UI (neblokující)
+        loopCount++;
+        TelemetrySnapshot snap;
+        snap.rollDeg = ahrs.state().rollDeg;
+        snap.pitchDeg = ahrs.state().pitchDeg;
+        snap.yawRateDps = ahrs.state().yawRateDps;
+        snap.headingDeg = ahrs.state().headingDeg;
+        snap.headingValid = ahrs.state().headingValid;
+        snap.altitudeM = altitudeTracker.altitudeM();
+        snap.climbRateMs = altitudeTracker.climbRateMs();
+        snap.battVoltage = batteryVoltage();
+        snap.battActive = batteryActive();
+        snap.imuOk = imuOk;
+        snap.baroOk = baroOk;
+        snap.magOk = magOk;
+        snap.i2cHealthy = i2cBusHealthy();
+        snap.crsfLinkOk = linkOk;
+        snap.crsfFrameIntervalMs = rateTracker.avgIntervalMs();
+        snap.flightMode = flightMode;
+        snap.sysState = sysState;
+        snap.loopCount = loopCount;
+        snap.lastLoopDurationUs = micros() - loopStartUs;
+        snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();
+        snap.accelCalState = (uint8_t)accelCalWizard.state();
+        snap.accelCalStep = accelCalWizard.currentStep();
+        snap.selfcheckValid = g_settings.cal.selfcheckValid;
+        snap.accelValid = g_settings.cal.accelValid;
+        snap.magCalState = (uint8_t)magCalWizard.state();
+        snap.magCalRemainingMs = magCalWizard.remainingMs(nowMs);
+        snap.magValid = g_settings.cal.magValid;
+        snap.gimbalCalState = (uint8_t)gimbalCalWizard.state();
+        snap.gimbalCalStep = gimbalCalWizard.currentStep();
+        snap.gimbalCalMinPercent = crsfToPercent(gimbalCalWizard.currentMinRaw());
+        snap.gimbalCalMaxPercent = crsfToPercent(gimbalCalWizard.currentMaxRaw());
+        snap.haveChannels = haveChannels;
+        snap.rxByteCount = rxByteCount;
+        if (haveChannels) {
+            for (int i = 0; i < CRSF_NUM_CHANNELS; i++) snap.channelsPercent[i] = crsfToPercent(chIn[i]);
+        }
+        sharedStatePublish(snap);
+
+        esp_task_wdt_reset();
+        vTaskDelayUntil(&lastWake, period);
+    }
+}
+
+static void webTaskFunc(void *) {
+    Serial.println("[web] start");
+    webUiBegin();
+    Serial.println("[web] AP started");
+    bool lastWifiShouldBeOff = false;
+    for (;;) {
+        webUiHandle();
+        bool shouldBeOff = sharedGetWifiShouldBeOff();
+        if (shouldBeOff != lastWifiShouldBeOff) {
+            lastWifiShouldBeOff = shouldBeOff;
+            webUiSetRadioEnabled(!shouldBeOff);
+        }
+        vTaskDelay(pdMS_TO_TICKS(2));
+    }
+}
+
+void setup() {
+    Serial.begin(115200); // nativní USB CDC - jen bring-up diagnostika, CRSF/SBUS/PWM jedou na Serial0/Serial1
+    delay(200); // krátká rezerva, ať se USB CDC stihne na hostu zaregistrovat pro první výpisy
+    Serial.printf("[setup] booting, reset reason=%d\n", (int)esp_reset_reason());
+
+    sharedStateInit();
+    // ESP-IDF 5.x API - config struktura misto (timeout_s, panic) dvojice
+    esp_task_wdt_config_t wdtConfig = {
+        .timeout_ms = RT_WATCHDOG_MS,
+        .idle_core_mask = 0,
+        .trigger_panic = true,
+    };
+    // Arduino core 3.x už TWDT inicializuje sám (sdkconfig: 5 s) - init pak
+    // selže s ESP_ERR_INVALID_STATE a platil by těch 5 s místo 300 ms.
+    // Proto v tom případě běžící TWDT jen přenastavit.
+    esp_err_t wdtErr = esp_task_wdt_init(&wdtConfig); // panic (reset) při zaseknutí RT tasku
+    if (wdtErr == ESP_ERR_INVALID_STATE) wdtErr = esp_task_wdt_reconfigure(&wdtConfig);
+    Serial.printf("[setup] task wdt %ums: %s\n", (unsigned)RT_WATCHDOG_MS, esp_err_to_name(wdtErr));
+
+    xTaskCreate(rtTaskFunc, "rt_stab", 8192, nullptr, 5, nullptr);
+    xTaskCreate(webTaskFunc, "web_ui", 8192, nullptr, 1, nullptr);
+}
+
+void loop() {
+    // Veškerá práce probíhá ve vlastních FreeRTOS taskách výše (stavová
+    // LED viz status_led.h/.cpp, volaná z rtTaskFunc).
+    vTaskDelay(pdMS_TO_TICKS(1000));
+}

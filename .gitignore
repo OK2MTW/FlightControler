@@ -1,0 +1,18 @@
+# Vystupy kompilace
+build/
+firmware/build/
+
+# Lokalni toolchain (arduino-cli, ESP32 core, knihovny) - instaluje se
+# skriptem tools/setup.ps1, nepatri do repozitare (~8 GB)
+tools/arduino-cli.exe
+tools/LICENSE.txt
+tools/arduino-data/
+tools/arduino-user/
+
+# Certifikaty: soukromy klic CA NIKDY do repozitare (viz docs/https-certifikat.md)
+certs/private/
+*.key
+
+# Lokalni nastaveni Claude Code / editoru
+.claude/settings.local.json
+.vscode/

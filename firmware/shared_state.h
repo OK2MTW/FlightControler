@@ -1,0 +1,125 @@
+#pragma once
+#include <stdint.h>
+#include "settings.h"
+
+// ---------------------------------------------------------------------
+// Veškerá výměna dat mezi RT taskem (stabilizace) a web/WiFi taskem jde
+// přes tento modul. Kritická vlastnost: RT task NIKDY neblokuje na
+// mutexu - používá xSemaphoreTake s timeoutem 0. Pokud se mu nepodaří
+// zámek získat, prostě daný cyklus přeskočí (stará telemetrie /
+// nezměněná nastavení o jeden cyklus později nejsou bezpečnostní
+// problém; zablokování RT smyčky by bylo).
+// ---------------------------------------------------------------------
+
+enum SystemState : uint8_t {
+    SYS_NORMAL     = 0,
+    SYS_SELFCHECK  = 1,
+    SYS_FAILSAFE   = 2,
+    SYS_ALT_LIMIT  = 3,
+};
+
+struct TelemetrySnapshot {
+    float rollDeg = 0, pitchDeg = 0, yawRateDps = 0;
+    float headingDeg = 0;
+    bool headingValid = false;
+    float altitudeM = 0, climbRateMs = 0;
+    float battVoltage = 0; // viz battery.h - napětí baterie z odporového děliče (GP0)
+    bool battActive = false; // false = vypnuto uživatelem NEBO automaticky (aktivní Matek konvertor)
+    bool imuOk = false, baroOk = false, magOk = false, i2cHealthy = true;
+    bool crsfLinkOk = false;
+    uint32_t crsfFrameIntervalMs = 0;
+    uint8_t flightMode = 0;
+    SystemState sysState = SYS_NORMAL;
+    uint32_t loopCount = 0;
+    uint32_t lastLoopDurationUs = 0;
+    uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase
+    uint8_t accelCalState = 0;    // viz accel_cal.h AccelCalStepState
+    uint8_t accelCalStep = 0;
+    bool selfcheckValid = false;
+    bool accelValid = false;
+    uint8_t magCalState = 0;      // viz mag_cal.h MagCalState
+    uint32_t magCalRemainingMs = 0;
+    bool magValid = false;
+
+    uint8_t gimbalCalState = 0;   // viz gimbal_cal.h GimbalCalState
+    uint8_t gimbalCalStep = 0;    // 0..AXIS_COUNT-1, viz StabAxis
+    int16_t gimbalCalMinPercent = 0;
+    int16_t gimbalCalMaxPercent = 0;
+
+    // Živý monitor kanálů (web UI diagnostika) - surové přijaté hodnoty
+    // od přijímače v procentech (-100..100), NEupravené stabilizací.
+    bool haveChannels = false;
+    int16_t channelsPercent[CRSF_NUM_CHANNELS] = {0};
+
+    // Diagnostika UART vstupu (web UI) - počet syrových přijatých bajtů
+    // OD ZAPNUTÍ, bez ohledu na to, jestli tvoří platný rámec. Pokud
+    // roste, po drátu něco chodí (problém je protokol/baud); pokud
+    // zůstává na 0, nechodí vůbec nic (problém je zapojení/napájení RX).
+    uint32_t rxByteCount = 0;
+};
+
+void sharedStateInit();
+
+// RT task: publikuje telemetrii (neblokující).
+void sharedStatePublish(const TelemetrySnapshot &snap);
+// Web task: přečte poslední publikovanou telemetrii (může chvíli počkat).
+TelemetrySnapshot sharedStateRead();
+
+// Web task: zapíše nastavení ke schválení a aplikaci RT taskem.
+void sharedSettingsRequestUpdate(const Settings &s);
+// Web task: přečte aktuálně aplikovaná nastavení (pro zobrazení ve web UI).
+Settings sharedSettingsGetApplied();
+// RT task: NEBLOKUJÍCÍ pokus o převzetí čekajících nastavení. Pokud jsou
+// k dispozici nová, zkopíruje je do 'out' a vrátí true.
+bool sharedSettingsApplyPending(Settings &out);
+// RT task: po aplikaci nastavení (nebo při startu) publikuje aktuálně
+// platná nastavení pro čtení web taskem (neblokující).
+void sharedSettingsPublishApplied(const Settings &s);
+
+// Jednorázové akce vyžádané z web UI (kalibrace, selfcheck, reset...)
+// - jednoduché atomické flagy, žádný komplexní stav.
+enum RequestedAction : uint8_t {
+    ACTION_NONE = 0,
+    ACTION_START_ACCEL_CAL = 1,
+    ACTION_ACCEL_CAL_CAPTURE_STEP = 2,
+    ACTION_FACTORY_RESET = 3,
+    ACTION_ACCEL_CAL_CANCEL = 4,
+    ACTION_START_SELFCHECK = 5,     // ruční spuštění (vyžaduje throttle <= -95, stejně jako CH9)
+    ACTION_START_MAG_CAL = 6,
+    ACTION_MAG_CAL_CANCEL = 7,
+    ACTION_ZERO_ALTITUDE = 8,       // okamžité (nepersistentní) vynulování zobrazené výšky
+    ACTION_START_GIMBAL_CAL = 9,        // viz gimbal_cal.h - vyžaduje throttle <= -95
+    ACTION_GIMBAL_CAL_NEXT_STEP = 10,   // potvrzení aktuálního kroku (osy) a přechod na další
+    ACTION_GIMBAL_CAL_CANCEL = 11,
+};
+void sharedRequestAction(RequestedAction a);
+RequestedAction sharedTakeAction(); // RT task - neblokující, vrátí a vynuluje pending akci
+
+// ---------------------------------------------------------------------
+// Test serv (web UI, jen na zemi) - EFEMÉRNÍ (neukládá se do NVS).
+// Přepíše normální mix pro 4 servo kanály, throttle se NIKDY netýká.
+// Bezpečnostní pořadí (viz stabilizer.cpp): failsafe/výškový strop na
+// rudder mají i tak přednost.
+// ---------------------------------------------------------------------
+struct ServoTestCommand {
+    bool active = false;
+    int16_t aileronL = 0, aileronR = 0, elevator = 0, rudder = 0;
+};
+void sharedServoTestSet(const ServoTestCommand &cmd); // web task
+ServoTestCommand sharedServoTestGet();                // RT task - neblokující
+
+// ---------------------------------------------------------------------
+// Automatické vypnutí WiFi (viz functional-spec.md) - RT task nastaví
+// příznak "mělo by být vypnuto" (po 5 min od startu NEBO throttle > 15 %
+// výkonu motoru), web task jej sleduje a WiFi rádio skutečně vypne/
+// zapne. Prosté atomické bool vlajky, žádný mutex netřeba.
+// ---------------------------------------------------------------------
+void sharedSetWifiShouldBeOff(bool off); // RT task
+bool sharedGetWifiShouldBeOff();         // web task
+
+// "Test na zemi" (web UI) - dokud je zapnuto, automatické vypnutí WiFi se
+// úplně potlačí (5 min i throttle > 15 %), aby šel testovat motor z UI.
+// ZÁMĚRNĚ se neukládá do NVS - po každém zapnutí modulu je vypnuto, nehrozí
+// zapomenuté WiFi za letu.
+void sharedSetWifiKeepOn(bool keep);    // web task
+bool sharedGetWifiKeepOn();             // RT task
