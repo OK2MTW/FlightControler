@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 
 // ---------------------------------------------------------------------
 // WiFi AP + web konfigurační UI. Běží výhradně ve web/WiFi tasku
@@ -20,3 +21,7 @@ void webUiSetRadioEnabled(bool enable);
 // začátku příjmu do chyby nebo restartu) - po tuto dobu se WiFi nesmí
 // automaticky vypnout (viz firmware.ino, WIFI_AUTO_OFF_MS).
 bool webUiOtaInProgress();
+
+// Počet úspěšných TLS handshaků od startu (diagnostika - rychle rostoucí
+// číslo = prohlížeč spojení pořád zavírá a navazuje znovu, pomalé UI).
+uint32_t webUiTlsSessionCount();

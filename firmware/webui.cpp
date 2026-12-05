@@ -19,7 +19,14 @@
 // zakladem pro HTTPS (esp_https_server, stejne API handleru).
 static httpd_handle_t g_httpServer = nullptr;   // port 80 - zalozni pristup, stazeni CA, (faze 4) captive portal
 static httpd_handle_t g_httpsServer = nullptr;  // port 443 - hlavni pristup (certifikat vlastni CA, viz docs/https-certifikat.md)
-static std::atomic<uint32_t> g_restartAtMs{0}; // 0 = zadny planovany restart (po OTA)
+static std::atomic<uint32_t> g_restartAtMs{0};
+static std::atomic<uint32_t> g_tlsSessions{0};  // pocet uspesnych TLS handshaku od startu (diagnostika, [diag] tls=)
+
+// Vola esp_https_server po uspesnem TLS handshaku / zavreni spojeni.
+static void onTlsSession(esp_https_server_user_cb_arg_t *arg) {
+    if (arg->user_cb_state == HTTPD_SSL_USER_CB_SESS_CREATE) g_tlsSessions.fetch_add(1);
+}
+uint32_t webUiTlsSessionCount() { return g_tlsSessions.load(); } // 0 = zadny planovany restart (po OTA)
 
 static void settingsToJson(const Settings &s, JsonDocument &doc) {
     for (size_t i = 0; i < PARAM_TABLE_COUNT; i++) {
@@ -512,6 +519,7 @@ void webUiBegin() {
     ssl.prvtkey_pem = (const uint8_t *)SERVER_KEY_PEM;
     ssl.prvtkey_len = sizeof(SERVER_KEY_PEM);
     ssl.session_tickets = false;     // predkompilovane mbedTLS v Arduino core je nepodporuje (ESP_ERR_NOT_SUPPORTED)
+    ssl.user_cb = onTlsSession;
     uint32_t heapBefore = ESP.getFreeHeap();
     err = httpd_ssl_start(&g_httpsServer, &ssl);
     Serial.printf("[web] https start port 443: %s (heap %u -> %u)\n", esp_err_to_name(err),

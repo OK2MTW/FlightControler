@@ -509,7 +509,7 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u batt=%.2f matekBatt=%.1f(%s)\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s)\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -517,7 +517,7 @@ static void rtTaskFunc(void *) {
                           (unsigned long)diagMatekRxFrames, diagMatekLastType,
                           (unsigned long)diagRxLinkStats, (int)sharedGetWifiKeepOn(),
                           (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
-                          batteryVoltage(), matekBatt.voltageV,
+                          (unsigned long)webUiTlsSessionCount(), batteryVoltage(), matekBatt.voltageV,
                           (matekBatt.lastMs != 0 && nowMs - matekBatt.lastMs < MATEK_BATT_STALE_MS) ? "ok" : "stale");
         }
 

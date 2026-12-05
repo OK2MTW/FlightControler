@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Stabilizator</title>
+<link rel="icon" href="data:,"><!-- bez požadavku na /favicon.ico (zbytečné další TLS spojení) -->
 <style>
   :root{--bg:#12161c;--card:#1b212b;--fg:#e8ecf1;--muted:#8a94a3;--accent:#3d8bfd;--ok:#3fbf6f;--warn:#e0a83e;--bad:#e0524e;--border:#2a323f;}
   *{box-sizing:border-box;}
@@ -295,6 +296,32 @@
 </div>
 
 <script>
+// ---------------------------------------------------------------------
+// Fronta požadavků na modul: vždy jen JEDEN požadavek najednou. Modul přes
+// HTTPS drží kvůli RAM jen 1 TLS spojení (~45 kB) - souběžné požadavky by
+// prohlížeč poslal po dalších spojeních, ta by se navzájem zavírala a každé
+// nové znamená drahý TLS handshake (stovky ms). Po jednom = jedno keep-alive
+// spojení pro všechno. Týká se jen relativních URL (/api/...), ne https://
+// testu certifikátu ani nahrávání FW (XHR).
+// ---------------------------------------------------------------------
+(function(){
+  const nativeFetch=window.fetch.bind(window);
+  let chain=Promise.resolve();
+  window.fetch=function(url,opts){
+    if(typeof url!=='string'||!url.startsWith('/')) return nativeFetch(url,opts);
+    // časový limit 6 s - jinak by jeden visící požadavek (modul mimo dosah)
+    // zablokoval celou frontu
+    const run=chain.then(()=>{
+      const o=Object.assign({},opts||{});
+      let t=null;
+      if(!o.signal){const c=new AbortController(); o.signal=c.signal; t=setTimeout(()=>c.abort(),6000);}
+      return nativeFetch(url,o).finally(()=>{if(t)clearTimeout(t);});
+    });
+    // další požadavek až po přečtení celé odpovědi (jinak by spojení bylo ještě obsazené)
+    chain=run.then(r=>r.clone().arrayBuffer()).catch(()=>{});
+    return run;
+  };
+})();
 const $=s=>document.querySelector(s);
 let settings={}, limits={}, dirty=false;
 let magWizardWasRunning=false;
@@ -539,7 +566,10 @@ function fmtLink(ok){return ok?'<span class="badge ok">OK</span>':'<span class="
 function fmtSys(s){const m=['Normal','Selfcheck','Failsafe','Výškový limit'];return m[s]||s;}
 function fmtMode(m){return ['Vypnuto','Plná stabilizace','Výška a náklon'][m]||m;}
 
+let pollBusy=false, otaActive=false;
 function pollStatus(){
+  if(pollBusy||otaActive) return;   // předchozí dotaz ještě běží / nahrává se FW
+  pollBusy=true;
   fetch('/api/telemetry').then(r=>r.json()).then(t=>{
     // spojení s modulem obnoveno (restart po aktualizaci, návrat WiFi) -> znovu načíst verzi FW
     if(!linkToModule||!versionLoaded){linkToModule=true; loadVersion().catch(()=>{});}
@@ -627,7 +657,7 @@ function pollStatus(){
     }
   }).catch(()=>{
     if(linkToModule){linkToModule=false; const h=$('#hdr-fw'); h.classList.add('off'); h.textContent='Modul nedostupný - připojte se k WiFi FlightStabilizer-XXXX';}
-  });
+  }).finally(()=>{pollBusy=false;});
 }
 // Na HTTP: zkusit, jestli prohlížeč důvěřuje certifikátu modulu (je
 // nainstalovaná CA). Pokud ano, přepnout na HTTPS; jinak nabídnout stažení.
@@ -805,6 +835,7 @@ $('#ota-upload').addEventListener('click',()=>{
       $('#ota-status').textContent='Nahrávám... ('+e.loaded+' B)';
     }
   });
+  xhr.addEventListener('loadend',()=>{otaActive=false;});
   xhr.addEventListener('load',()=>{
     if(xhr.status===200){$('#ota-status').textContent='Nahráno a ověřeno, modul se restartuje...'; otaWaitForReboot(before);}
     else $('#ota-status').textContent='HTTP '+xhr.status+': '+xhr.responseText;
@@ -819,6 +850,7 @@ $('#ota-upload').addEventListener('click',()=>{
     $('#ota-status').textContent='Přenos zrušen.';
   });
   $('#ota-status').textContent='Nahrávám... 0%';
+  otaActive=true; // pauza dotazování - jediné TLS spojení teď patří nahrávání
   xhr.send(f); // binární obraz přímo jako tělo požadavku (žádný multipart)
 });
 </script>
