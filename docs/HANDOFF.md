@@ -4,18 +4,21 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-06. Poslední commit před handoffem:
-`cfd3d5c`.
+**Poslední aktualizace:** 2026-12-06 (2. session). Poslední commit před handoffem:
+`7927586`. **Pozor: kód z této session je necommitnutý** (viz níže).
 
 ## Start další session
 
 Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```
-Navazuji na předchozí práci na FlightControleru. Přečti si CLAUDE.md a docs/HANDOFF.md.
-Minule jsme dokončili simulátor web UI na PC (tools\websim.ps1). Teď chci ladit
-vizuální stránku web UI v simulátoru – začni krátkým shrnutím, co v UI vidíš
-za slabá místa (rozložení na A55, sticky lišta, dlouhé texty), a navrhni úpravy.
+Přečti si CLAUDE.md a docs/HANDOFF.md.
+Minule jsme v simulátoru přestavěli web UI (sbalovací bloky, nové názvy
+záložek, slidery s editovatelným číslem) a předělali 6-bodovou kalibraci
+akcelerometru (obrázky letadla, kontrola měření a výsledku ve FW). Kód je
+necommitnutý - nejdřív mi ukaž git status a zeptej se, jestli commitnout.
+Pak pokračujeme: připrav mě na test na HW (nahrání FW, co ověřit
+u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
 ```
 
 ## Stav projektu (stručně)
@@ -28,34 +31,64 @@ za slabá místa (rozložení na A55, sticky lišta, dlouhé texty), a navrhni �
   - OTA ze souboru i z GitHubu.
   - Podrobně viz [README-status.md](README-status.md).
 - **Telemetrie do vysílače** je hotová ve FW, ale neověřená s vysílačem.
-- **Simulátor web UI** je hotový a ověřený
-  ([websim.md](websim.md)). Web UI používá přímé odkazy na stránky
-  `/#/<stránka>`. Tato změna `index.html` ještě není nahraná v modulu,
-  dostane se tam s příštím FW.
+- **Simulátor web UI** je hotový ([websim.md](websim.md)). Nově sám
+  načte změněný `tools/websim/mock.mjs` (není třeba restart).
+- **Web UI přestavěné** (zatím jen v simulátoru, ne v modulu):
+  - název „Flight Controler“; záložky Stav, Konfigurace (dřív Kanály),
+    Monitor, Stabilizace (dřív Gainy), Řízení výšky (dřív Výška),
+    Failsafe, Kalibrace, Orientace, Test serv, FC Info (dřív FW update);
+    ID stránek (`#/channels`, `#/gains`, `#/altlimit`, `#/ota`) zůstala;
+  - sbalovací bloky (`.card.fold`), na každé stránce rozbalený jen jeden;
+  - slidery: popisek nad, stejná délka, vpravo editovatelné číslo
+    (`sliderRow`, `onSlide`, `onSlideNum`);
+  - Stav: Live stav jen 7 údajů, WiFi přepínačem;
+  - měření baterie přesunuto do Konfigurace, orientace magnetometru do
+    záložky Orientace.
+- **Kalibrace akcelerometru předělaná** (FW + UI, ověřeno jen
+  v simulátoru a výpočet na simulovaných datech):
+  - průvodce řídí FW (`firmware/accel_cal.cpp`), UI ukazuje obrázky
+    letadla v 6 polohách a živou kontrolu polohy;
+  - kontrola každého měření a výsledku (fit elipsoidu), špatná kalibrace
+    se neuloží; detail v [functional-spec.md](functional-spec.md);
+  - opravena chyba: po kalibraci zůstala stabilizace vypnutá do restartu.
 - **Měřeno na HW:**
   - halda ~137 kB v klidu, OTA běží při ~32 kB;
-  - flash 61 % (~790 kB volno);
+  - flash 61 % (~780 kB volno);
   - telemetrie 17 vlastních rámců/s bez zahazování.
 
 ## Na čem se pracuje / další krok
 
-1. **Ladění vzhledu web UI v simulátoru**. Uživatel o to požádal, simulátor
-   k tomu vznikl. Známé drobnosti:
-   - sticky lišta má pevné `top:64px`, při zalomení hlavičky se může
-     překrýt;
-   - na A55 se zalamují popisky sliderů;
-   - web UI nemá žádné `@media` breakpointy.
-2. Po odladění: vygenerovat snímky (`tools\websim.ps1 -Shots`) pro
-   manuál/wiki. Kam s wiki, zatím nerozhodnuto (zatím `docs/img/ui/`).
+1. **Necommitnutý kód** (uživatel výsledek schválil, commit zatím
+   nepotvrdil): `firmware/accel_cal.*`, `firmware.ino`, `shared_state.h`,
+   `webui.cpp`, `web/index.html`, `web_assets.h`, `tools/websim/*`.
+   Untracked `docs/img/` = zkušební snímky ze simulátoru; rozhodnout, zda
+   je mazat, nebo nechat pro manuál.
+2. **Test na HW**: nahrát FW (`build.ps1 -Upload -Port COM5` nebo OTA)
+   a ověřit:
+   - kalibrace akcelerometru s modelem: živá kontrola polohy, odmítnutí
+     pohybu / neotočení / náklonu, poctivá kalibrace projde (meze:
+     offset ±0,25 g, měřítko 0,85–1,15 – kdyby odmítal dobré, uvolnit);
+   - po kalibraci stabilizace funguje bez restartu;
+   - nové UI na A55 (sbalování, slidery, přepínač WiFi).
+3. **Ladění vzhledu web UI v simulátoru** pokračuje. Zbývá:
+   - sticky lišta má pevné `top:64px` (při zalomení hlavičky překryv);
+   - web UI nemá `@media` breakpointy.
+4. Snímky pro manuál/wiki (`tools\websim.ps1 -Shots`) až po odladění.
 
 ## Otevřené body (čekají na uživatele / HW)
 
+- Commit kódu z této session (viz výše).
 - Test telemetrie s vysílačem (EdgeTX → Telemetrie → Objevit senzory).
 - Matek hlásí ~5,5 V, nejspíš napájení z BEC. Ověřit zapojení VBAT
   Mateku.
 - Neověřené automatické vypnutí WiFi po 5 min nečinnosti.
 - Záloha `certs/private/ca.key` (uživatel). Certifikát serveru platí do
   9. 3. 2029.
+- Otázky k UI, nerozhodnuté:
+  - přejmenovat i `<title>` a název PWA na „Flight Controler“? (zatím
+    jen horní lišta);
+  - blok Výstup ESC stále nabízí DShot300/600, ačkoli pravidlo je jen
+    PWM – odebrat?
 - Vědomá rizika:
   - privátní klíč serveru je fakticky veřejný (je v .bin ve veřejném
     repu);
@@ -73,6 +106,9 @@ za slabá místa (rozložení na A55, sticky lišta, dlouhé texty), a navrhni �
 
 ## Historie sessions (nejnovější nahoře)
 
+- **2026-12-06 (2.):** web UI přestavěné (sbalovací bloky, názvy záložek,
+  slidery), kalibrace akcelerometru s obrázky letadla a kontrolou ve FW,
+  simulátor načítá mock.mjs za běhu.
 - **2026-12-06:**
   - HTTPS stabilizace: 2 TLS spojení, jen IP; captive portal a DNS
     zrušeny.

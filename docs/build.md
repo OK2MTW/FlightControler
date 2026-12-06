@@ -46,7 +46,7 @@ Skript postupně:
 
 | Soubor | K čemu |
 |---|---|
-| `build/ota/FlightControler-<verze>.bin` | nahrání přes web UI / aplikaci (FW update) |
+| `build/ota/FlightControler-<verze>.bin` | nahrání přes web UI / aplikaci (FC Info) |
 | `build/firmware.ino.bin` | totéž (aplikace bez bootloaderu) |
 | `build/firmware.ino.merged.bin` | kompletní obraz (bootloader + tabulka oddílů + aplikace) – **jen pro USB** |
 
@@ -69,7 +69,7 @@ Pozor: samotné otevření sériového portu (DTR/RTS) může modul restartovat.
 
 ## Nahrání přes WiFi (web UI / aplikace)
 
-Záložka **FW update** ve web UI:
+Záložka **FC Info** (dřív FW update) ve web UI:
 
 - **Nový firmware z GitHubu** – aplikace si vydanou verzi stáhne sama
   (viz níže) a po připojení k modulu nabídne *Nahrát do modulu*,

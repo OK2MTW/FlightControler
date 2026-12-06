@@ -166,8 +166,27 @@ Naučené koncové hodnoty jsou dál editovatelné ručně ve web UI.
 
 ## Kalibrace akcelerometru (6-bodová)
 
-- Průvodce ve web UI s vizuální nápovědou orientace senzoru
-- 6 orientací, každá měří/průměruje po vhodnou dobu, uloží se do NVS
+- Kalibruje se **celý model** se zabudovaným modulem. Průvodce ve web UI
+  ukazuje obrázek letadla v 6 polohách: vodorovně, na zádech, příď
+  nahoru, příď dolů, levé křídlo nahoru, pravé křídlo nahoru.
+- Na natočení modulu v modelu nezáleží. U každé polohy modul zjistí,
+  která osa senzoru je svisle. Dvojice poloh musí být na stejné ose
+  s opačným znaménkem a každá dvojice na jiné ose.
+- Živá kontrola v UI (nekalibrovaný akcelerometr) ukazuje, jestli poloha
+  odpovídá kroku.
+- Každá poloha se měří 2 s a kontroluje se:
+  - model je v klidu (směrodatná odchylka max. 0,05 g);
+  - velikost zrychlení je 0,8–1,2 g;
+  - náklon od svislé osy je max. 30°;
+  - poloha odpovídá kroku.
+  Chybné měření se neuloží a uživatel ho zopakuje nebo kalibraci ukončí.
+- Výsledek je fit elipsoidu: offset a měřítko pro každou osu. Mírný
+  náklon modelu mu nevadí. Platný je jen tehdy, když je offset max.
+  ±0,25 g a měřítko 0,85–1,15. Jinak se **neuloží** (platí předchozí
+  kalibrace) a UI nabídne opakování nebo ukončení.
+- Během průvodce je stabilizace vypnutá. Zapomenutý průvodce se po
+  10 min nečinnosti sám ukončí.
+- Platná kalibrace se uloží do NVS.
 - Gyro nulový drift se kalibruje **pouze na vyžádání** – je součástí
   selfcheck sekvence výše (krok 1), ne samostatná automatická kalibrace
   při každém zapnutí
@@ -307,7 +326,7 @@ v modulu) bylo vyzkoušeno a zrušeno – na PC se stránky načítaly
 
 Web UI běží přes HTTPS s certifikátem vlastní certifikační autority
 (CA omezená jen na `192.168.4.1`). CA se jednou nainstaluje do
-telefonu/PC – návod je ve web UI (záložka FW update) a v
+telefonu/PC – návod je ve web UI (záložka FC Info) a v
 [https-certifikat.md](https-certifikat.md). Bez CA funguje záložní
 `http://`; stránka na HTTP sama zkusí HTTPS a když mu prohlížeč věří,
 přepne na něj, jinak ukáže pruh s odkazem na stažení certifikátu.
@@ -327,7 +346,7 @@ kopie). Dotazy `/api/*` jdou vždy přímo na modul.
 
 Instalace (Android, Chrome): HTTPS bez varování → **dočasně vypnout
 mobilní data** (jinak Android posílá provoz přes mobilní síť a instalace
-selže – ověřeno na Samsung Galaxy A55) → v záložce FW update
+selže – ověřeno na Samsung Galaxy A55) → v záložce FC Info
 *Instalovat aplikaci*, nebo menu ⋮ → Instalovat aplikaci. Návody pro
 Android/iOS/Windows jsou v kartě *Aplikace v telefonu*.
 
@@ -430,7 +449,7 @@ v EdgeTX – Telemetrie → Objevit senzory).
 
 Web UI (záložka Stav) ukazuje vedle sebe:
 
-- **Baterie (ADC GP0)** – vlastní měření modulu přes odporový dělič
+- **Baterie** (ADC GP0) – vlastní měření modulu přes odporový dělič
   Vbat → R1 → GP0 → R2 → GND (výchozí 10k/1k, do ~34 V). Zapíná se
   přepínačem `battAdcEnabled` (bez zapojeného děliče vypnout – plovoucí
   vstup ukazuje nesmysl), nezávisle na výstupním režimu.
@@ -473,7 +492,7 @@ předpokládaný frame rate ve firmware. SBUS má prakticky pevný interval
 Tři cesty (podrobně v [build.md](build.md)):
 
 - **USB** – `tools/build.ps1 -Upload`.
-- **Web UI ze souboru** – záložka FW update, balíček
+- **Web UI ze souboru** – záložka FC Info, balíček
   `build/ota/FlightControler-<verze>.bin`. Modul zapíše druhý OTA oddíl,
   ověří ho a restartuje se; web UI počká na restart a ověří přepnutí
   oddílu (app0 ↔ app1) a novou verzi.

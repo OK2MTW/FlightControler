@@ -56,3 +56,9 @@ s DPR telefonu. Snímky i DevTools už ano.
 
 - Nové pole v `/api/telemetry` nebo `/api/settings` přidej i do `mock.mjs`.
 - Nová stránka (TABS v `index.html`) patří i do `PAGES` v `devices.mjs`.
+- Změnu `mock.mjs` si běžící simulátor načte sám a obnoví telefon. Stav
+  simulovaného modulu se při tom vrátí na výchozí. Změna `server.mjs`
+  vyžaduje restart simulátoru.
+- Tlačítko ve sbaleném bloku nejde ve snímcích kliknout. V `STATES`
+  (`shots.mjs`) proto použij `clickIn(p, '#id')`, které blok nejdřív
+  rozbalí.

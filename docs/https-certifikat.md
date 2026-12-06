@@ -35,11 +35,11 @@ zabezpečené stránce. Záložní přístup přes `http://192.168.4.1` zůstáv
 - **Certifikát serveru:** platnost 825 dní (víc iOS/macOS nepřijme),
   aktuální do **9. 3. 2029**. Obsahuje `IP:192.168.4.1` v poli Subject
   Alternative Name – to Chrome vyžaduje (samotné Common Name nestačí).
-  Datum konce platnosti ukazuje web UI v záložce FW update.
+  Datum konce platnosti ukazuje web UI v záložce FC Info.
 
 ## Instalace CA do zařízení
 
-CA se stáhne z web UI – záložka **FW update** → karta *Zabezpečené
+CA se stáhne z web UI – záložka **FC Info** → blok *Zabezpečené
 připojení* → **Stáhnout certifikát CA** (nebo přímo
 `http://192.168.4.1/ca.crt`). Stejné návody jsou i ve web UI.
 
