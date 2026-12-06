@@ -40,7 +40,11 @@ foreach ($f in Get-ChildItem $src -Filter *.md) {
 }
 
 Push-Location $work
+# git pise varovani na stderr - PowerShell 5.1 by je se "Stop" bral jako
+# chybu; rozhoduje navratovy kod
+$ErrorActionPreference = "Continue"
 try {
+    git config core.autocrlf false
     git add -A
     $changes = git status --short
     if (-not $changes) { Write-Host "Wiki je aktualni, nic ke zverejneni."; return }
@@ -50,8 +54,10 @@ try {
     $msgFile = Join-Path $env:TEMP "fc-wiki-commitmsg.txt"
     [IO.File]::WriteAllText($msgFile, "Wiki ze zdroje $Repo@$head`n", $utf8)
     git commit --quiet -F $msgFile
+    if ($LASTEXITCODE -ne 0) { throw "git commit selhal" }
     Remove-Item $msgFile
     git push --quiet
+    if ($LASTEXITCODE -ne 0) { throw "git push selhal" }
     Write-Host "Wiki zverejnena: https://github.com/$Repo/wiki"
 } finally {
     Pop-Location
