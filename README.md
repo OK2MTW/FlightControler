@@ -15,6 +15,7 @@ nainstalovat jako aplikace do telefonu.
 - [docs/algorithm.md](docs/algorithm.md), [docs/parameters.md](docs/parameters.md)
 - [docs/build.md](docs/build.md) – kompilace, nahrání přes USB a přes WiFi, vydání nové verze
 - [docs/https-certifikat.md](docs/https-certifikat.md) – certifikát pro HTTPS, instalace do telefonu/PC
+- [docs/websim.md](docs/websim.md) – simulátor web UI na PC (ladění vzhledu, snímky pro manuál)
 - [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) – plán UI ve vysílači EdgeTX (TX16S, Pocket) – návrh, zatím neimplementováno
 
 ## Rychlý start (Windows)

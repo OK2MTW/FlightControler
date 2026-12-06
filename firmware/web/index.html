@@ -416,7 +416,12 @@ function showTab(i){
   // ESP32 a zpomaluje odezvu tlacitek/nastaveni na ostatnich zalozkach.
   const live = (TABS[tabIndex].id==='monitor' || TABS[tabIndex].id==='orient' || TABS[tabIndex].id==='calib');
   setPollRate(live ? 100 : 1000);
+  // adresa stránky v URL (#/gains) - přímé odkazy z manuálu/wiki, F5 zůstane na stejné stránce.
+  // Tvar "#/id" (ne "#id"), aby prohlížeč neskákal na <section id> pod lištu.
+  if(location.hash!=='#/'+TABS[tabIndex].id) history.replaceState(null,'','#/'+TABS[tabIndex].id);
 }
+function tabFromHash(){const i=TABS.findIndex(t=>'#/'+t.id===location.hash); return i<0?0:i;}
+window.addEventListener('hashchange',()=>{const i=tabFromHash(); if(i!==tabIndex) showTab(i);});
 $('#tabPrev').addEventListener('click',()=>showTab(tabIndex-1));
 $('#tabNext').addEventListener('click',()=>showTab(tabIndex+1));
 
@@ -766,7 +771,7 @@ if('serviceWorker' in navigator && window.isSecureContext){
 }
 updateAppState();
 
-showTab(0); // nastaví i pocatecni pollovaci frekvenci dle zalozky
+showTab(tabFromHash()); // nastaví i pocatecni pollovaci frekvenci dle zalozky
 pollStatus();
 loadAll();
 

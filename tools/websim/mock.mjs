@@ -1,0 +1,188 @@
+// Napodobenina API modulu (/api/*) - tvar odpovědí odpovídá
+// firmware/webui.cpp. Stav (nastavení, běžící kalibrace...) je společný pro
+// celý server; scénář a "zmrazení" času si nese každý prohlížeč v cookie.
+import crypto from 'node:crypto';
+
+// Rozsahy = PARAM_TABLE v firmware/settings.cpp
+export const LIMITS = {
+  gain_rudder: [0, 3], gain_elevator: [0, 3], gain_aileron: [0, 3], kd_angle: [0, 1],
+  gain_roll_to_rudder: [0, 2], max_altitude_m: [0, 600], k_alt: [0.1, 2],
+  alt_climb_thresh: [1, 15], alt_time_budget: [5, 30], kp_descent: [0.05, 1],
+  rudder_alt_limit: [20, 100], alt_hysteresis: [1, 20], failsafe_pitch: [-15, 0],
+  rudder_failsafe: [5, 20], failsafe_thr_cap: [0, 60], failsafe_thr_to: [3, 30],
+  batt_r1: [0, 1000], batt_r2: [0.1, 1000],
+};
+
+// Výchozí hodnoty = firmware/settings.h
+const DEFAULT_SETTINGS = {
+  gain_rudder: 1, gain_elevator: 1, gain_aileron: 1, kd_angle: 0.1, gain_roll_to_rudder: 0,
+  max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
+  rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
+  failsafe_thr_cap: 40, failsafe_thr_to: 10, batt_r1: 10, batt_r2: 1,
+  alt_limit_enabled: true, failsafe_enabled: true, batt_adc_enabled: true, has_ailerons: true,
+  baro_rate_hz: 5, input_protocol: 0, output_mode: 0, dshot_mode: 0, dshot_reversed: false,
+  mag_remap_x: 1, mag_remap_y: 2, mag_remap_z: 3,
+  rev_aL: false, rev_aR: false, rev_el: false, rev_ru: false,
+  mode_low: 0, mode_mid: 1, mode_high: 2,
+  ch_throttle: 3, ch_aileronL: 1, ch_aileronR: 6, ch_elevator: 2, ch_rudder: 4,
+  ch_mode: 7, ch_emergency: 8, ch_selfcheck: 9,
+  ep_min_aL: -100, ep_max_aL: 100, ep_min_aR: -100, ep_max_aR: 100,
+  ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
+};
+
+export const MODULE_VERSION = '2026-12-06_1402';
+export const NEWER_VERSION = '2026-12-20_0900';
+
+// Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
+export const FAKE_FW = Buffer.alloc(256 * 1024, 0xA5);
+const FAKE_FW_SHA = crypto.createHash('sha256').update(FAKE_FW).digest('hex');
+export function ghLatest() {
+  return {
+    version: NEWER_VERSION, file: 'firmware/FlightControler-latest.bin',
+    url: 'https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/firmware/FlightControler-latest.bin',
+    size: FAKE_FW.length, sha256: FAKE_FW_SHA, date: '2026-12-20',
+    notes: 'Ukázková verze ze simulátoru', source: 'websim',
+  };
+}
+
+const T0 = Date.now();
+const FROZEN_T = 1.7; // s - pevný okamžik pro opakovatelné snímky
+
+let st;
+export function resetState() {
+  st = {
+    settings: structuredClone(DEFAULT_SETTINGS),
+    wifiKeepOn: false,
+    altOffset: 0,
+    selfcheckStart: 0, selfcheckDone: false,
+    magCalEnd: 0, magCalDone: false,
+    gimbal: null,                // {step, min, max}
+    servo: null,
+    bootAt: Date.now() - 345000, // uptime při startu 345 s
+    partition: 'app0',
+    rebootUntil: 0,
+  };
+}
+resetState();
+
+export function isRebooting() { return Date.now() < st.rebootUntil; }
+
+function clampSettings(input) {
+  const s = structuredClone(st.settings);
+  for (const [k, v] of Object.entries(input || {})) {
+    if (!(k in s)) continue;
+    if (LIMITS[k] && typeof v === 'number') s[k] = Math.min(LIMITS[k][1], Math.max(LIMITS[k][0], v));
+    else if (typeof s[k] === typeof v) s[k] = v;
+  }
+  return s;
+}
+
+export function getSettings() { return st.settings; }
+export function postSettings(body) { st.settings = clampSettings(body); return st.settings; }
+
+export function getVersion() {
+  return {
+    build: 'Dec  6 2026 14:02:11', version: MODULE_VERSION, partition: st.partition,
+    uptimeS: Math.round((Date.now() - st.bootAt) / 1000), resetReason: 1, chipId: 'A1B2C3',
+    secure: true, certNotAfter: 'Mar  9 13:24:12 2029 GMT',
+  };
+}
+
+export function postAction(action) {
+  const now = Date.now();
+  switch (action) {
+    case 'start_selfcheck': st.selfcheckStart = now; st.selfcheckDone = false; break;
+    case 'start_mag_cal': st.magCalEnd = now + 30000; st.magCalDone = false; break;
+    case 'mag_cal_cancel': st.magCalEnd = 0; break;
+    case 'start_gimbal_cal': st.gimbal = { step: 0, min: 0, max: 0 }; break;
+    case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) st.gimbal = null; } break;
+    case 'gimbal_cal_cancel': st.gimbal = null; break;
+    case 'wifi_keep_on': st.wifiKeepOn = true; break;
+    case 'wifi_keep_off': st.wifiKeepOn = false; break;
+    case 'zero_altitude': st.altOffset = lastAlt; break;
+    case 'factory_reset': resetState(); break;
+    default: break; // accel_cal_* - průvodce běží v prohlížeči
+  }
+  return { ok: true };
+}
+
+export function postServoTest(body) { st.servo = body && body.active ? body : null; return { ok: true }; }
+
+export function otaDone() {
+  // modul se "restartuje": 3 s nedostupný, pak běží z druhého oddílu
+  st.rebootUntil = Date.now() + 3000;
+  st.bootAt = st.rebootUntil;
+  st.partition = st.partition === 'app0' ? 'app1' : 'app0';
+}
+
+let lastAlt = 0;
+export function getTelemetry(scenario, frozen) {
+  const now = Date.now();
+  const t = frozen ? FROZEN_T : (now - T0) / 1000;
+  const sin = (p, a) => a * Math.sin(t * 2 * Math.PI / p);
+  const r1 = v => Math.round(v * 10) / 10;
+
+  const uncal = scenario === 'uncal';
+  const sens = scenario === 'sensors';
+  const failsafe = scenario === 'failsafe';
+  const altlim = scenario === 'altlimit';
+
+  // selfcheck: 5 s REFERENCE, 0,6 s pípnutí, pak platný
+  let scPhase = 0;
+  if (st.selfcheckStart) {
+    const dt = now - st.selfcheckStart;
+    if (dt < 5000) scPhase = 1; else if (dt < 5600) scPhase = 2; else { st.selfcheckStart = 0; st.selfcheckDone = true; }
+  }
+  let magState = 0, magRemain = 0;
+  if (st.magCalEnd) {
+    if (now < st.magCalEnd) { magState = 1; magRemain = st.magCalEnd - now; }
+    else { st.magCalEnd = 0; st.magCalDone = true; }
+  }
+  if (st.magCalDone && !st.magCalEnd) magState = 2;
+
+  const alt = altlim ? 204.6 + sin(7, 1.5) : 12.4 + sin(9, 1.2);
+  lastAlt = alt;
+  const roll = sens ? 0 : sin(6, 8) + 0.6;
+  const pitch = sens ? 0 : sin(8.5, 4) - 1.1;
+  const link = !failsafe;
+  const pct = v => Math.round(Math.max(-100, Math.min(100, v)));
+
+  const ch = new Array(16).fill(0);
+  if (link) {
+    ch[0] = pct(sin(4, 35)); ch[5] = -ch[0]; ch[1] = pct(sin(5.5, 25)); ch[3] = pct(sin(7, 20));
+    ch[2] = -100; ch[6] = 0; ch[7] = -100; ch[8] = st.selfcheckStart ? 100 : -100;
+    if (st.servo) { ch[0] = st.servo.aileronL; ch[5] = st.servo.aileronR; ch[1] = st.servo.elevator; ch[3] = st.servo.rudder; }
+  }
+  if (st.gimbal) {
+    const axisCh = [0, 5, 1, 3][st.gimbal.step];
+    st.gimbal.min = Math.min(st.gimbal.min, ch[axisCh]); st.gimbal.max = Math.max(st.gimbal.max, ch[axisCh]);
+  }
+
+  const selfcheckValid = st.selfcheckDone || !uncal;
+  const magValid = st.magCalDone || !uncal;
+  const heading = (87 + t * 6) % 360;
+
+  return {
+    rollDeg: r1(roll), pitchDeg: r1(pitch), yawRateDps: r1(sin(5, 3)),
+    headingDeg: Math.round(heading), headingValid: !sens && magValid,
+    altitudeM: r1(alt - st.altOffset), climbRateMs: r1(altlim ? 0.4 : sin(9, 0.8)),
+    battVoltage: Math.round((11.84 + sin(20, 0.05)) * 100) / 100, battActive: st.settings.batt_adc_enabled,
+    matekBattValid: !uncal, matekBattVoltage: 11.8, matekBattCurrent: 3.2,
+    matekBattCapacityMah: 420, matekBattRemainingPct: 0,
+    wifiKeepOn: st.wifiKeepOn,
+    imuOk: !sens, baroOk: !sens, magOk: !sens, i2cHealthy: !sens,
+    crsfLinkOk: link, crsfFrameIntervalMs: link ? 20 : 0,
+    flightMode: 1,
+    sysState: st.selfcheckStart ? 1 : failsafe ? 2 : altlim ? 3 : 0,
+    selfcheckPhase: scPhase, selfcheckValid,
+    accelValid: !uncal, accelCalState: 0, accelCalStep: 0,
+    magCalState: magState, magCalRemainingMs: magRemain,
+    gimbalCalState: st.gimbal ? 1 : 0, gimbalCalStep: st.gimbal ? st.gimbal.step : 0,
+    gimbalCalMinPercent: st.gimbal ? st.gimbal.min : 0, gimbalCalMaxPercent: st.gimbal ? st.gimbal.max : 0,
+    magValid,
+    haveChannels: link, rxByteCount: link ? Math.round(123456 + t * 3200) : 98765,
+    channels: ch,
+    loopCount: Math.round(t * 500), lastLoopDurationUs: 850,
+    heapFree: 61000, heapMin: 42000,
+  };
+}

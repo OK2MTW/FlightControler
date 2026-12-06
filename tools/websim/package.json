@@ -1,0 +1,13 @@
+{
+  "name": "flightcontroler-websim",
+  "private": true,
+  "type": "module",
+  "description": "Simulator web UI FlightControler na PC + snimky obrazovky pro manual",
+  "scripts": {
+    "start": "node server.mjs --open",
+    "shots": "node shots.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.49.0"
+  }
+}
