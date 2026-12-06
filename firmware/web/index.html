@@ -317,8 +317,21 @@
       <li>Restartujte prohlížeč. (Firefox má vlastní úložiště: Nastavení → Certifikáty → Importovat.)</li>
     </ol></details>
   </div>
+  <div class="card keep">
+    <h2>Nový firmware z GitHubu</h2>
+    <div class="row"><label>V modulu</label><span class="val" id="gh-module">-</span></div>
+    <div class="row"><label>Uloženo v telefonu</label><span class="val" id="gh-stored">-</span></div>
+    <div class="row"><label>Nejnovější na GitHubu</label><span class="val" id="gh-latest">-</span></div>
+    <div class="hint" id="gh-notes"></div>
+    <button id="gh-flash" style="display:none">Nahrát do modulu</button>
+    <button id="gh-check" class="secondary">Zkontrolovat a stáhnout</button>
+    <div class="hint" id="gh-status"></div>
+    <div class="hint">Stažení funguje jen s internetem - tedy <b>mimo WiFi modulu</b> (WiFi modulu internet nemá). Aplikace kontroluje sama při spuštění bez modulu; novou verzi stáhne a uloží do telefonu. Po připojení k WiFi modulu pak nabídne <b>Nahrát do modulu</b>.</div>
+    <a class="linkbtn" href="https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/FlightControler-latest.bin" download>Stáhnout nejnovější FW jako soubor</a>
+    <a class="linkbtn" href="https://github.com/OK2MTW/FlightControler-firmware/releases" target="_blank" rel="noopener">Historie verzí</a>
+  </div>
   <div class="card">
-    <h2>Aktualizace firmware přes web UI</h2>
+    <h2>Aktualizace firmware ze souboru</h2>
     <div class="row"><label>Aktuálně nahraná verze</label><span class="val" id="ota-version">-</span></div>
     <div class="row"><label>Oddíl / běží</label><span class="val" id="ota-partition">-</span></div>
     <div class="hint">Datum a čas kompilace běžícího firmware. Každá úspěšná aktualizace přes WiFi přepne oddíl (app0 ↔ app1), takže je nahrání poznat i u stejného souboru.</div>
@@ -565,11 +578,13 @@ function loadVersion(){
     // jiný modul než před výpadkem spojení -> načíst jeho nastavení (ne ukazovat cizí)
     if(lastChipId!==null && v.chipId && v.chipId!==lastChipId){ lastChipId=v.chipId; loadAll(); }
     if(v.chipId) lastChipId=v.chipId;
-    $('#ota-version').textContent=v.build;
+    if(v.version) localStorage.setItem('fc.moduleVersion',v.version); // pro porovnání s GitHubem i bez modulu
+    $('#ota-version').textContent=(v.version||'?')+' ('+v.build+')';
     $('#ota-partition').textContent=(v.partition||'?')+' / '+fmtUptime(v.uptimeS||0);
     const h=$('#hdr-fw'); h.classList.remove('off');
-    h.textContent='FW '+v.build+' · '+(v.partition||'?')+(v.chipId?' · modul '+v.chipId:'');
+    h.textContent='FW '+(v.version||v.build)+' · '+(v.partition||'?')+(v.chipId?' · modul '+v.chipId:'');
     versionLoaded=true;
+    ghRender(null);
     $('#sec-state').textContent=v.secure?'HTTPS ✓ (šifrované)':'HTTP (nešifrované)';
     if(v.certNotAfter) $('#sec-expiry').textContent=v.certNotAfter;
     return v;
@@ -722,7 +737,11 @@ if(location.protocol==='http:'){
 // ---------------------------------------------------------------------
 // Spojení s modulem a aplikace v telefonu (PWA)
 // ---------------------------------------------------------------------
-function setOffline(off){ document.body.classList.toggle('offline',off); }
+function setOffline(off){
+  document.body.classList.toggle('offline',off);
+  ghRender(null);
+  if(off) ghAutoCheck(); // bez modulu je telefon nejspíš na internetu -> zkontrolovat nový FW
+}
 
 const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone===true;
 let installPrompt=null;
@@ -894,11 +913,17 @@ $('#ota-upload').addEventListener('click',()=>{
   const f=$('#ota-file').files[0];
   if(!f){$('#ota-status').textContent='Vyberte soubor .bin';return;}
   if(f.size>2031616||/merged/i.test(f.name)){$('#ota-status').textContent='Tento soubor není pro web (kompletní obraz .merged.bin je jen pro USB). Použijte build/ota/FlightControler-….bin.';return;}
+  otaSend(f,f.name);
+});
+
+// Nahraje obraz FW (File nebo Blob) do modulu - ruční výběr i verze z GitHubu.
+// Průběh a výsledek ukazuje v #ota-status (karta "ze souboru").
+function otaSend(f,name){
   const before={partition:($('#ota-partition').textContent||'').split(' ')[0]};
   const xhr=new XMLHttpRequest();
   xhr.open('POST','/api/ota');
   xhr.setRequestHeader('Content-Type','application/octet-stream');
-  xhr.setRequestHeader('X-File-Name',encodeURIComponent(f.name).slice(0,60));
+  xhr.setRequestHeader('X-File-Name',encodeURIComponent(name).slice(0,60));
   xhr.timeout=120000;
   xhr.upload.addEventListener('progress',(e)=>{
     if(e.lengthComputable){
@@ -925,7 +950,89 @@ $('#ota-upload').addEventListener('click',()=>{
   $('#ota-status').textContent='Nahrávám... 0%';
   otaActive=true; // pauza dotazování - jediné TLS spojení teď patří nahrávání
   xhr.send(f); // binární obraz přímo jako tělo požadavku (žádný multipart)
+}
+
+// ---------------------------------------------------------------------
+// Nový firmware z GitHubu (veřejné repo OK2MTW/FlightControler-firmware,
+// plní tools/release.ps1). S internetem (mimo WiFi modulu) aplikace stáhne
+// latest.json a novější balíček, ověří SHA-256 a uloží ho do telefonu
+// (IndexedDB). Po připojení k modulu nabídne nahrání. Verze se porovnávají
+// jako text "yyyy-MM-dd_HHmm" (novější = větší).
+// ---------------------------------------------------------------------
+const GH_RAW='https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main';
+const GH_CHECK_EVERY_MS=30*60*1000;
+let ghStored=null; // {version,size,sha256,notes,date,blob}
+
+function idb(){
+  return new Promise((res,rej)=>{
+    const r=indexedDB.open('flightcontroler',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+  });
+}
+function idbGet(k){return idb().then(db=>new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));}
+function idbPut(k,v){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);}));}
+
+function moduleVersion(){return localStorage.getItem('fc.moduleVersion')||'';}
+function hex(buf){return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');}
+function fetchTimeout(url,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);return fetch(url,{cache:'no-store',signal:c.signal}).finally(()=>clearTimeout(t));}
+
+function ghRender(latest){
+  const mv=moduleVersion();
+  $('#gh-module').textContent=mv||'-';
+  $('#gh-stored').textContent=ghStored?ghStored.version:'nic';
+  if(latest){ $('#gh-latest').textContent=latest.version; $('#gh-notes').textContent=latest.notes?('Novinky: '+latest.notes):''; }
+  else if(ghStored&&ghStored.notes) $('#gh-notes').textContent='Novinky ('+ghStored.version+'): '+ghStored.notes;
+  // nahrát lze jen s připojeným modulem a jinou verzí, než v něm běží
+  const can=ghStored&&linkToModule&&versionLoaded&&ghStored.version!==mv;
+  const b=$('#gh-flash');
+  b.style.display=can?'block':'none';
+  if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu'+(mv&&mv!=='dev'&&ghStored.version<mv?' (starší než v modulu!)':'');
+}
+
+function ghCheck(manual){
+  if(!window.crypto||!crypto.subtle){ if(manual) $('#gh-status').textContent='Ověření souboru vyžaduje HTTPS.'; return Promise.resolve(); }
+  $('#gh-status').textContent='Zjišťuji nejnovější verzi na GitHubu...';
+  return fetchTimeout(GH_RAW+'/latest.json?t='+Date.now(),8000).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(latest=>{
+    localStorage.setItem('fc.ghLastCheck',String(Date.now()));
+    ghRender(latest);
+    const have=ghStored?ghStored.version:'';
+    if(have>=latest.version){ $('#gh-status').textContent='V telefonu je nejnovější verze ('+have+').'; return; }
+    $('#gh-status').textContent='Stahuji FW '+latest.version+' ('+Math.round(latest.size/1024)+' kB)...';
+    return fetchTimeout(latest.url,120000).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>
+      crypto.subtle.digest('SHA-256',buf).then(d=>{
+        if(buf.byteLength!==latest.size||hex(d)!==latest.sha256) throw new Error('stažený soubor nesouhlasí (velikost/SHA-256) - zkuste znovu');
+        ghStored={version:latest.version,size:latest.size,sha256:latest.sha256,notes:latest.notes||'',date:latest.date||'',blob:new Blob([buf],{type:'application/octet-stream'})};
+        return idbPut('fw',ghStored);
+      })
+    ).then(()=>{
+      $('#gh-status').textContent='✓ FW '+latest.version+' stažen a uložen v telefonu. Připojte se k WiFi modulu a dejte „Nahrát do modulu“.';
+      ghRender(latest);
+    });
+  }).catch(e=>{
+    $('#gh-status').textContent=manual
+      ?('GitHub není dostupný ('+(e.name==='AbortError'?'vypršel čas':e.message)+'). Stažení jde jen s internetem - mimo WiFi modulu.')
+      :'';
+  });
+}
+
+// Automatická kontrola: jen bez spojení s modulem (pak je telefon nejspíš
+// na internetu) a ne častěji než GH_CHECK_EVERY_MS.
+function ghAutoCheck(){
+  if(linkToModule||!navigator.onLine) return;
+  const last=+localStorage.getItem('fc.ghLastCheck')||0;
+  if(Date.now()-last<GH_CHECK_EVERY_MS) return;
+  ghCheck(false);
+}
+
+$('#gh-check').addEventListener('click',()=>ghCheck(true));
+$('#gh-flash').addEventListener('click',()=>{
+  if(!ghStored) return;
+  if(!confirm('Nahrát FW '+ghStored.version+' do modulu? Modul se po nahrání restartuje.')) return;
+  $('#ota-status').scrollIntoView({behavior:'smooth',block:'center'});
+  otaSend(ghStored.blob,'FlightControler-'+ghStored.version+'.bin');
 });
+idbGet('fw').then(v=>{ghStored=v||null; ghRender(null);}).catch(()=>{});
 </script>
 </body>
 </html>

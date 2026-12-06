@@ -320,6 +320,7 @@ static esp_err_t handleGetVersion(httpd_req_t *req) {
     sharedNoteWebActivity();
     JsonDocument doc;
     doc["build"] = FW_BUILD_INFO;
+    doc["version"] = FW_VERSION; // porovnava aplikace s nejnovejsim vydanim na GitHubu
     // Oddil, ze ktereho firmware bezi (app0/app1) - kazda uspesna OTA
     // aktualizace ho prepne, takze je poznat i nahrani stejneho souboru.
     const esp_partition_t *running = esp_ota_get_running_partition();

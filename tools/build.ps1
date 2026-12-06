@@ -30,12 +30,20 @@ $fqbn = "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=no_fs"
 & (Join-Path $PSScriptRoot "gen_certs.ps1") -NoNewCa   # server_cert.h + web/ca.crt (CA musi existovat)
 & (Join-Path $PSScriptRoot "gen_web_assets.ps1")
 
+# Verze FW = datum a cas buildu (yyyy-MM-dd_HHmm) - stejne jmeno ma OTA
+# balicek a stejnou hodnotu hlasi modul v /api/version ("version").
+# Retezce jdou porovnat abecedne (novejsi = vetsi) - pouziva aplikace pri
+# kontrole aktualizaci z GitHubu (viz tools/release.ps1).
+$stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
+$verFile = Join-Path $sketch "fw_version.h"
+$verText = "// GENEROVANO tools/build.ps1 - NEUPRAVOVAT (v .gitignore)`n#pragma once`n#define FW_VERSION `"$stamp`"`n"
+[System.IO.File]::WriteAllText($verFile, $verText, (New-Object System.Text.UTF8Encoding($false)))
+
 & $cli --config-file $cfg compile --fqbn $fqbn --output-dir $out $sketch
 if ($LASTEXITCODE -ne 0) { throw "Kompilace selhala" }
 
 $otaDir = Join-Path $out "ota"
 New-Item -ItemType Directory -Force $otaDir | Out-Null
-$stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
 $otaFile = Join-Path $otaDir "FlightControler-$stamp.bin"
 Copy-Item (Join-Path $out "firmware.ino.bin") $otaFile -Force
 $size = (Get-Item $otaFile).Length

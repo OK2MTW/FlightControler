@@ -19,3 +19,4 @@ certs/private/
 
 # Generovany certifikat+klic serveru pro firmware (tools/gen_certs.ps1)
 firmware/server_cert.h
+firmware/fw_version.h

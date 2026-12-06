@@ -80,3 +80,13 @@
 // obraz (jinak to není z venku poznat, obraz vypadá/chová se stejně).
 // ---------------------------------------------------------------------
 #define FW_BUILD_INFO (__DATE__ " " __TIME__)
+
+// Verze FW pro porovnání s nejnovějším vydáním na GitHubu (aplikace) -
+// "yyyy-MM-dd_HHmm", generuje tools/build.ps1 do fw_version.h (stejné
+// jméno má OTA balíček). Build mimo skript (Arduino IDE) -> "dev".
+#if __has_include("fw_version.h")
+#include "fw_version.h"
+#endif
+#ifndef FW_VERSION
+#define FW_VERSION "dev"
+#endif
