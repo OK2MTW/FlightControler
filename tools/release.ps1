@@ -107,12 +107,18 @@ Aktualni verze: **$version** - $Notes
 "@
 [System.IO.File]::WriteAllText((Join-Path $RepoDir "README.md"), $readme.Replace("`r`n", "`n") + "`n", $utf8)
 
+# git/gh pisou varovani a prubeh na stderr - PowerShell 5.1 by je pri
+# presmerovani vystupu bral jako chybu; rozhoduje navratovy kod.
+$ErrorActionPreference = "Continue"
+git config core.autocrlf false
+
 # zpravy pres soubory (UTF-8 bez BOM) - PowerShell 5.1 by diakritiku v
 # argumentech nativnich programu poskodil
 $msgFile = Join-Path $env:TEMP "fc-release-msg.txt"
 [System.IO.File]::WriteAllText($msgFile, "FW $version - $Notes`n", $utf8)
 git add -A
 git commit -q -F $msgFile
+if ($LASTEXITCODE -ne 0) { Pop-Location; throw "git commit selhal" }
 git push -q -u origin HEAD:main
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "git push selhal" }
 
