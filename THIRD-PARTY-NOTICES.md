@@ -32,7 +32,7 @@ přehled je v dokumentaci Espressifu:
 Firmware je jeden staticky slinkovaný soubor. LGPL vyžaduje, aby si
 uživatel mohl LGPL knihovnu upravit a firmware s ní znovu sestavit.
 To je splněno tím, že **celý zdrojový kód projektu je veřejný** pod
-GPL-3.0 a návod na sestavení je v [docs/build.md](docs/build.md). Texty licencí
+GPL-3.0 a návod na sestavení je v [docs/build.md](https://github.com/OK2MTW/FlightControler/blob/main/docs/build.md). Texty licencí
 jsou v repozitářích uvedených výše a po instalaci toolchainu
 (`tools/setup.ps1`) i v `tools/arduino-data` a `tools/arduino-user`.
 
