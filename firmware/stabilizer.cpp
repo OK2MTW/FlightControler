@@ -8,10 +8,19 @@
 #include "mag_cal.h"
 #include <string.h>
 
-#define ANGLE_FULL_DEFLECTION_DEG     45.0f  // uhel chyby, ktery pri Gain=1.0 da 100% korekce
-#define RATE_FULL_DEFLECTION_DPS     250.0f  // gyro rate (aileron/elevator D clen) pri Kd=1.0 -> 100%
-#define YAW_RATE_FULL_DEFLECTION_DPS 150.0f  // yaw rate pri Gain=1.0 -> 100% rudder korekce
-#define EMERGENCY_MAX_GAIN             3.0f  // CH8 - horni mez rozsahu Gain (viz docs/parameters.md)
+// Gainy jsou podil 0..1 (web UI 0-100 %). Pri gainu g da stabilizace
+// plnou (100%) korekci pri chybe GAIN_FULL_ANGLE_DEG / g, napr.
+// 100 % -> 15°, 40 % -> 37,5°, 20 % -> 75°. Viz docs/parameters.md.
+#define GAIN_FULL_ANGLE_DEG           15.0f  // chyba uhlu, ktera pri gainu 100 % da 100% korekce
+#define GAIN_FULL_YAW_RATE_DPS        50.0f  // yaw rate, ktera pri gainu rudder 100 % da 100% korekce
+#define RATE_FULL_DEFLECTION_DPS     250.0f  // gyro rate (aileron/elevator D clen) pri Kd=100 % -> 100%
+#define EMERGENCY_GAIN                1.0f  // CH8 - nejtvrdsi stabilizace (100 %), plna autorita
+
+static float clampCorrection(float v, float maxPct) {
+    if (v > maxPct) return maxPct;
+    if (v < -maxPct) return -maxPct;
+    return v;
+}
 
 static int16_t clampPercent(int32_t v) {
     if (v > 100) return 100;
@@ -72,13 +81,16 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     flightModeOut = (uint8_t)mode;
 
     // --- AHRS korekce (pocitaji se vzdy, pouziji se jen pokud je rezim pouzije) ---
-    float gainAil = emergency ? EMERGENCY_MAX_GAIN : s.gainAileron;
-    float gainElev = emergency ? EMERGENCY_MAX_GAIN : s.gainElevator;
-    float gainRud = emergency ? EMERGENCY_MAX_GAIN : s.gainRudder;
+    float gainAil = emergency ? EMERGENCY_GAIN : s.gainAileron;
+    float gainElev = emergency ? EMERGENCY_GAIN : s.gainElevator;
+    float gainRud = emergency ? EMERGENCY_GAIN : s.gainRudder;
+    // Max. korekce (autorita stabilizace) v % vychylky; CH8 ji ignoruje.
+    float maxCorrPct = emergency ? 100.0f : s.maxCorrection * 100.0f;
 
     float rollError = s.cal.refRollDeg - ahrsState.rollDeg;
-    float rollCorrection = gainAil * (rollError / ANGLE_FULL_DEFLECTION_DEG) * 100.0f
+    float rollCorrection = gainAil * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
                           - s.kdAngle * (ahrsState.rollRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    rollCorrection = clampCorrection(rollCorrection, maxCorrPct);
 
     float pitchTargetOffsetDeg = 0.0f; // pricte se k pitchError nize (failsafe / vyskovy strop)
 
@@ -95,10 +107,11 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     if (altitudeLimitController.pitchTargetDeg() < pitchTargetOffsetDeg) pitchTargetOffsetDeg = altitudeLimitController.pitchTargetDeg();
 
     float pitchError = (s.cal.refPitchDeg + pitchTargetOffsetDeg) - ahrsState.pitchDeg;
-    float pitchCorrection = gainElev * (pitchError / ANGLE_FULL_DEFLECTION_DEG) * 100.0f
+    float pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
                            - s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    pitchCorrection = clampCorrection(pitchCorrection, maxCorrPct);
 
-    float rudderRateCorrection = -gainRud * (ahrsState.yawRateDps / YAW_RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    float rudderRateCorrection = -gainRud * (ahrsState.yawRateDps / GAIN_FULL_YAW_RATE_DPS) * 100.0f;
 
     // Model bez aileronu (viz settings.h hasAilerons) - cast roll korekce
     // (jen proporcionalni slozka, ne rate/D clen) se primicha do rudder
@@ -106,8 +119,9 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // pro tenhle typ draku) rudder sam vyvolava naklon, takze tohle
     // castecne nahrazuje funkci aileronu. Gain=0 (vychozi) = bez vlivu.
     float rollToRudderCorrection = (!s.hasAilerons)
-        ? s.gainRollToRudder * (rollError / ANGLE_FULL_DEFLECTION_DEG) * 100.0f
+        ? s.gainRollToRudder * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
         : 0.0f;
+    float rudderCorrection = clampCorrection(rudderRateCorrection + rollToRudderCorrection, maxCorrPct);
 
     // --- Mixovani dle rezimu ---
     int16_t outAileronL = pilotAileronL;
@@ -126,7 +140,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         outElevator = clampPercent((int32_t)(pilotElevator + elev));
     }
     if (mode == MODE_FULL) {
-        float rud = (rudderRateCorrection + rollToRudderCorrection) * (s.reverse[AXIS_RUDDER] ? -1.0f : 1.0f);
+        float rud = rudderCorrection * (s.reverse[AXIS_RUDDER] ? -1.0f : 1.0f);
         outRudder = clampPercent((int32_t)(pilotRudder + rud));
     }
 

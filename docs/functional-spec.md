@@ -93,7 +93,11 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
 4 modifikované signály: **Rudder, Elevator, Aileron L, Aileron R**.
 
 - **Gain**: samostatný pro Rudder a Elevator, společný pro Aileron
-  (L i R sdílí jednu hodnotu)
+  (L i R sdílí jednu hodnotu). Web UI 0–100 %, 100 % = nejtvrdší
+  (= nouzový režim CH8), výchozí 40 %; pod sliderem je fyzikální
+  význam („plná výchylka při 37,5°“), viz [parameters.md](parameters.md)
+- **Max. korekce**: společný limit autority stabilizace 0–100 % výchylky
+  (výchozí 100 % = bez omezení), CH8 ho ignoruje
 - **Inverze (reverse)**: samostatná pro každý ze 4 signálů (orientace
   konkrétního serva)
 - Výsledná korekce je vždy ořezána naučenými koncovými hodnotami

@@ -16,18 +16,55 @@ letech.
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
-| Gain_elevator | P člen – síla korekce pitch | 1.0 | 0.0 | 3.0 | – |
-| Gain_aileron | P člen – síla korekce roll (sdíleno L/R) | 1.0 | 0.0 | 3.0 | – |
-| Kd_angle | D člen – tlumení podle gyro rate (sdíleno pitch/roll) | 0.1 | 0.0 | 1.0 | – |
+| Gain_elevator | P člen – síla korekce pitch | 40 % | 0 % | 100 % | % |
+| Gain_aileron | P člen – síla korekce roll (sdíleno L/R) | 40 % | 0 % | 100 % | % |
+| Kd_angle | D člen – tlumení podle gyro rate (sdíleno pitch/roll) | 10 % | 0 % | 100 % | % |
+| max_correction | max. korekce (autorita): o kolik smí stabilizace posunout kormidlo proti kniplu, platí pro všechny osy | 100 % | 0 % | 100 % | % výchylky |
 | Reverse (4x) | inverze směru korekce per signál | vypnuto | – | – | bool |
+
+### Co znamenají procenta (od FW 1.1.0)
+
+FW a API drží gainy jako podíl 0..1 (klíče `gain_*`, `kd_angle`,
+`max_correction`), web UI je ukazuje jako 0–100 %. Gain neříká, kolik
+výchylky stabilizace použije (výstup se vždy ořízne na ±100 % a na
+naučené koncové výchylky), ale **při jak velké odchylce dosáhne plné
+výchylky**:
+
+| Gain | Aileron/elevator: plná výchylka při odchylce | Rudder: plná výchylka při vybočení | Použití |
+|---|---|---|---|
+| 100 % | 15° | 50 °/s | nejtvrdší, nouzový režim CH8 (jako rescue u FrSky S8R) |
+| 40 % (výchozí) | 37,5° | 125 °/s | běžné létání |
+| 20 % | 75° | 250 °/s | jemné |
+
+Obecně: aileron/elevator plná výchylka při 15° / gain, rudder při
+50 °/s / gain, Kd při 250 °/s / Kd (výchozí Kd 10 % = 4 % výchylky
+při rotaci 100 °/s). Konstanty jsou `GAIN_FULL_*`
+a `RATE_FULL_DEFLECTION_DPS` ve `firmware/stabilizer.cpp`; web UI
+ukazuje tentýž přepočet pod každým sliderem.
+
+Škála je zvolená tak, aby odpovídala zvyklostem stabilizačních
+přijímačů (FrSky S8R: 100 % = tvrdá stabilizace / rescue, běžně 20–50 %).
+Fyzikální význam procent u S8R není zveřejněný, srovnání je jen
+orientační. Ladění v letu: gain zvyšovat, dokud model nezačne kmitat,
+pak ubrat ([EastBay RC, S6R/S8R](http://eastbay-rc.blogspot.com/2018/12/using-frsky-s6r-and-s8r-stabilizing.html)).
+
+Max. korekce je samostatný limit autority, jako PDMX/IMAX v ArduPilotu
+nebo `pidsum_limit` v INAV. Ořízne korekci stabilizace (P+D) na každé
+ose zvlášť ještě před přičtením ke kniplu pilota. Platí i pro failsafe
+a výškový strop (ty jdou přes stejnou smyčku elevatoru), ale ne pro
+pevné výchylky rudderu (`rudder_failsafe`, `rudder_alt_limit`).
+
+Starší FW (do 1.0.x) měl gainy 0–3 (3.0 = dnešních 100 %). Při přechodu
+na 1.1.0 se nastavení (kromě kalibrací) vrátí na výchozí hodnoty
+(nový layout NVS `FCS2`).
 
 ## Rate-damping regulátor (rudder) – viz [algorithm.md](algorithm.md)
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
-| Gain_rudder | síla tlumení yaw rate | 1.0 | 0.0 | 3.0 | – |
+| Gain_rudder | síla tlumení yaw rate | 40 % | 0 % | 100 % | % |
 | has_ailerons | model má ailerony (v2.4) | Ano | – | – | bool |
-| gain_roll_to_rudder | P člen – část roll korekce přimíchaná do rudder, jen když has_ailerons=Ne (v2.4) | 0.0 | 0.0 | 2.0 | – |
+| gain_roll_to_rudder | P člen – část roll korekce přimíchaná do rudder, jen když has_ailerons=Ne (v2.4); stejná škála jako Gain_aileron | 0 % | 0 % | 100 % | % |
 
 Bez aileronů (`has_ailerons=Ne`) se roll korekce neposílá na
 neexistující aileronL/R, ale volitelně (`gain_roll_to_rudder`) se
@@ -36,8 +73,8 @@ konfiguraci draku (rudder sám vyvolá náklon). Výchozí 0 = beze změny
 chování, dokud si to uživatel nezapne.
 
 CH8 (nouzová plná stabilizace) dočasně nastaví Gain_elevator,
-Gain_aileron i Gain_rudder na jejich nakonfigurované maximum – nemá
-vlastní samostatný parametr.
+Gain_aileron i Gain_rudder na 100 % a ignoruje Max. korekci – nemá
+vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění.
 
 ## Výškový strop – měkký limit – viz [algorithm.md](algorithm.md)
 

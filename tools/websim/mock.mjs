@@ -5,8 +5,8 @@ import crypto from 'node:crypto';
 
 // Rozsahy = PARAM_TABLE v firmware/settings.cpp
 export const LIMITS = {
-  gain_rudder: [0, 3], gain_elevator: [0, 3], gain_aileron: [0, 3], kd_angle: [0, 1],
-  gain_roll_to_rudder: [0, 2], max_altitude_m: [0, 600], k_alt: [0.1, 2],
+  gain_rudder: [0, 1], gain_elevator: [0, 1], gain_aileron: [0, 1], kd_angle: [0, 1],
+  gain_roll_to_rudder: [0, 1], max_correction: [0, 1], max_altitude_m: [0, 600], k_alt: [0.1, 2],
   alt_climb_thresh: [1, 15], alt_time_budget: [5, 30], kp_descent: [0.05, 1],
   rudder_alt_limit: [20, 100], alt_hysteresis: [1, 20], failsafe_pitch: [-15, 0],
   rudder_failsafe: [5, 20], failsafe_thr_cap: [0, 60], failsafe_thr_to: [3, 30],
@@ -15,7 +15,8 @@ export const LIMITS = {
 
 // Výchozí hodnoty = firmware/settings.h
 const DEFAULT_SETTINGS = {
-  gain_rudder: 1, gain_elevator: 1, gain_aileron: 1, kd_angle: 0.1, gain_roll_to_rudder: 0,
+  gain_rudder: 0.4, gain_elevator: 0.4, gain_aileron: 0.4, kd_angle: 0.1, gain_roll_to_rudder: 0,
+  max_correction: 1,
   max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
   rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
   failsafe_thr_cap: 40, failsafe_thr_to: 10, batt_r1: 10, batt_r2: 1,

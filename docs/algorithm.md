@@ -62,19 +62,26 @@ WAIT_D2 -> precist ADC D2 (3 bajty) -> spocitat kompenzovany tlak (1. rad, viz M
 **Aileron / Elevator (ANGLE mode):**
 
 ```
-correction = Gain * (0 - estimated_angle) - Kd * gyro_rate
-output = pilot_input + correction   (ořezáno na naučené koncové hodnoty)
+correction = Gain * (0 - estimated_angle) / 15° * 100 %
+           - Kd * gyro_rate / 250 °/s * 100 %
+correction = ořez na ±max_correction
+output = pilot_input + correction   (ořez na ±100 % a naučené koncové hodnoty)
 ```
 
 P(D) regulátor – proporcionální člen tlačí k vodorovné poloze,
 derivační (rate) člen z gyra tlumí přestřelení. Odpovídá principu
-INAV ANGLE mode PID.
+INAV ANGLE mode PID. Gain a Kd jsou 0..1 (web UI 0–100 %): gain 100 %
+dá plnou výchylku při odchylce 15°, gain 40 % při 37,5°; Kd 100 % při
+rotaci 250 °/s. Výpočet v `firmware/stabilizer.cpp`, tabulka
+v [parameters.md](parameters.md#co-znamenají-procenta-od-fw-110).
 
 **Rudder (RATE damping):**
 
 ```
-correction = Gain * (-gyro_yaw_rate)
-output = pilot_input + correction   (ořezáno na naučené koncové hodnoty)
+correction = Gain * (-gyro_yaw_rate) / 50 °/s * 100 %
+           (+ gain_roll_to_rudder * roll_error / 15° * 100 %, jen bez aileronů)
+correction = ořez na ±max_correction
+output = pilot_input + correction   (ořez na ±100 % a naučené koncové hodnoty)
 ```
 
 ## Mixování podle režimu
@@ -85,9 +92,9 @@ output = pilot_input + correction   (ořezáno na naučené koncové hodnoty)
 | Plná stabilizace | ano | ano |
 | Výška a náklon | ano | 0 (passthrough) |
 
-**CH8 (nouzová stabilizace)**: dočasně max Gain na všech osách
-(aileron, elevator, rudder), přepíše aktuální CH7 režim po dobu
-aktivace.
+**CH8 (nouzová stabilizace)**: dočasně Gain 100 % na všech osách
+(aileron, elevator, rudder) bez omezení Max. korekcí, přepíše aktuální
+CH7 režim po dobu aktivace.
 
 ## Failsafe stavový automat
 

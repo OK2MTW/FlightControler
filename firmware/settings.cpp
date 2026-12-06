@@ -20,11 +20,14 @@ struct CalBlob {
 };
 
 const ParamDesc PARAM_TABLE[] = {
-    {"gain_rudder",      &Settings::gainRudder,               0.0f,   3.0f},
-    {"gain_elevator",    &Settings::gainElevator,             0.0f,   3.0f},
-    {"gain_aileron",     &Settings::gainAileron,              0.0f,   3.0f},
+    // Gainy, Kd a max. korekce jsou podíl 0..1, web UI je ukazuje jako 0-100 %.
+    // Význam 100 % viz stabilizer.cpp (GAIN_FULL_*) a docs/parameters.md.
+    {"gain_rudder",      &Settings::gainRudder,               0.0f,   1.0f},
+    {"gain_elevator",    &Settings::gainElevator,             0.0f,   1.0f},
+    {"gain_aileron",     &Settings::gainAileron,              0.0f,   1.0f},
     {"kd_angle",         &Settings::kdAngle,                  0.0f,   1.0f},
-    {"gain_roll_to_rudder", &Settings::gainRollToRudder,      0.0f,   2.0f},
+    {"gain_roll_to_rudder", &Settings::gainRollToRudder,      0.0f,   1.0f},
+    {"max_correction",   &Settings::maxCorrection,            0.0f,   1.0f},
     {"max_altitude_m",   &Settings::maxAltitudeM,             0.0f,   600.0f},
     {"k_alt",            &Settings::kAlt,                     0.1f,   2.0f},
     {"alt_climb_thresh", &Settings::altLimitClimbThresholdMs, 1.0f,   15.0f},

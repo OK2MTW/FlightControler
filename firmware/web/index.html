@@ -475,29 +475,64 @@ function chBarRow(n,v){
 }
 
 // Slider: popisek (s jednotkou) nad ním, vpravo číslo, které jde i přepsat.
-function sliderRow(key,label,step,unit){
-  const lim=limits[key]||[0,1];
-  const v=settings[key];
+// opt.scale = násobek pro zobrazení (100 = FW drží 0..1, UI ukazuje 0-100 %),
+// opt.hint = funkce (hodnota ve FW jednotkách) -> text pod sliderem.
+const slideOpt={};
+function slideDisp(k,v){ const sc=(slideOpt[k]&&slideOpt[k].scale)||1; return Math.round(v*sc*1000)/1000; }
+function slideHint(k){
+  const o=slideOpt[k], h=document.getElementById('h_'+k);
+  if(o&&o.hint&&h) h.textContent=o.hint(settings[k]);
+}
+function sliderRow(key,label,step,unit,opt){
+  slideOpt[key]=opt||{};
+  const sc=slideOpt[key].scale||1;
+  const lim=(limits[key]||[0,1]).map(x=>Math.round(x*sc*1000)/1000);
+  const v=slideDisp(key,settings[key]);
   const u=(unit||'').trim();
+  const hint=slideOpt[key].hint?`<div class="hint" id="h_${key}">${slideOpt[key].hint(settings[key])}</div>`:'';
   return `<div class="srow"><label for="r_${key}">${label}${u?' ('+u+')':''}</label><div class="sline">
     <input type="range" id="r_${key}" min="${lim[0]}" max="${lim[1]}" step="${step}" value="${v}" data-key="${key}" oninput="onSlide(this)">
-    <input type="number" id="n_${key}" min="${lim[0]}" max="${lim[1]}" step="any" value="${v}" data-key="${key}" onchange="onSlideNum(this)" aria-label="${label}"></div></div>`;
+    <input type="number" id="n_${key}" min="${lim[0]}" max="${lim[1]}" step="any" value="${v}" data-key="${key}" onchange="onSlideNum(this)" aria-label="${label}"></div>${hint}</div>`;
 }
 window.onSlide=function(el){
-  const k=el.dataset.key;
-  settings[k]=parseFloat(el.value);
+  const k=el.dataset.key, sc=(slideOpt[k]&&slideOpt[k].scale)||1;
+  settings[k]=parseFloat(el.value)/sc;
   $('#n_'+k).value=el.value;
+  slideHint(k);
   markDirty();
 };
 window.onSlideNum=function(el){
-  const k=el.dataset.key, lim=limits[k]||[-Infinity,Infinity];
+  const k=el.dataset.key, sc=(slideOpt[k]&&slideOpt[k].scale)||1;
+  const lim=(limits[k]||[-Infinity,Infinity]).map(x=>x*sc);
   let v=parseFloat(String(el.value).replace(',','.'));
-  if(isNaN(v)){ el.value=settings[k]; return; }
+  if(isNaN(v)){ el.value=slideDisp(k,settings[k]); return; }
   v=Math.min(lim[1],Math.max(lim[0],v));
+  v=Math.round(v*1000)/1000;
   el.value=v; $('#r_'+k).value=v;
-  settings[k]=v;
+  settings[k]=v/sc;
+  slideHint(k);
   markDirty();
 };
+// Fyzikální význam gainů - musí odpovídat GAIN_FULL_* ve firmware/stabilizer.cpp.
+function fmtNum(x){ return (Math.round(x*10)/10).toString().replace('.',','); }
+function hintAngleGain(g){
+  if(!(g>0)) return 'Vypnuto.';
+  const deg=15/g;
+  return deg>90 ? 'Velmi měkké: plná výchylka až při odchylce nad 90°.' : 'Plná výchylka při odchylce '+fmtNum(deg)+'° od vodorovné polohy.';
+}
+function hintYawGain(g){
+  if(!(g>0)) return 'Vypnuto.';
+  return 'Plná výchylka rudderu při vybočení '+fmtNum(50/g)+' °/s.';
+}
+function hintKd(k){
+  if(!(k>0)) return 'Vypnuto.';
+  return 'Při rotaci 100 °/s přibrzdí kormidlem o '+fmtNum(k*40)+' % výchylky (tlumí rychlé pohyby a kmitání).';
+}
+function hintMaxCorr(m){
+  if(!(m>0)) return 'Stabilizace kormidly nehýbe.';
+  if(m>=1) return 'Bez omezení - stabilizace smí použít celou výchylku.';
+  return 'Stabilizace smí posunout kormidlo nejvýš o '+fmtNum(m*100)+' % výchylky. Nouzový režim (CH8) omezení ignoruje.';
+}
 function toggleRow(key,label){
   const v=settings[key];
   return `<div class="row"><label>${label}</label><div class="toggle">
@@ -586,11 +621,13 @@ function renderGains(){
   $('#gains-list').innerHTML =
     toggleRow('has_ailerons','Model má ailerony')+
     '<div class="hint">Vypnuto = model bez aileronů (jen rudder+elevator, typicky cvičné/kluzáky s velkým V dihedry). Roll korekce se pak neposílá na aileronL/R, ale místo toho se přimíchá do rudder podle gainu níže.</div>'+
-    sliderRow('gain_rudder','Gain rudder',0.05)+
-    sliderRow('gain_elevator','Gain elevator',0.05)+
-    sliderRow('gain_aileron','Gain aileron (L+R)',0.05)+
-    sliderRow('gain_roll_to_rudder','Gain roll→rudder (jen bez aileronů)',0.05)+
-    sliderRow('kd_angle','Kd (tlumení)',0.02);
+    '<div class="hint">Gain 100 % = nejtvrdší stabilizace (jako nouzový režim CH8). Pro běžné létání 20–50 %, výchozí 40 %. Ladění: zvyšovat, dokud model v letu nezačne kmitat, pak ubrat.</div>'+
+    sliderRow('gain_aileron','Gain aileron (L+R)',1,' %',{scale:100,hint:hintAngleGain})+
+    sliderRow('gain_elevator','Gain elevator',1,' %',{scale:100,hint:hintAngleGain})+
+    sliderRow('gain_rudder','Gain rudder',1,' %',{scale:100,hint:hintYawGain})+
+    sliderRow('gain_roll_to_rudder','Gain roll→rudder (jen bez aileronů)',1,' %',{scale:100,hint:hintAngleGain})+
+    sliderRow('kd_angle','Kd (tlumení)',1,' %',{scale:100,hint:hintKd})+
+    sliderRow('max_correction','Max. korekce',1,' %',{scale:100,hint:hintMaxCorr});
   $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+
@@ -602,10 +639,10 @@ function renderAltLimit(){
   $('#altlimit-list').innerHTML =
     toggleRow('alt_limit_enabled','Aktivní')+
     sliderRow('max_altitude_m','Max. výška',5,' m')+
-    sliderRow('k_alt','Zesílení měkkého stropu (Kalt)',0.05)+
+    sliderRow('k_alt','Zesílení měkkého stropu (Kalt)',0.05,' °/m')+
     sliderRow('alt_climb_thresh','Práh stoupání',0.5,' m/s')+
     sliderRow('alt_time_budget','Časový rámec sestupu',1,' s')+
-    sliderRow('kp_descent','Adaptace úhlu (Kp)',0.02)+
+    sliderRow('kp_descent','Adaptace úhlu (Kp)',0.02,' °/s na 1 m/s')+
     sliderRow('rudder_alt_limit','Rudder pro ~40m kruh',2,' %')+
     sliderRow('alt_hysteresis','Hystereze návratu',1,' m');
 }

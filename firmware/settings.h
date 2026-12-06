@@ -103,10 +103,19 @@ struct Settings {
     int8_t magRemapY = 2;
     int8_t magRemapZ = 3;
 
-    float gainRudder   = 1.0f;
-    float gainElevator = 1.0f;
-    float gainAileron  = 1.0f;
-    float kdAngle       = 0.1f;
+    // Gainy jsou podíl 0..1 (web UI 0-100 %). 100 % = nejtvrdší
+    // stabilizace (= nouzový režim CH8): plná výchylka při chybě 15°
+    // (aileron/elevator), resp. při 50 °/s vybočení (rudder). 40 % =
+    // plná výchylka při 37,5°, běžné létání. Viz stabilizer.cpp.
+    float gainRudder   = 0.4f;
+    float gainElevator = 0.4f;
+    float gainAileron  = 0.4f;
+    float kdAngle       = 0.1f;  // 100 % = plná výchylka při rotaci 250 °/s
+
+    // Max. korekce (autorita): o kolik % výchylky smí stabilizace posunout
+    // kormidlo proti kniplu pilota. 1.0 = bez omezení. Nouzový režim CH8
+    // ji ignoruje (tvrdá stabilizace s plnou autoritou).
+    float maxCorrection = 1.0f;
 
     // Model bez aileronů (rudder+elevator, časté u cvičných/kluzáků s
     // velkým V dihedry) - roll korekce se pak NEposílá na aileronL/R
@@ -155,7 +164,10 @@ struct Settings {
 
     CalibrationData cal;
 
-    static const uint32_t MAGIC = 0x46435331; // "FCS1" - verze layoutu pro NVS validaci
+    // "FCS2" - verze layoutu pro NVS validaci. FCS2 (FW 1.1.0): gainy
+    // přeškálované na 0..1 + maxCorrection; staré FCS1 se zahodí
+    // (výchozí hodnoty), kalibrace má vlastní blob a zůstane.
+    static const uint32_t MAGIC = 0x46435332;
     uint32_t magic = MAGIC;
 };
 
