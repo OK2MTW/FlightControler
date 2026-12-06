@@ -25,6 +25,7 @@ powershell -ExecutionPolicy Bypass -File .\tools\setup.ps1   # jednou: toolchain
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1   # kompilace + balíček pro web UI
 powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Upload -Port COM5
 & .\tools\release.ps1 -Notes "Co je nového"                  # vydání na GitHub
+powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1  # simulátor web UI na PC
 ```
 
 Hotové balíčky FW: [OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware).
