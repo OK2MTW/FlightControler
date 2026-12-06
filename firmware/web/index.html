@@ -1122,11 +1122,14 @@ function ghRender(latest){
   $('#gh-stored').textContent=ghStored?ghStored.version:'nic';
   if(latest){ $('#gh-latest').textContent=latest.version; $('#gh-notes').textContent=latest.notes?('Novinky: '+latest.notes):''; }
   else if(ghStored&&ghStored.notes) $('#gh-notes').textContent='Novinky ('+ghStored.version+'): '+ghStored.notes;
-  // nahrát lze jen s připojeným modulem a jinou verzí, než v něm běží
-  const can=ghStored&&linkToModule&&versionLoaded&&ghStored.version!==mv;
+  // nahrát lze jen s připojeným modulem a jen NOVĚJŠÍ verzi, než v něm běží
+  // (starší verzi z telefonu nenabízet - downgrade jen vědomě ze souboru)
+  const can=ghStored&&linkToModule&&versionLoaded&&verCmp(ghStored.version,mv)>0;
   const b=$('#gh-flash');
   b.style.display=can?'block':'none';
-  if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu'+(mv&&mv!=='dev'&&verCmp(ghStored.version,mv)<0?' (starší než v modulu!)':'');
+  if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu';
+  if(ghStored&&versionLoaded&&mv&&verCmp(ghStored.version,mv)<0&&!$('#gh-status').textContent)
+    $('#gh-status').textContent='V telefonu je starší FW ('+ghStored.version+') než v modulu ('+mv+') - nenabízí se.';
 }
 
 function ghCheck(manual){
