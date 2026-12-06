@@ -60,6 +60,8 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   ověřit zapojení VBAT vstupu Mateku.
 - Certifikát serveru platí do 9. 3. 2029 – obnovit
   (`gen_certs.ps1 -RenewServer`), záloha `certs/private/ca.key` nutná.
+- UI ve vysílači (TX16S + Pocket, selfcheck) – jen návrh, viz
+  [vysilac-ui-spec.md](vysilac-ui-spec.md); vývoj až na pokyn.
 
 ---
 
