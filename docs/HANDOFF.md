@@ -4,8 +4,8 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-06 (2. session). Poslední commit před handoffem:
-`7927586`. **Pozor: kód z této session je necommitnutý** (viz níže).
+**Poslední aktualizace:** 2026-12-06 (3. session). Poslední commit před handoffem:
+`95b9fff`. Vše je commitnuté a pushnuté (kromě untracked `docs/img/`).
 
 ## Start další session
 
@@ -13,12 +13,15 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Minule jsme v simulátoru přestavěli web UI (sbalovací bloky, nové názvy
-záložek, slidery s editovatelným číslem) a předělali 6-bodovou kalibraci
-akcelerometru (obrázky letadla, kontrola měření a výsledku ve FW). Kód je
-necommitnutý - nejdřív mi ukaž git status a zeptej se, jestli commitnout.
-Pak pokračujeme: připrav mě na test na HW (nahrání FW, co ověřit
-u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
+Minule jsme zavedli verzování FW ETAPA.FUNKCE.OPRAVA (soubor VERSION,
+tools\version.ps1, kontrola v release.ps1) a vydali FW 1.0.0 na GitHub;
+1.0.0 je nahraný v modulu přes USB. Nejdřív se mě zeptej, jak dopadl
+test na HW (FW 1.0.0 v záhlaví, nové UI, kalibrace akcelerometru
+s modelem) a podle výsledku oprav chyby - oprava se vydává jako 1.0.1
+(tools\version.ps1 -Bump patch, commit, release.ps1). Pak ověř, jestli
+mám v .claude/settings.local.json povolení pro release.ps1 a git push,
+a pokračujeme laděním vzhledu web UI v simulátoru (sticky lišta,
+@media breakpointy).
 ```
 
 ## Stav projektu (stručně)
@@ -33,7 +36,15 @@ u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
 - **Telemetrie do vysílače** je hotová ve FW, ale neověřená s vysílačem.
 - **Simulátor web UI** je hotový ([websim.md](websim.md)). Nově sám
   načte změněný `tools/websim/mock.mjs` (není třeba restart).
-- **Web UI přestavěné** (zatím jen v simulátoru, ne v modulu):
+- **Verze FW 1.0.0** (nové číslování `ETAPA.FUNKCE.OPRAVA`):
+  - číslo v souboru `VERSION`, zvedá `tools\version.ps1 -Bump
+    patch|minor|major`, pravidla v [build.md](build.md#verze-firmware);
+  - `release.ps1` odmítne verzi, která není vyšší než vydaná (`-Force`);
+  - aplikace porovnává verze číselně, staré datumové = starší;
+  - z telefonu nabízí jen **novější** FW než v modulu (dřív nabídla
+    starší a ten se omylem nahrál – opraveno, součást 1.0.0);
+  - 1.0.0 vydán na GitHub a nahrán v modulu přes USB (běží, `[diag]` OK).
+- **Web UI přestavěné** (je ve FW 1.0.0, na telefonu zatím neprověřené):
   - název „Flight Controler“; záložky Stav, Konfigurace (dřív Kanály),
     Monitor, Stabilizace (dřív Gainy), Řízení výšky (dřív Výška),
     Failsafe, Kalibrace, Orientace, Test serv, FC Info (dřív FW update);
@@ -58,13 +69,10 @@ u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
 
 ## Na čem se pracuje / další krok
 
-1. **Necommitnutý kód** (uživatel výsledek schválil, commit zatím
-   nepotvrdil): `firmware/accel_cal.*`, `firmware.ino`, `shared_state.h`,
-   `webui.cpp`, `web/index.html`, `web_assets.h`, `tools/websim/*`.
-   Untracked `docs/img/` = zkušební snímky ze simulátoru; rozhodnout, zda
-   je mazat, nebo nechat pro manuál.
-2. **Test na HW**: nahrát FW (`build.ps1 -Upload -Port COM5` nebo OTA)
-   a ověřit:
+1. **Untracked `docs/img/`** = zkušební snímky ze simulátoru; rozhodnout,
+   zda je mazat, nebo nechat pro manuál.
+2. **Test na HW** (FW 1.0.0 už je v modulu, uživatel testuje později):
+   - v záhlaví „FW 1.0.0“, FC Info nenabízí starší FW z telefonu;
    - kalibrace akcelerometru s modelem: živá kontrola polohy, odmítnutí
      pohybu / neotočení / náklonu, poctivá kalibrace projde (meze:
      offset ±0,25 g, měřítko 0,85–1,15 – kdyby odmítal dobré, uvolnit);
@@ -77,7 +85,14 @@ u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
 
 ## Otevřené body (čekají na uživatele / HW)
 
-- Commit kódu z této session (viz výše).
+- **Oprávnění pro Claude:** uživatel chce, aby Claude na pokyn spouštěl
+  `release.ps1` a `git push` (GitHub = jeho prostor). Pravidla si musí
+  přidat sám (`/permissions` → Allow, uložit do Project local), Claude
+  zápis do nastavení oprávnění nesmí. Na konci session soubor
+  `.claude/settings.local.json` neexistoval – ověřit; push ale prošel.
+- Telefon má v úložišti aplikace starý FW 2026-12-06_0140 – po
+  kontrole GitHubu se nahradí 1.0.0 (stará aplikace by 1.0.0 nestáhla,
+  nová už ano).
 - Test telemetrie s vysílačem (EdgeTX → Telemetrie → Objevit senzory).
 - Matek hlásí ~5,5 V, nejspíš napájení z BEC. Ověřit zapojení VBAT
   Mateku.
@@ -105,6 +120,10 @@ u kalibrace akcelerometru) a dál ladíme vzhled web UI v simulátoru.
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-06 (3.):** verzování FW `ETAPA.FUNKCE.OPRAVA` (VERSION,
+  version.ps1, kontrola v release.ps1, číselné porovnání v UI), vydán
+  a nahrán FW 1.0.0, oprava nabízení staršího FW z telefonu.
 
 - **2026-12-06 (2.):** web UI přestavěné (sbalovací bloky, názvy záložek,
   slidery), kalibrace akcelerometru s obrázky letadla a kontrolou ve FW,

@@ -49,6 +49,10 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   vyzkoušeny a zrušeny (nespolehlivé, na Androidu nefungovaly). Wildcard
   DNS navíc zahlcoval modul HTTPS pokusy aplikací telefonu.
 - **2 HTTPS spojení** – s jedním si Chrome rušil vlastní spojení.
+- **Verze FW `ETAPA.FUNKCE.OPRAVA`** (od 1.0.0, vydáno 6. 12. 2026)
+  místo data buildu – soubor `VERSION`, pravidla v
+  [build.md](build.md#verze-firmware). Aplikace z telefonu nabízí jen
+  novější FW než v modulu (starší se dřív omylem nahrál).
 - Telefon nemůže být zároveň na WiFi modulu a na internetu (Android
   s WiFi bez internetu posílá provoz přes mobilní data) – FW z GitHubu
   se proto stahuje mimo modul a nahrává až po připojení.

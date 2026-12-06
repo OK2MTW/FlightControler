@@ -54,7 +54,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
     a `latest.json` přes `release.ps1`.
   - **Nikdy necommituj** `certs/private/`, `*.key`,
     `firmware/server_cert.h`, `firmware/fw_version.h`.
-- **Commit, push a publikování:** jen když to uživatel chce. Commit
+- **Commit, push a publikování:** jen když to uživatel chce. Na jeho
+  pokyn je smí Claude provést sám, včetně `release.ps1` (GitHub
+  `OK2MTW/*` bere uživatel jako svůj prostor). Commit
   zprávy piš přes soubor (`git commit -F`), protože PS 5.1 rozbíjí
   uvozovky.
 - **Nevracet zrušené věci:** jméno `flightcontroler.lan`, captive portal,
