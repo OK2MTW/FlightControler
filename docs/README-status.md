@@ -1,32 +1,87 @@
 ---
 title: Stav prototypu
-status: prototyp v2 - GY-86 senzor, CRSF/SBUS vstup, zkompilováno, needit na reálném HW
+status: v2.5 - běží na reálném HW na stole (bez letu); HTTPS web UI, aplikace v telefonu, FW z GitHubu
 ---
 
 # Stav prototypu
+
+## Aktuální stav (6. 12. 2026)
+
+Modul **Waveshare ESP32-C3-Zero + GY-86** běží na stole s Matek
+CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). Za letu ani
+s vysílačem zatím testováno nebylo. Zdrojový kód je v neveřejném
+repozitáři `OK2MTW/FlightControler`, vydané FW ve veřejném
+[OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware).
+
+Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
+~137 kB v klidu – viz [build.md](build.md#známý-stav-6-12-2026).
+
+### Ověřeno na HW
+
+- Senzory GY-86 (MPU-6050, HMC5883L, MS5611) se inicializují a čtou.
+- Výstup na Matek převodník (CRSF), Matek odpovídá telemetrií (0x08 baterie).
+- **Web UI přes HTTPS** s vlastní CA – Android (Samsung Galaxy A55)
+  i Windows bez varování, PC i mobil současně
+  ([https-certifikat.md](https-certifikat.md)).
+- **Aktualizace FW přes WiFi** – ze souboru i staženou z GitHubu
+  (oddíl se přepne, verze v záhlaví), z mobilu i z PC.
+- **Aplikace v telefonu (PWA)** – instalace (s vypnutými mobilními
+  daty), spuštění bez modulu, automatické připojení po návratu na WiFi
+  modulu, stažení FW z GitHubu a nahrání do modulu.
+- Měření baterie z Mateku i z GP0 zobrazené vedle sebe.
+
+### Připraveno, zatím neověřeno
+
+- **Telemetrie do vysílače** – vše, co modul měří (orientace, kurz,
+  výška, baterie z GP0, režim) + přeposílání z Mateku bez kolizí
+  ([functional-spec.md](functional-spec.md#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
+  Čeká na test s vysílačem (EdgeTX – Objevit senzory).
+- Automatické vypnutí WiFi 5 min po poslední aktivitě ve web UI.
+- Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit
+  před prvním letem“ níže.
+
+### Rozhodnutí (prosinec 2026)
+
+- **Kompas jen jako informace** – stabilizace ani rudder ho nepoužívají
+  (rušení od motoru/kabelů); po opakovaných chybách čtení se vyřadí.
+- **Jen IP adresa 192.168.4.1** – vlastní jméno `flightcontroler.lan`
+  a captive portal (automatické otevření stránky po připojení) byly
+  vyzkoušeny a zrušeny (nespolehlivé, na Androidu nefungovaly). Wildcard
+  DNS navíc zahlcoval modul HTTPS pokusy aplikací telefonu.
+- **2 HTTPS spojení** – s jedním si Chrome rušil vlastní spojení.
+- Telefon nemůže být zároveň na WiFi modulu a na internetu (Android
+  s WiFi bez internetu posílá provoz přes mobilní data) – FW z GitHubu
+  se proto stahuje mimo modul a nahrává až po připojení.
+
+### Otevřené body
+
+- Test telemetrie s vysílačem.
+- Matek ukazuje ~5,5 V – nejspíš napájení z BEC, ne pohonná baterie;
+  ověřit zapojení VBAT vstupu Mateku.
+- Certifikát serveru platí do 9. 3. 2029 – obnovit
+  (`gen_certs.ps1 -RenewServer`), záloha `certs/private/ca.key` nutná.
+
+---
+
+Níže je historie vývoje v2 (prototyp psaný „na papíře“ před prvním
+testem na HW) – ponecháno pro dohledatelnost rozhodnutí.
+
+## v2 - původní popis
 
 **v2** nahrazuje samostatný SPI MPU-6500 + I2C BMP280 jediným I2C
 modulem **GY-86** (MPU-6050 + HMC5883L + MS5611), přidává přepínatelný
 vstupní protokol **CRSF/SBUS** a zvyšuje RT smyčku na **500 Hz**. Podle
 [pinout.md](pinout.md), [functional-spec.md](functional-spec.md),
 [algorithm.md](algorithm.md) a [parameters.md](parameters.md).
-Zdrojový kód: [firmware/](../firmware/). Kompiluje čistě
-(`arduino-cli compile`, ESP32-C3, viz [build.md](build.md)):
-1 101 375 B (84 %) flash, 39 712 B (12 %) RAM.
-
-**Nebylo (a nemohlo být) odzkoušeno na reálném hardware** - žádný modul
-nebyl k dispozici. Před prvním letem je nutná fyzická kontrola dle
-sekce "Co ověřit před letem" níže - u v2 přibylo víc položek než u v1,
-protože GY-86 driver je napsaný "na papíře" bez možnosti reálného testu.
 
 ## v2.1 - hardware bring-up (aktualizace)
 
 Deska byla fyzicky identifikována jako **Waveshare ESP32-C3-Zero**
 (viz aktualizovaný [pinout.md](pinout.md), ověřeno oficiální dokumentací
 docs.waveshare.com/ESP32-C3-Zero). Firmware se úspěšně kompiluje a
-nahrává (arduino-cli/esptool) na tento typ modulu - **nahrávání
-vyžaduje ruční podržení BOOT tlačítka před připojením USB**, deska
-nemá auto-reset obvod (žádný USB-UART bridge chip).
+nahrává (arduino-cli/esptool) na tento typ modulu. (Původní poznámka
+o nutnosti držet BOOT neplatí – vestavěný USB-Serial-JTAG přepne čip
+do nahrávacího režimu sám, viz build.md.)
 
 Při bring-up testu (bez GY-86, bez přijímače, jen holý modul) se
 opravily dvě reálné chyby nalezené na hardwaru:
@@ -123,9 +178,8 @@ dle roll/pitch, podmíněno platnou akcelerometrickou kalibrací).
   START/STOP cyklů). Pokud by na reálném HW vadilo časování, zvážit
   přechod na jednu 14B transakci.
 - **HMC5883L heading** se počítá a posílá jako telemetrie, ale
-  **nezasahuje do regulace rudder** (ta zůstává rate-damping) - chybí
-  hard/soft-iron kalibrace kompasu, což nebylo v zadání. Dejte vědět,
-  pokud chcete heading-hold jako další krok.
+  **nezasahuje do regulace rudder** (ta zůstává rate-damping). Potvrzeno
+  uživatelem v prosinci 2026: kompas zůstává jen jako informace.
 - **input_protocol** se dá přepnout za běhu ve web UI (okamžitě
   reinicializuje UART), nevyžaduje restart zařízení.
 

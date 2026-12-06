@@ -1,6 +1,6 @@
 ---
 title: Pinout - Waveshare ESP32-C3-Zero stabilizátor
-status: v2.1 - ověřeno oficiální dokumentací (docs.waveshare.com/ESP32-C3-Zero)
+status: v2.5 - ověřeno oficiální dokumentací (docs.waveshare.com/ESP32-C3-Zero) a na HW
 ---
 
 # Pinout – Waveshare ESP32-C3-Zero (CRSF/SBUS stabilizátor)
@@ -31,7 +31,7 @@ ELRS/SBUS přijímač <--UART(CRSF nebo SBUS, přepínatelné)-->  ESP32-C3  <--
 | 1 | 5V | napájení | z BEC výstupu Matek převodníku |
 | 2 | GND | zem | společná se vším |
 | 3 | 3V3(OUT) | napájení GY-86 | z onboard LDO regulátoru |
-| 4 | GP0 | volný / rezerva (ADC1_0) | pro budoucí měření napětí baterie |
+| 4 | GP0 | **měření napětí baterie (ADC1_0)** | v2.4: odporový dělič Vbat → R1 (10k) → GP0 → R2 (1k) → GND, do ~34 V; hodnoty R1/R2 nastavitelné ve web UI, měření jde vypnout (`battAdcEnabled`), viz functional-spec.md "Napětí baterie" |
 | 5 | GP1 | volný / rezerva (ADC1_1) | pro externí buzzer apod. |
 | 6 | GP2 | UART_PWM RX **NEBO** přímé PWM (Aileron L) | v2.3: dle zvoleného výstupního režimu (viz functional-spec.md). Ve výchozím režimu "Konvertor" k Matek převodníku (TX pin) - Matek telemetrii SKUTEČNĚ generuje (potvrzeno na HW, i s GPS na jeho AUX UART) a posílá ji sem; ESP32 ji čte a kombinuje s vlastní telemetrií. V režimu "Přímé PWM" je to servo výstup Aileron L (50Hz PWM) |
 | 7 | GP3 | UART_PWM TX **NEBO** přímé PWM (Aileron R) | v2.3: dle zvoleného výstupního režimu. Ve výchozím režimu k Matek převodníku (RX pin, posílá upravený CRSF rámec, 420000 baud). V režimu "Přímé PWM" servo výstup Aileron R |
@@ -40,7 +40,7 @@ ELRS/SBUS přijímač <--UART(CRSF nebo SBUS, přepínatelné)-->  ESP32-C3  <--
 | 10 | GP6 | volný / rezerva **NEBO** přímé PWM (Rudder) | dříve SPI MOSI (v1), uvolněno. V2.3 "Přímé PWM" režimu servo výstup Rudder |
 | 11 | GP7 | volný / rezerva | dříve SPI CS (v1), uvolněno |
 | 12 | GP8 | **I2C SDA** | k GY-86 SDA (400kHz Fast Mode) |
-| 13 | GP9 | **I2C SCL** | k GY-86 SCL. Současně BOOT tlačítko (strapping pin) - držet při flashování, viz níže |
+| 13 | GP9 | **I2C SCL** | k GY-86 SCL. Současně BOOT tlačítko (strapping pin) - viz níže |
 | 14 | GP10 | **WS2812 RGB LED** | onboard, potvrzeno oficiální dokumentací i testem. Vyžaduje RMT/časovaný protokol (Adafruit_NeoPixel), ne `digitalWrite()` |
 | 15 | GP18 (USB DM) | nepoužívat | nativní USB, nekonfigurovat jako GPIO |
 | 16 | GP19 (USB DP) | nepoužívat | nativní USB, nekonfigurovat jako GPIO |
@@ -75,10 +75,11 @@ functional-spec.md) - stačí těchto 4 vodiče, žádné další piny.
 ## Důležité poznámky / omezení
 
 - **Strapping piny GPIO2, GPIO8, GPIO9** (dáno čipem ESP32-C3, nezávisí
-  na desce): GPIO9 je navíc na této desce zapojen jako BOOT tlačítko -
-  **není zde žádný auto-reset obvod** (žádný USB-UART bridge), takže
-  nahrávání firmware vyžaduje ruční podržení BOOT tlačítka před
-  připojením USB (případně BOOT+RESET), viz build.md.
+  na desce): GPIO9 je navíc na této desce zapojen jako BOOT tlačítko.
+  Deska nemá USB-UART převodník, ale vestavěný USB (USB-Serial-JTAG)
+  ESP32-C3 umí čip do nahrávacího režimu přepnout sám – BOOT je potřeba
+  jen výjimečně (firmware po startu hned spadne a USB port zmizí), viz
+  build.md.
 - **EMI blízko motoru**: GY-86 komunikuje jen přes I2C, citlivější na
   rušení než SPI. Vzlet běží na 100 % PWM (viz functional-spec.md) -
   doporučuji krátké/kroucené vodiče SDA/SCL a blokovací kondenzátor u
@@ -93,9 +94,21 @@ functional-spec.md) - stačí těchto 4 vodiče, žádné další piny.
   Připojení (SSID, heslo, IP adresa): viz
   [functional-spec.md – Připojení k WiFi a Web UI](functional-spec.md#připojení-k-wifi-a-web-ui).
 
+## Volné piny (prosinec 2026)
+
+| GPIO | Stav |
+|---|---|
+| GP1 (ADC1_1) | volný vždy |
+| GP7 | volný vždy |
+| GP5, GP6 | volné jen v režimu „Konvertor“ (Matek); v režimu „Přímé PWM“ = Elevator/Rudder |
+| GP4 | volný, pokud je výstup ESC vypnutý |
+
+GP0 = baterie, GP2/3 = Matek UART nebo PWM, GP8/9 = I2C, GP10 = LED,
+GP20/21 = přijímač, GP18/19 = USB.
+
 ## Otevřené body
 
-- Rozhodnout využití volných GPIO0/1/4/5/6/7 - do budoucna např. měření
-  napětí baterie, externí buzzer, GPS modul.
-- Potvrdit, zda je nutná zpětná telemetrie ELRS RX → vysílač v CRSF
-  režimu, nebo stačí jen směr přijímač → ESP32.
+- Využití volných pinů – do budoucna např. externí buzzer, GPS modul.
+- Telemetrie zpět do vysílače (GP21) je potřeba – modul posílá vlastní
+  i přeposílá telemetrii z Mateku (viz functional-spec.md "Telemetrie");
+  zobrazení ve vysílači zatím neověřeno.

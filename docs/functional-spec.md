@@ -279,23 +279,71 @@ router není potřeba.
 | --- | --- |
 | SSID | `FlightStabilizer-XXXX` (XXXX = 4 hex znaky z MAC/ID čipu, každý kus má jiné) |
 | Heslo | `stabilizer123` (WPA2) |
-| Adresa Web UI | **<http://192.168.4.1>** (port 80, jen HTTP) |
+| Adresa Web UI | **<https://192.168.4.1>** (HTTPS, port 443); záložní <http://192.168.4.1> (port 80) |
 
 Postup:
 
 1. Zapnout modul (napájení z baterie nebo USB).
 2. Na telefonu/PC se připojit k síti `FlightStabilizer-XXXX` heslem
    `stabilizer123`. Telefon může hlásit „síť bez internetu" – zvolit
-   „zůstat připojen", jinak se sám přepne zpět na mobilní data/jinou WiFi.
-3. V prohlížeči otevřít `http://192.168.4.1` (ručně zadat `http://`,
-   některé prohlížeče jinak zkouší HTTPS).
+   „zůstat připojen".
+3. Otevřít nainstalovanou aplikaci **FlightControler**, nebo v prohlížeči
+   `https://192.168.4.1`. Stránka se otevírá ručně – automatické otevření
+   po připojení (captive portal) bylo vyzkoušeno a zrušeno (na Androidu
+   se nenabízelo, na PC dělalo potíže).
 
 Přesné SSID a IP adresa se při startu vypíší i na sériovou linku
 (115200 Bd) řádkem `[web] softAP('FlightStabilizer-XXXX') = 1, IP = 192.168.4.1`.
 
-Pokud síť není vidět: WiFi se automaticky vypíná 5 minut od startu
-nebo při throttle > 15 % (viz [Automatické vypnutí WiFi](#automatické-vypnutí-wifi)).
-Zapnout znovu jde gestem gimbaly na minimu nebo restartem modulu.
+Pokud síť není vidět: WiFi se automaticky vypíná (viz
+[Automatické vypnutí WiFi](#automatické-vypnutí-wifi)). Zapnout znovu
+jde gestem gimbaly na minimu nebo restartem modulu.
+
+**Jen IP adresa:** vlastní jméno (`flightcontroler.lan` přes DNS server
+v modulu) bylo vyzkoušeno a zrušeno – na PC se stránky načítaly
+částečně, na Androidu vůbec. Modul žádný DNS server nemá.
+
+### HTTPS
+
+Web UI běží přes HTTPS s certifikátem vlastní certifikační autority
+(CA omezená jen na `192.168.4.1`). CA se jednou nainstaluje do
+telefonu/PC – návod je ve web UI (záložka FW update) a v
+[https-certifikat.md](https-certifikat.md). Bez CA funguje záložní
+`http://`; stránka na HTTP sama zkusí HTTPS a když mu prohlížeč věří,
+přepne na něj, jinak ukáže pruh s odkazem na stažení certifikátu.
+
+Modul drží max. **2 HTTPS spojení** (každé ~45 kB RAM). Stránka posílá
+dotazy na modul po jednom (fronta), aby jí stačilo jedno keep-alive
+spojení.
+
+### Aplikace v telefonu (PWA)
+
+Web UI se dá nainstalovat jako aplikace (ikona na ploše, bez adresního
+řádku): manifest `manifest.webmanifest`, ikony 192/512 px, service
+worker `sw.js`. Service worker uloží stránku do telefonu, takže se
+aplikace **otevře i bez modulu**; při každém připojení k modulu si
+stáhne aktuální verzi stránky (síť má přednost, limit 3 s, pak uložená
+kopie). Dotazy `/api/*` jdou vždy přímo na modul.
+
+Instalace (Android, Chrome): HTTPS bez varování → **dočasně vypnout
+mobilní data** (jinak Android posílá provoz přes mobilní síť a instalace
+selže – ověřeno na Samsung Galaxy A55) → v záložce FW update
+*Instalovat aplikaci*, nebo menu ⋮ → Instalovat aplikaci. Návody pro
+Android/iOS/Windows jsou v kartě *Aplikace v telefonu*.
+
+### Hlídání spojení s modulem
+
+Aplikace se ptá modulu na stav (1×/s, na živých záložkách 10×/s). Když
+modul neodpovídá:
+
+- záhlaví zčervená („Modul nedostupný“) a objeví se pruh *Modul není
+  připojený* s vysvětlením, kdy se WiFi modulu vypíná a jak ji zapnout,
+- ovládací prvky nastavení jsou neaktivní (nejde nic uložit),
+- aplikace zkontroluje nový FW na GitHubu (viz [Firmware update](#firmware-update)).
+
+Po obnovení spojení se vše samo vrátí a načte se nastavení. Pokud se
+změnilo ID čipu (připojení k jinému modulu), nastavení se načte znovu –
+aplikace nikdy neukazuje nastavení jiného modulu.
 
 Kde je to v kódu: SSID/heslo `firmware/webui.cpp` (`startApRadio()`,
 `webUiBegin()`), IP adresa je výchozí adresa ESP32 SoftAP (firmware ji
@@ -326,8 +374,11 @@ zapomenutý na pozadí.
 Z bezpečnostních/rušivých důvodů (WiFi AP za letu nemá důvod běžet a
 zbytečně vysílá) se WiFi automaticky vypne:
 
-- 5 minut od zapnutí modulu, **nebo**
-- jakmile throttle překročí 15 % výkonu motoru
+- 5 minut od poslední aktivity ve web UI (bez aktivity od startu =
+  5 minut od zapnutí) – otevřené web UI se ptá na stav, takže při práci
+  na zemi WiFi „pod rukama“ nezmizí, **nebo**
+- jakmile throttle překročí 15 % výkonu motoru (souvisle, při platném
+  spojení s přijímačem)
 
 podle toho, co nastane dřív. Poté zůstává vypnuté, dokud nenastane buď
 napěťový restart modulu, nebo **gesto gimbaly na minimu** – throttle
@@ -375,6 +426,23 @@ cestou (GPIO21) k přijímači:
 **Stav: připraveno, zatím neověřeno s vysílačem** (zobrazení senzorů
 v EdgeTX – Telemetrie → Objevit senzory).
 
+## Napětí baterie (dva zdroje)
+
+Web UI (záložka Stav) ukazuje vedle sebe:
+
+- **Baterie (ADC GP0)** – vlastní měření modulu přes odporový dělič
+  Vbat → R1 → GP0 → R2 → GND (výchozí 10k/1k, do ~34 V). Zapíná se
+  přepínačem `battAdcEnabled` (bez zapojeného děliče vypnout – plovoucí
+  vstup ukazuje nesmysl), nezávisle na výstupním režimu.
+- **Baterie (Matek)** – z telemetrie Matek převodníku (CRSF 0x08:
+  napětí, proud, kapacita, %). Matek posílá rámce jen jako odpověď na
+  příchozí rámce, platnost se hlídá 5 s. Na stole ukazoval ~5,5 V – nejspíš
+  napětí vlastního napájení (BEC), ne pohonné baterie; ověřit zapojení
+  VBAT vstupu Mateku.
+
+Do vysílače jde baterie z Mateku, pokud ji posílá; jinak napětí z GP0
+(viz [Telemetrie](#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
+
 ## Stavová LED (WS2812, GPIO10)
 
 Onboard RGB LED (potvrzeno na reálném HW, viz pinout.md) signalizuje
@@ -402,9 +470,27 @@ předpokládaný frame rate ve firmware. SBUS má prakticky pevný interval
 
 ## Firmware update
 
-- Primárně přes USB
-- Pokud zbyde místo ve flash: OTA přes web UI (upload firmware balíčku,
-  potvrzení, flash)
+Tři cesty (podrobně v [build.md](build.md)):
+
+- **USB** – `tools/build.ps1 -Upload`.
+- **Web UI ze souboru** – záložka FW update, balíček
+  `build/ota/FlightControler-<verze>.bin`. Modul zapíše druhý OTA oddíl,
+  ověří ho a restartuje se; web UI počká na restart a ověří přepnutí
+  oddílu (app0 ↔ app1) a novou verzi.
+- **Z GitHubu přes aplikaci** – vydané verze jsou ve veřejném
+  repozitáři [OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware)
+  (`tools/release.ps1`). Telefon nemůže být zároveň na WiFi modulu a na
+  internetu, proto ve dvou krocích:
+  1. **bez modulu** (telefon na internetu) aplikace sama zkontroluje
+     `latest.json` (max. 1× za 30 min, nebo tlačítkem), novější balíček
+     stáhne, ověří SHA-256 a uloží do telefonu (IndexedDB),
+  2. **po připojení k WiFi modulu** nabídne *Nahrát FW … do modulu*.
+
+  Karta ukazuje verzi v modulu, v telefonu a na GitHubu, a obsahuje
+  statický odkaz na nejnovější balíček (`FlightControler-latest.bin`).
+
+Verze FW = datum a čas buildu `yyyy-MM-dd_HHmm` (modul ji hlásí v
+`/api/version`, stejně se jmenuje balíček); novější verze je abecedně větší.
 
 ## Otevřené body
 
