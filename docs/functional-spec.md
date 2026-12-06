@@ -508,8 +508,12 @@ Tři cesty (podrobně v [build.md](build.md)):
   Karta ukazuje verzi v modulu, v telefonu a na GitHubu, a obsahuje
   statický odkaz na nejnovější balíček (`FlightControler-latest.bin`).
 
-Verze FW = datum a čas buildu `yyyy-MM-dd_HHmm` (modul ji hlásí v
-`/api/version`, stejně se jmenuje balíček); novější verze je abecedně větší.
+Verze FW = `ETAPA.FUNKCE.OPRAVA` (např. `1.2.3`, od `1.0.0`; soubor
+`VERSION`, pravidla v [build.md](build.md#verze-firmware)). Modul ji hlásí
+v `/api/version`, stejně se jmenuje balíček. Aplikace porovnává verze
+číselně; starší datumové verze (`yyyy-MM-dd_HHmm`) a `dev` bere jako
+starší než každou `X.Y.Z`. Vedle verze ukazuje datum kompilace, které
+rozliší buildy se stejným číslem.
 
 ## Otevřené body
 

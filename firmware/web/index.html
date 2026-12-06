@@ -31,6 +31,20 @@
   section.active{display:block;}
   .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;}
   .card h2{font-size:14px;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;}
+  /* sbalovací blok: <div class="card fold"><h2>..</h2>obsah</div>, rozbalený má třídu open.
+     V každé sekci je rozbalený vždy jen jeden blok. */
+  .card.fold>h2{margin:-14px;padding:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;user-select:none;-webkit-tap-highlight-color:transparent;scroll-margin-top:130px;}
+  .card.fold>h2:after{content:"▾";font-size:16px;flex:0 0 auto;transition:transform .15s;}
+  .card.fold:not(.open)>h2:after{transform:rotate(-90deg);}
+  .card.fold.open>h2{margin-bottom:0;}
+  .card.fold:not(.open)>:not(h2){display:none !important;}
+  /* slider: popisek nad ním, vpravo editovatelné číslo; všechny slidery stejně dlouhé */
+  .srow{padding:8px 0;border-bottom:1px solid var(--border);}
+  .srow:last-child{border-bottom:none;}
+  .srow label{display:block;font-size:14px;margin-bottom:4px;}
+  .sline{display:flex;align-items:center;gap:10px;}
+  .sline input[type=range]{flex:1 1 auto;min-width:0;margin:0;}
+  .sline input[type=number]{flex:0 0 72px;width:72px;text-align:right;font-variant-numeric:tabular-nums;}
   .row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:10px;}
   .row:last-child{border-bottom:none;}
   .row label{flex:1 1 auto;font-size:14px;}
@@ -64,6 +78,18 @@
   .chbar-mid{position:absolute;top:0;bottom:0;left:50%;width:1px;background:#3a4250;}
   .chbar-fill{position:absolute;top:0;bottom:0;background:var(--accent);}
   .chbar-val{width:36px;flex:0 0 auto;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);}
+  .acw-pic{display:flex;justify-content:center;}
+  .acw-pic svg{width:190px;height:190px;}
+  .acw-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:4px 0 8px;}
+  .acw-steps div{position:relative;background:#0f1319;border-radius:6px;border:1px solid var(--border);padding:2px;}
+  .acw-steps div.cur{border-color:var(--accent);}
+  .acw-steps div.ok{border-color:var(--ok);}
+  .acw-steps div.ok:after{content:"✓";position:absolute;right:3px;top:0;color:var(--ok);font-size:12px;font-weight:700;}
+  .acw-steps svg{width:100%;height:auto;display:block;}
+  .acw-live{padding:8px 10px;border-radius:8px;font-size:13px;margin:6px 0;}
+  .acw-live.ok{background:rgba(63,191,111,.12);color:var(--ok);}
+  .acw-live.bad{background:rgba(224,168,62,.12);color:var(--warn);}
+  .acw-err{padding:8px 10px;border-radius:8px;font-size:13px;margin:6px 0;background:rgba(224,82,78,.12);color:var(--bad);}
   .wizard-orient{font-size:15px;text-align:center;padding:20px 0;}
   .cube-stage{perspective:500px;display:flex;justify-content:center;padding:26px 0;}
   .cube{position:relative;width:172px;height:134px;transform-style:preserve-3d;transition:transform 120ms linear;}
@@ -91,7 +117,7 @@
 </style>
 </head>
 <body>
-<header><h1>Letecký stabilizátor</h1><div class="fwline" id="hdr-fw">FW: -</div></header>
+<header><h1>Flight Controler</h1><div class="fwline" id="hdr-fw">FW: -</div></header>
 <div class="tabbar">
   <button id="tabPrev" class="tab-arrow" aria-label="Předchozí záložka">‹</button>
   <div id="tabLabel" class="tab-label">Stav</div>
@@ -105,7 +131,7 @@
 </div>
 
 <div class="secbanner" id="sec-banner">
-  <b>Nezabezpečené připojení (HTTP).</b> Pro šifrované HTTPS a instalaci aplikace do telefonu nainstalujte jednou certifikát modulu (návod v záložce FW update).
+  <b>Nezabezpečené připojení (HTTP).</b> Pro šifrované HTTPS a instalaci aplikace do telefonu nainstalujte jednou certifikát modulu (návod v záložce FC Info).
   <div class="btns">
     <a class="linkbtn" href="/ca.crt" download="FlightControler-CA.crt">Stáhnout certifikát</a>
     <a class="linkbtn" id="sec-try" href="#">Zkusit HTTPS</a>
@@ -117,52 +143,46 @@
     <h2>Live stav</h2>
     <div class="status-grid">
       <div class="stat"><div class="l">Spojení</div><div class="v" id="st-link">-</div></div>
-      <div class="stat"><div class="l">Režim</div><div class="v" id="st-mode">-</div></div>
-      <div class="stat"><div class="l">Roll / Pitch</div><div class="v" id="st-attitude">-</div></div>
-      <div class="stat"><div class="l">Výška</div><div class="v" id="st-alt">-</div></div>
-      <div class="stat"><div class="l">Stoupání</div><div class="v" id="st-climb">-</div></div>
-      <div class="stat"><div class="l">Systémový stav</div><div class="v" id="st-sys">-</div></div>
       <div class="stat"><div class="l">IMU</div><div class="v" id="st-imu">-</div></div>
       <div class="stat"><div class="l">Baro</div><div class="v" id="st-baro">-</div></div>
-      <div class="stat"><div class="l">Kompas (heading)</div><div class="v" id="st-heading">-</div></div>
-      <div class="stat"><div class="l">I2C sběrnice</div><div class="v" id="st-i2c">-</div></div>
-      <div class="stat"><div class="l">Baterie (ADC GP0)</div><div class="v" id="st-batt">-</div></div>
+      <div class="stat"><div class="l">Baterie</div><div class="v" id="st-batt">-</div></div>
       <div class="stat"><div class="l">Baterie (Matek)</div><div class="v" id="st-mbatt">-</div></div>
-      <div class="stat"><div class="l">Volná RAM (min)</div><div class="v" id="st-heap">-</div></div>
+      <div class="stat"><div class="l">Režim</div><div class="v" id="st-mode">-</div></div>
+      <div class="stat"><div class="l">Výška</div><div class="v" id="st-alt">-</div></div>
     </div>
     <div class="hint">Aktualizuje se každou sekundu.</div>
   </div>
   <div class="card">
     <h2>Test na zemi</h2>
-    <div class="row"><label>Nevypínat WiFi</label><span class="v" id="st-wifikeep">-</span></div>
-    <button id="btn-wifikeep">Zapnout</button>
-    <div class="hint">Dokud je zapnuto, WiFi se nevypne po 5 minutách ani při throttle nad 15 % - pro test motoru a serv z UI. Platí jen do vypnutí modulu, po zapnutí je vždy vypnuto. Před letem vypnout.</div>
+    <div class="row"><label>Nevypínat WiFi</label><div class="toggle"><input type="checkbox" id="wifikeep"><span></span></div></div>
+    <div class="hint">WiFi se nevypne po 5 min ani při plynu nad 15 % (test motoru a serv). Platí do vypnutí modulu. Před letem vypnout.</div>
   </div>
-  <div class="card">
+</section>
+
+<section id="channels">
+  <div class="card fold open"><h2>Vstupní protokol</h2><div id="rx-protocol"></div>
+    <div class="hint">SBUS umožní připojit i jiné typy přijímačů, ale bez telemetrie zpět. Změna se projeví okamžitě.</div>
+  </div>
+  <div class="card fold"><h2>Výstupní režim (aileron L/R, elevator, rudder)</h2><div id="output-mode"></div>
+    <div class="hint">"Konvertor (CRSF)" = jako dosud, CRSF rámec na Matek CRSF→PWM převodník. "Přímé PWM" = 4 servo výstupy přímo z modulu (GP2, GP3, GP5, GP6), Matek převodník se pro serva vůbec nepoužívá - jen přepojíte serva na tyto piny místo do převodníku. Kanál 3 (throttle/ESC na GP4) funguje NEZÁVISLE na této volbě, viz níže. <b>Změna vyžaduje restart modulu</b> (proběhne automaticky po uložení).</div>
+  </div>
+  <div class="card fold"><h2>Výstup ESC (throttle, kanál 3, GP4)</h2><div id="dshot-out"></div>
+    <div class="hint">Nezávislé na výstupním režimu výše. "Standardní PWM" = běžný servo/ESC signál (50Hz) přímo z modulu. "DShot300/600" = digitální signál pro ESC s DShot vstupem. Použijte JEN jeden fyzický vodič k ESC podle zvoleného režimu (buď Matek PWM6, pokud je zvolen "Konvertor" výše, nebo tento pin GP4). Vše jednosměrné, bez zpětné (eRPM) telemetrie.</div>
+  </div>
+  <div class="card fold"><h2>Mapování kanálů (1-16)</h2><div id="ch-map"></div>
+    <div class="hint">Živý monitor přijatých hodnot je v záložce "Monitor".</div>
+  </div>
+  <div class="card fold"><h2>Režim CH7 (3-poloha)</h2><div id="mode-map"></div></div>
+  <div class="card fold"><h2>Naučené koncové výchylky (%)</h2><div id="endpoints"></div>
+    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění.</div>
+  </div>
+  <div class="card fold">
     <h2>Měření napětí baterie</h2>
     <div id="batt-toggle"></div>
     <div class="hint" id="batt-auto-hint"></div>
     <div id="batt-divider"></div>
     <div class="hint" id="batt-max-hint"></div>
     <div class="hint">Odporový dělič na GP0: Vbat → R1 → (ADC pin) → R2 → GND. Zadejte skutečné hodnoty použitých rezistorů v kΩ - podle nich se přepočítává naměřené napětí. Výchozí 10k/1k pokryje až ~34 V (6S s rezervou).</div>
-  </div>
-</section>
-
-<section id="channels">
-  <div class="card"><h2>Vstupní protokol</h2><div id="rx-protocol"></div>
-    <div class="hint">SBUS umožní připojit i jiné typy přijímačů, ale bez telemetrie zpět. Změna se projeví okamžitě.</div>
-  </div>
-  <div class="card"><h2>Výstupní režim (aileron L/R, elevator, rudder)</h2><div id="output-mode"></div>
-    <div class="hint">"Konvertor (CRSF)" = jako dosud, CRSF rámec na Matek CRSF→PWM převodník. "Přímé PWM" = 4 servo výstupy přímo z modulu (GP2, GP3, GP5, GP6), Matek převodník se pro serva vůbec nepoužívá - jen přepojíte serva na tyto piny místo do převodníku. Kanál 3 (throttle/ESC na GP4) funguje NEZÁVISLE na této volbě, viz níže. <b>Změna vyžaduje restart modulu</b> (proběhne automaticky po uložení).</div>
-  </div>
-  <div class="card"><h2>Výstup ESC (throttle, kanál 3, GP4)</h2><div id="dshot-out"></div>
-    <div class="hint">Nezávislé na výstupním režimu výše. "Standardní PWM" = běžný servo/ESC signál (50Hz) přímo z modulu. "DShot300/600" = digitální signál pro ESC s DShot vstupem. Použijte JEN jeden fyzický vodič k ESC podle zvoleného režimu (buď Matek PWM6, pokud je zvolen "Konvertor" výše, nebo tento pin GP4). Vše jednosměrné, bez zpětné (eRPM) telemetrie.</div>
-  </div>
-  <div class="card"><h2>Mapování kanálů (1-16)</h2><div id="ch-map"></div></div>
-  <div class="hint" style="text-align:center;margin:-4px 0 8px">Živý monitor přijatých hodnot je v záložce "Monitor".</div>
-  <div class="card"><h2>Režim CH7 (3-poloha)</h2><div id="mode-map"></div></div>
-  <div class="card"><h2>Naučené koncové výchylky (%)</h2><div id="endpoints"></div>
-    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění.</div>
   </div>
 </section>
 
@@ -173,12 +193,13 @@
     <div class="row"><label>Syrové bajty od RX (celkem)</label><span class="val" id="mon-bytes">-</span></div>
     <div class="hint" id="mon-bytes-hint"></div>
     <div id="mon-channels"></div>
-    <div class="hint">Surové hodnoty přijaté od RX (-100..100), PŘED úpravou stabilizací. Popisky odpovídají aktuálnímu mapování kanálů (záložka Kanály). Obnovuje se 5x/s.</div>
+    <div class="hint">Surové hodnoty přijaté od RX (-100..100), PŘED úpravou stabilizací. Popisky odpovídají aktuálnímu mapování kanálů (záložka Konfigurace). Obnovuje se 5x/s.</div>
   </div>
 </section>
 
 <section id="gains">
-  <div class="card"><h2>Gainy a inverze</h2><div id="gains-list"></div></div>
+  <div class="card fold open"><h2>Stabilizace</h2><div id="gains-list"></div></div>
+  <div class="card fold"><h2>Reakce kanálů</h2><div id="rev-list"></div></div>
 </section>
 
 <section id="altlimit">
@@ -190,28 +211,26 @@
 </section>
 
 <section id="calib">
-  <div class="card">
+  <div class="card fold open">
     <h2>Selfcheck (vyrovnání nulových referencí)</h2>
     <div class="row"><label>Kalibrace platná</label><span class="badge" id="cal-selfcheck">-</span></div>
     <div class="row"><label>Aktuální fáze</label><span class="val" id="cal-scphase">-</span></div>
     <div class="hint">Jen vyrovnání referenční orientace, nulového driftu gyra a nulové výšky - NEOBSAHUJE kalibraci gimbalů (ta je samostatně níže). Spouští se přepínačem CH9 NEBO tlačítkem níže - v obou případech jen když je throttle na -100 (motor vypnutý). Model musí stát vodorovně a v klidu na zemi po celou dobu (~5 s).</div>
     <button id="btn-selfcheck-start">Spustit selfcheck ručně</button>
   </div>
-  <div class="card">
+  <div class="card fold">
     <h2>Kalibrace koncových výchylek gimbalů</h2>
     <div class="hint">Samostatný průvodce - KAŽDÝ gimbal (aileron L, aileron R, elevator, rudder) se kalibruje zvlášť, bez časového limitu. Vyžaduje throttle na -100 pro spuštění; po celou dobu průvodce se nic neposílá na PWM převodník ani DShot, takže throttle stick může při manipulaci s rudder (sdílí packu na mode-2 vysílači) klidně mírně vybočit.</div>
     <div id="gimbal-cal-wizard">
       <button id="btn-gimbal-cal-start">Spustit kalibraci gimbalů</button>
     </div>
   </div>
-  <div class="card">
+  <div class="card fold">
     <h2>6-bodová kalibrace akcelerometru</h2>
     <div class="row"><label>Kalibrace platná</label><span class="badge" id="cal-accel">-</span></div>
-    <div id="accel-wizard">
-      <button id="btn-accel-start">Spustit kalibraci</button>
-    </div>
+    <div id="accel-wizard"></div>
   </div>
-  <div class="card">
+  <div class="card fold">
     <h2>Kalibrace magnetometru (kompas)</h2>
     <div class="row"><label>Kalibrace platná</label><span class="badge" id="cal-mag">-</span></div>
     <div id="mag-wizard">
@@ -219,12 +238,7 @@
       <button id="btn-mag-start">Spustit kalibraci</button>
     </div>
   </div>
-  <div class="card">
-    <h2>Orientace magnetometru vůči akcelerometru</h2>
-    <div id="mag-remap"></div>
-    <div class="hint">HMC5883L na GY-86 desce bývá pootočený vůči MPU-6050. Výchozí (+X/+Y/+Z = identita) je jen odhad - upravte podle skutečného chování headingu v záložce Orientace (otočte senzor doleva/doprava a sledujte, jestli se yaw točí správným směrem).</div>
-  </div>
-  <div class="card">
+  <div class="card fold">
     <h2>Nulování výšky</h2>
     <div class="row"><label>Aktuální výška</label><span class="val" id="cal-alt">-</span></div>
     <button id="btn-zero-alt">Vynulovat výšku teď</button>
@@ -267,34 +281,41 @@
           <circle cx="60" cy="60" r="3" fill="#e8ecf1"/>
         </svg>
       </div>
-      <div class="hint">Šedá značka nahoře je pevná - vždy představuje "příď" senzoru (stejný fixní směr jako natočení krychle nahoře, bez yaw). Modrá šipka "N" ukazuje, kde je teď sever vůči této pevné značce - otočíte-li senzor tak, aby ukazoval na sever (heading = 0°), šipka N musí mířit přesně nahoru, na fixní značku. Pokud míří jinam, prohoďte/otočte mag_remap v záložce Kalibrace.</div>
+      <div class="hint">Šedá značka nahoře je pevná - vždy představuje "příď" senzoru (stejný fixní směr jako natočení krychle nahoře, bez yaw). Modrá šipka "N" ukazuje, kde je teď sever vůči této pevné značce - otočíte-li senzor tak, aby ukazoval na sever (heading = 0°), šipka N musí mířit přesně nahoru, na fixní značku. Pokud míří jinam, upravte orientaci magnetometru v bloku níže.</div>
     </div>
+  </div>
+  <div class="card">
+    <h2>Orientace magnetometru vůči akcelerometru</h2>
+    <div id="mag-remap"></div>
+    <div class="hint">HMC5883L na GY-86 desce bývá pootočený vůči MPU-6050. Výchozí (+X/+Y/+Z = identita) je jen odhad - upravte podle skutečného chování headingu výše (otočte senzor doleva/doprava a sledujte, jestli se yaw točí správným směrem).</div>
   </div>
 </section>
 
 <section id="ota">
-  <div class="card keep">
-    <h2>Aplikace v telefonu</h2>
-    <div class="appstate" id="app-state">-</div>
-    <button id="app-install" style="display:none">Instalovat aplikaci</button>
-    <div class="hint">Nainstalovaná aplikace má ikonu na ploše, otevírá se bez adresního řádku a spustí se i bez připojení k modulu (uložená kopie v telefonu). Po aktualizaci FW si novou verzi stránky stáhne sama při příštím připojení.</div>
-    <details class="howto"><summary>Android (Chrome) - jak nainstalovat</summary><ol>
-      <li>Nejdřív musí fungovat HTTPS bez varování - nainstalujte certifikát (karta níže). Na <code>http://</code> instalace nejde.</li>
-      <li>Připojte se k WiFi modulu a v <b>Chrome</b> otevřete <code>https://192.168.4.1</code>.</li>
-      <li>Pokud je vidět tlačítko <b>Instalovat aplikaci</b> výše, stiskněte ho. Jinak menu <b>⋮</b> → <b>Instalovat aplikaci</b> (nebo <b>Přidat na plochu</b> → <b>Instalovat</b>).</li>
-      <li><b>Dočasně vypněte mobilní data</b> (po instalaci zase zapněte). WiFi modulu nemá internet, a tak Android posílá provoz přes mobilní data - instalace pak hledá soubory aplikace v mobilní síti místo u modulu a selže (ověřeno na Samsung Galaxy A55).</li>
-      <li>Hotovo - ikona <b>FlightControler</b> je na ploše / v seznamu aplikací.</li>
-    </ol>
-    Nejde to? Zkontrolujte: mobilní data vypnutá, adresa začíná <code>https://</code> a bez varování (zámek), používáte Chrome (ne Samsung Internet / prohlížeč ve Facebooku), stránka se aspoň jednou celá načetla. Případně menu ⋮ → Nastavení → Nastavení webu → Úložiště → vymazat data pro 192.168.4.1 a načíst znovu.</details>
-    <details class="howto"><summary>iPhone / iPad (Safari)</summary><ol>
-      <li>Nainstalujte certifikát (karta níže) a otevřete <code>https://192.168.4.1</code> v Safari.</li>
-      <li>Tlačítko Sdílet → <b>Přidat na plochu</b>.</li>
-    </ol></details>
-    <details class="howto"><summary>Windows (Chrome, Edge)</summary><ol>
-      <li>V adresním řádku ikona <b>Instalovat</b> (monitor se šipkou), nebo menu → Aplikace → Instalovat.</li>
-    </ol></details>
+  <div class="card fold keep open">
+    <h2>Nový firmware z GitHubu</h2>
+    <div class="row"><label>V modulu</label><span class="val" id="gh-module">-</span></div>
+    <div class="row"><label>Uloženo v telefonu</label><span class="val" id="gh-stored">-</span></div>
+    <div class="row"><label>Nejnovější na GitHubu</label><span class="val" id="gh-latest">-</span></div>
+    <div class="hint" id="gh-notes"></div>
+    <button id="gh-flash" style="display:none">Nahrát do modulu</button>
+    <button id="gh-check" class="secondary">Zkontrolovat a stáhnout</button>
+    <div class="hint" id="gh-status"></div>
+    <div class="hint">Stažení funguje jen s internetem - tedy <b>mimo WiFi modulu</b> (WiFi modulu internet nemá). Aplikace kontroluje sama při spuštění bez modulu; novou verzi stáhne a uloží do telefonu. Po připojení k WiFi modulu pak nabídne <b>Nahrát do modulu</b>.</div>
+    <a class="linkbtn" href="https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/FlightControler-latest.bin" download>Stáhnout nejnovější FW jako soubor</a>
+    <a class="linkbtn" href="https://github.com/OK2MTW/FlightControler-firmware/releases" target="_blank" rel="noopener">Historie verzí</a>
   </div>
-  <div class="card keep">
+  <div class="card fold">
+    <h2>Aktualizace firmware ze souboru</h2>
+    <div class="row"><label>Aktuálně nahraná verze</label><span class="val" id="ota-version">-</span></div>
+    <div class="row"><label>Oddíl / běží</label><span class="val" id="ota-partition">-</span></div>
+    <div class="hint">Verze ETAPA.FUNKCE.OPRAVA (např. 1.2.3) a v závorce datum a čas kompilace. Každá úspěšná aktualizace přes WiFi přepne oddíl (app0 ↔ app1), takže je nahrání poznat i u stejného souboru.</div>
+    <div class="hint">Nahrajte balíček <code>build/ota/FlightControler-…bin</code> (nebo <code>build/firmware.ino.bin</code>), NE <code>.merged.bin</code> - ten je jen pro nahrání přes USB.</div>
+    <input type="file" id="ota-file" accept=".bin">
+    <button id="ota-upload">Nahrát a flashnout</button>
+    <div class="hint" id="ota-status"></div>
+  </div>
+  <div class="card fold keep">
     <h2>Zabezpečené připojení (HTTPS)</h2>
     <div class="row"><label>Aktuální připojení</label><span class="val" id="sec-state">-</span></div>
     <div class="row"><label>Certifikát modulu platí do</label><span class="val" id="sec-expiry">-</span></div>
@@ -317,28 +338,26 @@
       <li>Restartujte prohlížeč. (Firefox má vlastní úložiště: Nastavení → Certifikáty → Importovat.)</li>
     </ol></details>
   </div>
-  <div class="card keep">
-    <h2>Nový firmware z GitHubu</h2>
-    <div class="row"><label>V modulu</label><span class="val" id="gh-module">-</span></div>
-    <div class="row"><label>Uloženo v telefonu</label><span class="val" id="gh-stored">-</span></div>
-    <div class="row"><label>Nejnovější na GitHubu</label><span class="val" id="gh-latest">-</span></div>
-    <div class="hint" id="gh-notes"></div>
-    <button id="gh-flash" style="display:none">Nahrát do modulu</button>
-    <button id="gh-check" class="secondary">Zkontrolovat a stáhnout</button>
-    <div class="hint" id="gh-status"></div>
-    <div class="hint">Stažení funguje jen s internetem - tedy <b>mimo WiFi modulu</b> (WiFi modulu internet nemá). Aplikace kontroluje sama při spuštění bez modulu; novou verzi stáhne a uloží do telefonu. Po připojení k WiFi modulu pak nabídne <b>Nahrát do modulu</b>.</div>
-    <a class="linkbtn" href="https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/FlightControler-latest.bin" download>Stáhnout nejnovější FW jako soubor</a>
-    <a class="linkbtn" href="https://github.com/OK2MTW/FlightControler-firmware/releases" target="_blank" rel="noopener">Historie verzí</a>
-  </div>
-  <div class="card">
-    <h2>Aktualizace firmware ze souboru</h2>
-    <div class="row"><label>Aktuálně nahraná verze</label><span class="val" id="ota-version">-</span></div>
-    <div class="row"><label>Oddíl / běží</label><span class="val" id="ota-partition">-</span></div>
-    <div class="hint">Datum a čas kompilace běžícího firmware. Každá úspěšná aktualizace přes WiFi přepne oddíl (app0 ↔ app1), takže je nahrání poznat i u stejného souboru.</div>
-    <div class="hint">Nahrajte balíček <code>build/ota/FlightControler-…bin</code> (nebo <code>build/firmware.ino.bin</code>), NE <code>.merged.bin</code> - ten je jen pro nahrání přes USB.</div>
-    <input type="file" id="ota-file" accept=".bin">
-    <button id="ota-upload">Nahrát a flashnout</button>
-    <div class="hint" id="ota-status"></div>
+  <div class="card fold keep">
+    <h2>Aplikace v telefonu</h2>
+    <div class="appstate" id="app-state">-</div>
+    <button id="app-install" style="display:none">Instalovat aplikaci</button>
+    <div class="hint">Nainstalovaná aplikace má ikonu na ploše, otevírá se bez adresního řádku a spustí se i bez připojení k modulu (uložená kopie v telefonu). Po aktualizaci FW si novou verzi stránky stáhne sama při příštím připojení.</div>
+    <details class="howto"><summary>Android (Chrome) - jak nainstalovat</summary><ol>
+      <li>Nejdřív musí fungovat HTTPS bez varování - nainstalujte certifikát (blok Zabezpečené připojení výše). Na <code>http://</code> instalace nejde.</li>
+      <li>Připojte se k WiFi modulu a v <b>Chrome</b> otevřete <code>https://192.168.4.1</code>.</li>
+      <li>Pokud je vidět tlačítko <b>Instalovat aplikaci</b> výše, stiskněte ho. Jinak menu <b>⋮</b> → <b>Instalovat aplikaci</b> (nebo <b>Přidat na plochu</b> → <b>Instalovat</b>).</li>
+      <li><b>Dočasně vypněte mobilní data</b> (po instalaci zase zapněte). WiFi modulu nemá internet, a tak Android posílá provoz přes mobilní data - instalace pak hledá soubory aplikace v mobilní síti místo u modulu a selže (ověřeno na Samsung Galaxy A55).</li>
+      <li>Hotovo - ikona <b>FlightControler</b> je na ploše / v seznamu aplikací.</li>
+    </ol>
+    Nejde to? Zkontrolujte: mobilní data vypnutá, adresa začíná <code>https://</code> a bez varování (zámek), používáte Chrome (ne Samsung Internet / prohlížeč ve Facebooku), stránka se aspoň jednou celá načetla. Případně menu ⋮ → Nastavení → Nastavení webu → Úložiště → vymazat data pro 192.168.4.1 a načíst znovu.</details>
+    <details class="howto"><summary>iPhone / iPad (Safari)</summary><ol>
+      <li>Nainstalujte certifikát (blok Zabezpečené připojení výše) a otevřete <code>https://192.168.4.1</code> v Safari.</li>
+      <li>Tlačítko Sdílet → <b>Přidat na plochu</b>.</li>
+    </ol></details>
+    <details class="howto"><summary>Windows (Chrome, Edge)</summary><ol>
+      <li>V adresním řádku ikona <b>Instalovat</b> (monitor se šipkou), nebo menu → Aplikace → Instalovat.</li>
+    </ol></details>
   </div>
 </section>
 
@@ -383,16 +402,30 @@ function markDirty(){dirty=true;$('#saveBar').classList.add('show');}
 
 const TABS=[
   {id:'status',label:'Stav'},
-  {id:'channels',label:'Kanály'},
+  {id:'channels',label:'Konfigurace'},
   {id:'monitor',label:'Monitor'},
-  {id:'gains',label:'Gainy'},
-  {id:'altlimit',label:'Výška'},
+  {id:'gains',label:'Stabilizace'},
+  {id:'altlimit',label:'Řízení výšky'},
   {id:'failsafe',label:'Failsafe'},
   {id:'calib',label:'Kalibrace'},
-  {id:'servotest',label:'Test serv'},
   {id:'orient',label:'Orientace'},
-  {id:'ota',label:'FW update'},
+  {id:'servotest',label:'Test serv'},
+  {id:'ota',label:'FC Info'},
 ];
+
+// Sbalovací bloky (.card.fold): klik na nadpis rozbalí/sbalí. Ostatní
+// bloky stejné stránky se při rozbalení sbalí.
+function setFold(card,open){
+  const sec=card.closest('section');
+  if(open && sec)
+    sec.querySelectorAll('.card.fold.open').forEach(c=>{if(c!==card) c.classList.remove('open');});
+  card.classList.toggle('open',open);
+  if(open) card.firstElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+document.addEventListener('click',e=>{
+  const h=e.target.closest('.card.fold>h2');
+  if(h) setFold(h.parentElement,!h.parentElement.classList.contains('open'));
+});
 let tabIndex=0;
 let pollTimer=null;
 function setPollRate(ms){
@@ -441,13 +474,30 @@ function chBarRow(n,v){
     '<div class="chbar-val">'+v+'</div></div>';
 }
 
+// Slider: popisek (s jednotkou) nad ním, vpravo číslo, které jde i přepsat.
 function sliderRow(key,label,step,unit){
   const lim=limits[key]||[0,1];
   const v=settings[key];
-  return `<div class="row"><label>${label}</label>
-    <input type="range" min="${lim[0]}" max="${lim[1]}" step="${step}" value="${v}" data-key="${key}" oninput="onNum(this)">
-    <span class="val" id="v_${key}">${v}${unit||''}</span></div>`;
+  const u=(unit||'').trim();
+  return `<div class="srow"><label for="r_${key}">${label}${u?' ('+u+')':''}</label><div class="sline">
+    <input type="range" id="r_${key}" min="${lim[0]}" max="${lim[1]}" step="${step}" value="${v}" data-key="${key}" oninput="onSlide(this)">
+    <input type="number" id="n_${key}" min="${lim[0]}" max="${lim[1]}" step="any" value="${v}" data-key="${key}" onchange="onSlideNum(this)" aria-label="${label}"></div></div>`;
 }
+window.onSlide=function(el){
+  const k=el.dataset.key;
+  settings[k]=parseFloat(el.value);
+  $('#n_'+k).value=el.value;
+  markDirty();
+};
+window.onSlideNum=function(el){
+  const k=el.dataset.key, lim=limits[k]||[-Infinity,Infinity];
+  let v=parseFloat(String(el.value).replace(',','.'));
+  if(isNaN(v)){ el.value=settings[k]; return; }
+  v=Math.min(lim[1],Math.max(lim[0],v));
+  el.value=v; $('#r_'+k).value=v;
+  settings[k]=v;
+  markDirty();
+};
 function toggleRow(key,label){
   const v=settings[key];
   return `<div class="row"><label>${label}</label><div class="toggle">
@@ -540,7 +590,8 @@ function renderGains(){
     sliderRow('gain_elevator','Gain elevator',0.05)+
     sliderRow('gain_aileron','Gain aileron (L+R)',0.05)+
     sliderRow('gain_roll_to_rudder','Gain roll→rudder (jen bez aileronů)',0.05)+
-    sliderRow('kd_angle','Kd (tlumení)',0.02)+
+    sliderRow('kd_angle','Kd (tlumení)',0.02);
+  $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+
     toggleRow('rev_el','Inverze elevator')+
@@ -609,7 +660,7 @@ function otaWaitForReboot(before){
       }
       const ok=v.partition!==before.partition;
       $('#ota-status').textContent=ok
-        ? '✓ Hotovo - modul běží z nového firmware: '+v.build+' (oddíl '+v.partition+').'
+        ? '✓ Hotovo - modul běží z nového firmware '+(v.version||'?')+' ('+v.build+', oddíl '+v.partition+').'
         : '⚠ Modul se restartoval, ale běží ze stejného oddílu ('+v.partition+') - nový firmware se nespustil, běží původní.';
     }).catch(()=>{
       $('#ota-status').textContent='Čekám na restart modulu... '+el+' s (při odpojení se připojte znovu k WiFi modulu)';
@@ -625,7 +676,6 @@ $('#saveBtn').addEventListener('click',()=>{
 });
 
 function fmtLink(ok){return ok?'<span class="badge ok">OK</span>':'<span class="badge bad">Ztraceno</span>';}
-function fmtSys(s){const m=['Normal','Selfcheck','Failsafe','Výškový limit'];return m[s]||s;}
 function fmtMode(m){return ['Vypnuto','Plná stabilizace','Výška a náklon'][m]||m;}
 
 let pollBusy=false, otaActive=false;
@@ -640,26 +690,20 @@ function pollStatus(){
     }
     $('#st-link').innerHTML=fmtLink(t.crsfLinkOk);
     $('#st-mode').textContent=fmtMode(t.flightMode);
-    $('#st-attitude').textContent=t.rollDeg.toFixed(1)+' / '+t.pitchDeg.toFixed(1)+' °';
     $('#st-alt').textContent=t.altitudeM.toFixed(1)+' m';
-    $('#st-climb').textContent=t.climbRateMs.toFixed(1)+' m/s';
-    $('#st-sys').textContent=fmtSys(t.sysState);
-    wifiKeepOn=!!t.wifiKeepOn;
-    $('#st-wifikeep').textContent=wifiKeepOn?'ZAPNUTO':'vypnuto';
-    $('#btn-wifikeep').textContent=wifiKeepOn?'Vypnout':'Zapnout';
+    // přepínač WiFi: chvíli po kliknutí ho stav z modulu nepřepisuje (než dorazí odpověď)
+    if(Date.now()>wifiKeepHoldUntil) $('#wifikeep').checked=!!t.wifiKeepOn;
     $('#st-imu').innerHTML=t.imuOk?'<span class="badge ok">OK</span>':'<span class="badge bad">Chyba</span>';
     $('#st-baro').innerHTML=t.baroOk?'<span class="badge ok">OK</span>':'<span class="badge bad">Chyba</span>';
-    $('#st-heading').textContent=t.headingValid?t.headingDeg.toFixed(0)+'°':'-';
-    $('#st-i2c').innerHTML=t.i2cHealthy?'<span class="badge ok">OK</span>':'<span class="badge warn">Recovery</span>';
     $('#st-batt').textContent=t.battActive?(t.battVoltage.toFixed(2)+' V'):'Vypnuto';
     $('#st-mbatt').textContent=!t.matekBattValid?'—':
       (t.matekBattVoltage.toFixed(1)+' V'+(t.matekBattCurrent>0?' / '+t.matekBattCurrent.toFixed(1)+' A':'')+
        (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':''));
-    if(t.heapFree!==undefined)$('#st-heap').textContent=Math.round(t.heapFree/1024)+' kB ('+Math.round(t.heapMin/1024)+')';
     $('#cal-selfcheck').outerHTML='<span class="badge '+(t.selfcheckValid?'ok':'warn')+'" id="cal-selfcheck">'+(t.selfcheckValid?'ANO':'NE')+'</span>';
     $('#cal-accel').outerHTML='<span class="badge '+(t.accelValid?'ok':'warn')+'" id="cal-accel">'+(t.accelValid?'ANO':'NE')+'</span>';
     const scNames=['Nečinný','Referenční fáze','Krátké pípnutí'];
     $('#cal-scphase').textContent=scNames[t.selfcheckPhase]||t.selfcheckPhase;
+    renderAccelWizard(t);
     $('#cal-mag').outerHTML='<span class="badge '+(t.magValid?'ok':'warn')+'" id="cal-mag">'+(t.magValid?'ANO':'NE')+'</span>';
     const GIMBAL_AXIS_NAMES=['Aileron L','Aileron R','Elevator','Rudder'];
     if(t.gimbalCalState===1){ // GIMBAL_CAL_CAPTURING
@@ -732,7 +776,7 @@ function probeHttps(auto){
   const ctl=new AbortController(); setTimeout(()=>ctl.abort(),4000);
   return fetch('https://'+location.hostname+'/api/version',{cache:'no-store',signal:ctl.signal})
     .then(r=>{if(!r.ok)throw 0; location.replace(httpsUrl());})
-    .catch(()=>{$('#sec-banner').style.display='block'; if(!auto) alert('HTTPS zatím nejde - certifikát modulu není v tomto zařízení nainstalovaný (nebo mu prohlížeč nedůvěřuje). Návod je v záložce FW update.');});
+    .catch(()=>{$('#sec-banner').style.display='block'; if(!auto) alert('HTTPS zatím nejde - certifikát modulu není v tomto zařízení nainstalovaný (nebo mu prohlížeč nedůvěřuje). Návod je v záložce FC Info.');});
 }
 if(location.protocol==='http:'){
   probeHttps(true);
@@ -753,7 +797,7 @@ let installPrompt=null;
 function updateAppState(){
   const el=$('#app-state'); if(!el) return;
   if(isStandalone) el.innerHTML='<span class="badge ok">Běží jako nainstalovaná aplikace</span>';
-  else if(location.protocol!=='https:') el.innerHTML='<span class="badge warn">Instalace jde jen přes HTTPS</span> - nainstalujte certifikát (karta níže) a otevřete https://192.168.4.1';
+  else if(location.protocol!=='https:') el.innerHTML='<span class="badge warn">Instalace jde jen přes HTTPS</span> - nainstalujte certifikát (blok Zabezpečené připojení výše) a otevřete https://192.168.4.1';
   else if(installPrompt) el.innerHTML='<span class="badge ok">Připraveno k instalaci</span>';
   else el.innerHTML='<span class="badge warn">Instalace přes menu prohlížeče</span> (návod níže) - nebo je už nainstalovaná';
   $('#app-install').style.display=installPrompt?'block':'none';
@@ -797,15 +841,18 @@ function postAction(action, btn){
     .catch(()=>{ if(done) done(); });
 }
 
-$('#btn-accel-start').addEventListener('click',(e)=>{
-  postAction('start_accel_cal', e.target);
-  startAccelWizardUi();
+$('#accel-wizard').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');
+  if(b) postAction(b.dataset.act,b);
 });
 
 $('#btn-selfcheck-start').addEventListener('click',(e)=>postAction('start_selfcheck', e.target));
 $('#btn-zero-alt').addEventListener('click',(e)=>postAction('zero_altitude', e.target));
-var wifiKeepOn=false;
-$('#btn-wifikeep').addEventListener('click',(e)=>postAction(wifiKeepOn?'wifi_keep_off':'wifi_keep_on', e.target));
+var wifiKeepHoldUntil=0;
+$('#wifikeep').addEventListener('change',(e)=>{
+  wifiKeepHoldUntil=Date.now()+2500;
+  postAction(e.target.checked?'wifi_keep_on':'wifi_keep_off');
+});
 
 function sendServoTest(){
   const cmd={
@@ -853,13 +900,6 @@ function bindGimbalCalActiveButtons(){
   if(cancel) cancel.addEventListener('click',(e)=>postAction('gimbal_cal_cancel', e.target));
 }
 
-const ORIENTS=['+X nahoru','-X nahoru','+Y nahoru','-Y nahoru','+Z nahoru','-Z nahoru'];
-// Krok -> CSS transformace karty tak, aby vyznačená osa mířila nahoru
-// (proti gravitaci). Prázdný řetězec = deska leží naplocho jako na
-// referenční fotce (přední strana nahoru = +Z). Znaménka jsou nejlepší
-// odhad dle fotek desky - řiďte se primárně textem a šipkami na kartě,
-// natočení je jen vizuální pomůcka.
-const STEP_TRANSFORMS=['rotateX(-90deg)','rotateX(90deg)','rotateY(-90deg)','rotateY(90deg)','',''];
 function boardFrontSvg(){
   return '<svg viewBox="0 0 160 160">'+
     '<defs><marker id="arrX2" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#3d8bfd"/></marker>'+
@@ -895,24 +935,107 @@ function boardCubeHtml(id){
 }
 document.getElementById('orient-cube-stage').innerHTML = boardCubeHtml('orientCube');
 
-function startAccelWizardUi(){
-  let step=0;
-  const el=$('#accel-wizard');
-  function render(){
-    if(step>=6){el.innerHTML='<div class="hint">Kalibrace dokončena a uložena.</div>';return;}
-    el.innerHTML='<div class="wizard-orient">Natočte senzor: <b>'+ORIENTS[step]+'</b><br>a nechte modul v klidu.</div>'+
-      '<div class="cube-stage" id="calCubeStage"></div>'+
-      '<button id="btn-capture">Potvrdit a měřit (2 s)</button>';
-    document.getElementById('calCubeStage').innerHTML = boardCubeHtml('calCube');
-    document.getElementById('calCube').style.transform = STEP_TRANSFORMS[step];
-    $('#btn-capture').addEventListener('click',()=>{
-      fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'accel_cal_capture'})});
-      el.innerHTML='<div class="wizard-orient">Měřím...</div>';
-      setTimeout(()=>{step++;render();},2200);
-    });
-  }
-  render();
+// ---------------------------------------------------------------------
+// 6-bodová kalibrace akcelerometru s celým modelem. Průvodce řídí modul
+// (accel_cal.cpp): stav, krok, chyba posledního měření a požadavek na polohu
+// chodí v telemetrii. Tady jen obrázky letadla, živá kontrola polohy
+// (nekalibrovaný akcelerometr) a tlačítka.
+// ---------------------------------------------------------------------
+const ACC_POSES=[
+  {t:'Vodorovně',d:'Postavte model normálně na podvozek, vodorovně.',v:'side',tr:''},
+  {t:'Na zádech',d:'Otočte model vzhůru nohama (podvozkem nahoru).',v:'side',tr:'translate(0 200) scale(1 -1)'},
+  {t:'Příď nahoru',d:'Postavte model na ocas, příď míří kolmo vzhůru.',v:'side',tr:'rotate(-90 100 100)'},
+  {t:'Příď dolů',d:'Postavte model na příď (pozor na vrtuli), ocas míří vzhůru.',v:'side',tr:'rotate(90 100 100)'},
+  {t:'Levé křídlo nahoru',d:'Položte model na pravý bok, levé křídlo míří kolmo vzhůru.',v:'front',tr:'rotate(-90 100 100)'},
+  {t:'Pravé křídlo nahoru',d:'Položte model na levý bok, pravé křídlo míří kolmo vzhůru.',v:'front',tr:'rotate(90 100 100)'},
+];
+const ACC_ERRS=['',
+  'Model se během měření hýbal. Nechte ho v klidu a změřte znovu.',
+  'Senzor neukazuje zrychlení ~1 g (otřes nebo vadný senzor). Změřte znovu.',
+  'Model nebyl natočený dost přesně (víc než 30° od svislé). Natočte ho podle obrázku a změřte znovu.',
+  'Poloha neodpovídá kroku - model nebyl otočený, nebo je ve stejné poloze jako v některém předchozím kroku. Natočte ho podle obrázku a změřte znovu.',
+  'Výpočet kalibrace se nepodařil - měření si navzájem odporují.',
+  'Výsledek je mimo očekávané meze (offset nejvýš ±0,25 g, měřítko 0,85-1,15).'];
+// Malé letadlo: 'side' = bokem (příď vpravo), 'front' = zepředu (levé křídlo
+// modelu je vpravo, jako když se díváte na příď). Podvozek ukazuje spodek modelu.
+function planeSvg(view,tr,small){
+  const C='#3d8bfd',W='#8fb8ff',G='#8a94a3';
+  let p;
+  if(view==='side') p=
+    '<path d="M46 98 L28 72 L40 72 L64 94 Z" fill="'+C+'"/>'+
+    '<path d="M26 100 L60 99 L60 102 L26 103 Z" fill="'+W+'"/>'+
+    '<path d="M30 97 L62 93 L150 92 Q172 94 174 100 Q172 106 150 108 L62 106 L30 103 Z" fill="'+C+'"/>'+
+    '<path d="M118 92 Q130 82 146 92 Z" fill="#12161c" stroke="'+W+'" stroke-width="1.5"/>'+
+    '<path d="M92 93 L136 91 L136 96 L92 97 Z" fill="'+W+'"/>'+
+    '<line x1="132" y1="107" x2="126" y2="124" stroke="'+G+'" stroke-width="3"/><circle cx="126" cy="127" r="6" fill="'+G+'"/>'+
+    '<circle cx="36" cy="106" r="3" fill="'+G+'"/>'+
+    '<line x1="178" y1="80" x2="178" y2="120" stroke="'+G+'" stroke-width="4" stroke-linecap="round"/>';
+  else p=
+    '<path d="M97 90 L100 60 L103 90 Z" fill="'+C+'"/>'+
+    '<rect x="76" y="97" width="48" height="4" rx="2" fill="'+W+'"/>'+
+    '<rect x="18" y="86" width="164" height="7" rx="3" fill="'+W+'"/>'+
+    '<line x1="100" y1="108" x2="82" y2="126" stroke="'+G+'" stroke-width="3"/><line x1="100" y1="108" x2="118" y2="126" stroke="'+G+'" stroke-width="3"/>'+
+    '<circle cx="80" cy="129" r="6" fill="'+G+'"/><circle cx="120" cy="129" r="6" fill="'+G+'"/>'+
+    '<circle cx="100" cy="100" r="13" fill="'+C+'"/><circle cx="100" cy="100" r="4" fill="'+G+'"/>'+
+    '<text x="170" y="80" font-size="15" font-weight="700" fill="#e8ecf1" text-anchor="middle">L</text>'+
+    '<text x="30" y="80" font-size="15" font-weight="700" fill="#e8ecf1" text-anchor="middle">P</text>';
+  return '<svg viewBox="0 0 200 200">'+(small?'':'<line x1="10" y1="194" x2="190" y2="194" stroke="#4a5568" stroke-width="3"/>')+
+    '<g transform="'+tr+'">'+p+'</g></svg>';
 }
+// Živá kontrola polohy podle nekalibrovaného akcelerometru a požadavku modulu.
+function accLiveCheck(t){
+  const a=t.accelRaw; if(!a) return null;
+  const n=Math.hypot(a[0],a[1],a[2]); if(n<0.3) return {ok:false,msg:'Senzor neodpovídá.'};
+  let ax=0; for(let i=1;i<3;i++) if(Math.abs(a[i])>Math.abs(a[ax])) ax=i;
+  const tilt=Math.acos(Math.min(1,Math.abs(a[ax])/n))*180/Math.PI;
+  const sg=a[ax]>0?1:-1;
+  if(tilt>30) return {ok:false,msg:'Natočte model přesněji podle obrázku (odchylka '+tilt.toFixed(0)+'°, max. 30°).'};
+  if(t.accelCalNeedAxis>=0){
+    if(ax!==t.accelCalNeedAxis||sg!==t.accelCalNeedSign) return {ok:false,msg:'Model ještě není otočený do polohy na obrázku.'};
+  } else if(t.accelCalUsedMask&(1<<ax)) return {ok:false,msg:'Tahle poloha už je změřená - natočte model podle obrázku.'};
+  return {ok:true,msg:'✓ Poloha odpovídá (odchylka '+tilt.toFixed(0)+'°) - můžete měřit.'};
+}
+let accWizKey='';
+function renderAccelWizard(t){
+  const el=$('#accel-wizard');
+  const st=t.accelCalState||0, step=Math.min(t.accelCalStep||0,5), err=t.accelCalErr||0;
+  const key=st+'/'+step+'/'+err;
+  if(key!==accWizKey){
+    accWizKey=key;
+    let h='';
+    if(st===1||st===2){
+      h+='<div class="acw-steps">'+ACC_POSES.map((p,i)=>'<div class="'+(i<(t.accelCalStep||0)?'ok':(i===step?'cur':''))+'">'+planeSvg(p.v,p.tr,true)+'</div>').join('')+'</div>';
+      const p=ACC_POSES[step];
+      h+='<div class="wizard-orient">Krok '+(step+1)+' / 6: <b>'+p.t+'</b><br><span class="hint">'+p.d+'</span></div>';
+      h+='<div class="acw-pic">'+planeSvg(p.v,p.tr,false)+'</div>';
+      if(st===2) h+='<div class="wizard-orient"><b>Měřím...</b> nechte model 2 s v klidu.</div>';
+      else{
+        if(err) h+='<div class="acw-err">'+ACC_ERRS[err]+'</div>';
+        h+='<div class="acw-live" id="acw-live"></div>';
+        h+='<button data-act="accel_cal_capture">'+(err?'Změřit znovu (2 s)':'Změřit tuto polohu (2 s)')+'</button>';
+      }
+      h+='<button data-act="accel_cal_cancel" class="secondary">Ukončit kalibraci (nic se neuloží)</button>';
+    } else if(st===4){
+      const o=t.accelCalOffset||[], sc=t.accelCalScale||[];
+      h+='<div class="acw-err"><b>Kalibrace je neplatná a neuložila se</b> (platí předchozí).<br>'+ACC_ERRS[err]+'</div>';
+      if(err===6) h+='<div class="hint">Offset X/Y/Z: '+o.map(v=>v.toFixed(3)).join(' / ')+' g, měřítko: '+sc.map(v=>v.toFixed(3)).join(' / ')+'</div>';
+      h+='<button id="btn-accel-start" data-act="start_accel_cal">Opakovat kalibraci</button>';
+      h+='<button data-act="accel_cal_cancel" class="secondary">Ukončit</button>';
+    } else {
+      if(st===3) h+='<div class="hint" style="color:var(--ok)">✓ Kalibrace dokončena, zkontrolována a uložena.</div>';
+      h+='<div class="hint">Kalibruje se celý model se zabudovaným modulem: 6 poloh podle obrázků, v každé model nechte 2 s v klidu. Na natočení modulu v modelu nezáleží. Každé měření i výsledek se kontrolují - špatná kalibrace se neuloží a platí předchozí. Během kalibrace je stabilizace vypnutá.</div>';
+      h+='<button id="btn-accel-start" data-act="start_accel_cal">'+(st===3?'Spustit znovu':'Spustit kalibraci')+'</button>';
+    }
+    el.innerHTML=h;
+  }
+  const live=document.getElementById('acw-live');
+  if(live){
+    const c=accLiveCheck(t);
+    if(c){live.className='acw-live '+(c.ok?'ok':'bad'); live.textContent=c.msg;}
+    else live.style.display='none';
+  }
+}
+renderAccelWizard({}); // tlačítko Spustit i před první telemetrií
 
 $('#ota-upload').addEventListener('click',()=>{
   const f=$('#ota-file').files[0];
@@ -961,9 +1084,20 @@ function otaSend(f,name){
 // Nový firmware z GitHubu (veřejné repo OK2MTW/FlightControler-firmware,
 // plní tools/release.ps1). S internetem (mimo WiFi modulu) aplikace stáhne
 // latest.json a novější balíček, ověří SHA-256 a uloží ho do telefonu
-// (IndexedDB). Po připojení k modulu nabídne nahrání. Verze se porovnávají
-// jako text "yyyy-MM-dd_HHmm" (novější = větší).
+// (IndexedDB). Po připojení k modulu nabídne nahrání. Verze jsou
+// ETAPA.FUNKCE.OPRAVA (1.2.3) a porovnávají se číselně (verCmp).
 // ---------------------------------------------------------------------
+// Porovnání verzí: <0 a je starší, 0 stejné, >0 a je novější. Cokoli,
+// co není X.Y.Z (staré verze "yyyy-MM-dd_HHmm", "dev", prázdné), je
+// starší než každá X.Y.Z; dvě takové se porovnají jako text.
+function verParse(v){const m=/^(\d+)\.(\d+)\.(\d+)$/.exec(v||'');return m?[+m[1],+m[2],+m[3]]:null;}
+function verCmp(a,b){
+  const pa=verParse(a), pb=verParse(b);
+  if(pa&&pb){for(let i=0;i<3;i++) if(pa[i]!==pb[i]) return pa[i]-pb[i]; return 0;}
+  if(pa) return 1;
+  if(pb) return -1;
+  return (a||'')<(b||'')?-1:((a||'')>(b||'')?1:0);
+}
 const GH_RAW='https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main';
 const GH_CHECK_EVERY_MS=30*60*1000;
 let ghStored=null; // {version,size,sha256,notes,date,blob}
@@ -992,7 +1126,7 @@ function ghRender(latest){
   const can=ghStored&&linkToModule&&versionLoaded&&ghStored.version!==mv;
   const b=$('#gh-flash');
   b.style.display=can?'block':'none';
-  if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu'+(mv&&mv!=='dev'&&ghStored.version<mv?' (starší než v modulu!)':'');
+  if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu'+(mv&&mv!=='dev'&&verCmp(ghStored.version,mv)<0?' (starší než v modulu!)':'');
 }
 
 function ghCheck(manual){
@@ -1002,7 +1136,7 @@ function ghCheck(manual){
     localStorage.setItem('fc.ghLastCheck',String(Date.now()));
     ghRender(latest);
     const have=ghStored?ghStored.version:'';
-    if(have>=latest.version){ $('#gh-status').textContent='V telefonu je nejnovější verze ('+have+').'; return; }
+    if(have&&verCmp(have,latest.version)>=0){ $('#gh-status').textContent='V telefonu je nejnovější verze ('+have+').'; return; }
     $('#gh-status').textContent='Stahuji FW '+latest.version+' ('+Math.round(latest.size/1024)+' kB)...';
     return fetchTimeout(latest.url,120000).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.arrayBuffer();}).then(buf=>
       crypto.subtle.digest('SHA-256',buf).then(d=>{
@@ -1034,6 +1168,7 @@ $('#gh-check').addEventListener('click',()=>ghCheck(true));
 $('#gh-flash').addEventListener('click',()=>{
   if(!ghStored) return;
   if(!confirm('Nahrát FW '+ghStored.version+' do modulu? Modul se po nahrání restartuje.')) return;
+  $('#ota-status').closest('.card').classList.add('open'); // průběh je v bloku "ze souboru"
   $('#ota-status').scrollIntoView({behavior:'smooth',block:'center'});
   otaSend(ghStored.blob,'FlightControler-'+ghStored.version+'.bin');
 });

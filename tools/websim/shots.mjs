@@ -12,18 +12,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES, SCENARIOS, PAGES } from './devices.mjs';
-import { startServer } from './server.mjs';
-import * as mock from './mock.mjs';
+import { startServer, resetMock } from './server.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const OUT = path.resolve(HERE, '../../docs/img/ui');
 
+// Rozbalí sbalovací blok, ve kterém je prvek (tlačítko ve sbaleném bloku nejde kliknout)
+const openFold = (p, sel) => p.evaluate(s => { const c = document.querySelector(s).closest('.card.fold'); if (c) c.classList.add('open'); }, sel);
+const clickIn = async (p, sel) => { await openFold(p, sel); await p.click(sel); };
+
 // Ukázkové stavy, které vyžadují kliknutí (nejdou nastavit jen scénářem)
 const STATES = [
-  { name: 'selfcheck-bezi', page: 'calib', run: async p => { await p.click('#btn-selfcheck-start'); await p.waitForTimeout(1500); } },
-  { name: 'kompas-kalibrace', page: 'calib', run: async p => { await p.click('#btn-mag-start'); await p.waitForTimeout(1500); } },
-  { name: 'gimbal-pruvodce', page: 'calib', run: async p => { await p.click('#btn-gimbal-cal-start'); await p.waitForTimeout(1500); } },
-  { name: 'accel-pruvodce', page: 'calib', run: async p => { await p.click('#btn-accel-start'); await p.waitForTimeout(500); } },
+  { name: 'accel-krok3', page: 'calib', run: async p => {
+      await clickIn(p, '#btn-accel-start'); await p.waitForTimeout(800);
+      for (let i = 0; i < 2; i++) { await p.click('button[data-act=accel_cal_capture]'); await p.waitForTimeout(2600); }
+    } },
+  { name: 'selfcheck-bezi', page: 'calib', run: async p => { await clickIn(p, '#btn-selfcheck-start'); await p.waitForTimeout(1500); } },
+  { name: 'kompas-kalibrace', page: 'calib', run: async p => { await clickIn(p, '#btn-mag-start'); await p.waitForTimeout(1500); } },
+  { name: 'gimbal-pruvodce', page: 'calib', run: async p => { await clickIn(p, '#btn-gimbal-cal-start'); await p.waitForTimeout(1500); } },
+  { name: 'accel-pruvodce', page: 'calib', run: async p => { await clickIn(p, '#btn-accel-start'); await p.waitForTimeout(1500); } },
   { name: 'neulozene-zmeny', page: 'gains', run: async p => {
       const r = p.locator('input[type=range]').first();
       await r.focus(); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
@@ -65,7 +72,7 @@ export async function takeShot(o, baseUrl) {
   const page = await ctx.newPage();
   page.on('dialog', dlg => dlg.dismiss());
   try {
-    if (o.reset) mock.resetState();
+    if (o.reset) resetMock();
     await page.goto(baseUrl + '/#/' + o.page, { waitUntil: 'load' });
     await page.waitForTimeout(o.scenario === 'offline' || o.scenario === 'fwnew' ? 2500 : 1500);
     if (o.run) await o.run(page);
@@ -75,7 +82,7 @@ export async function takeShot(o, baseUrl) {
     return file;
   } finally {
     await ctx.close();
-    if (o.reset) mock.resetState();
+    if (o.reset) resetMock();
   }
 }
 

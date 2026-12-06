@@ -9,7 +9,8 @@
 #   firmware.ino.bin         - aplikace (to same co ota/*.bin)
 #   firmware.ino.merged.bin  - kompletni obraz pro USB (bootloader +
 #                              partition table + aplikace), NE pro web UI
-#   ota/FlightControler-<datum_cas>.bin - balicek pro web UI "FW update"
+#   ota/FlightControler-<verze>.bin - balicek pro web UI (FC Info),
+#                              verze X.Y.Z ze souboru VERSION
 #
 # Viz docs/build.md.
 # ---------------------------------------------------------------------
@@ -30,13 +31,16 @@ $fqbn = "esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=no_fs"
 & (Join-Path $PSScriptRoot "gen_certs.ps1") -NoNewCa   # server_cert.h + web/ca.crt (CA musi existovat)
 & (Join-Path $PSScriptRoot "gen_web_assets.ps1")
 
-# Verze FW = datum a cas buildu (yyyy-MM-dd_HHmm) - stejne jmeno ma OTA
-# balicek a stejnou hodnotu hlasi modul v /api/version ("version").
-# Retezce jdou porovnat abecedne (novejsi = vetsi) - pouziva aplikace pri
-# kontrole aktualizaci z GitHubu (viz tools/release.ps1).
-$stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
+# Verze FW = ETAPA.FUNKCE.OPRAVA ze souboru VERSION (meni tools/version.ps1).
+# Stejne jmeno ma OTA balicek a stejnou hodnotu hlasi modul v /api/version
+# ("version"); aplikace ji porovnava s vydanim na GitHubu (tools/release.ps1).
+# Buildy mezi vydanimi maji stejne cislo - rozlisi je datum kompilace
+# (FW_BUILD_INFO, "build" v /api/version).
+$stamp = ([System.IO.File]::ReadAllText((Join-Path $root "VERSION"))).Trim()
+if ($stamp -notmatch '^\d+\.\d+\.\d+$') { throw "Neplatna verze '$stamp' v souboru VERSION (ocekavano X.Y.Z)" }
+Write-Host "Verze FW: $stamp"
 $verFile = Join-Path $sketch "fw_version.h"
-$verText = "// GENEROVANO tools/build.ps1 - NEUPRAVOVAT (v .gitignore)`n#pragma once`n#define FW_VERSION `"$stamp`"`n"
+$verText = "// GENEROVANO tools/build.ps1 ze souboru VERSION - NEUPRAVOVAT (v .gitignore)`n#pragma once`n#define FW_VERSION `"$stamp`"`n"
 [System.IO.File]::WriteAllText($verFile, $verText, (New-Object System.Text.UTF8Encoding($false)))
 
 & $cli --config-file $cfg compile --fqbn $fqbn --output-dir $out $sketch

@@ -40,7 +40,7 @@
     r.onsuccess = () => {
       const tx = r.result.transaction('kv', 'readwrite');
       tx.objectStore('kv').put({
-        version: '2026-12-20_0900', size: 262144, sha256: '-', notes: 'Ukázková verze ze simulátoru',
+        version: '1.1.0', size: 262144, sha256: '-', notes: 'Ukázková verze ze simulátoru',
         date: '2026-12-20', blob: new Blob([new Uint8Array(262144)], { type: 'application/octet-stream' }),
       }, 'fw');
       tx.oncomplete = () => { sessionStorage.setItem('simSeeded', '1'); location.reload(); };

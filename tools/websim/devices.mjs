@@ -21,7 +21,7 @@ export const SCENARIOS = {
 
 // Stránky web UI (musí odpovídat TABS v firmware/web/index.html)
 export const PAGES = {
-  status: 'Stav', channels: 'Kanály', monitor: 'Monitor', gains: 'Gainy',
-  altlimit: 'Výška', failsafe: 'Failsafe', calib: 'Kalibrace',
-  servotest: 'Test serv', orient: 'Orientace', ota: 'FW update',
+  status: 'Stav', channels: 'Konfigurace', monitor: 'Monitor', gains: 'Stabilizace',
+  altlimit: 'Řízení výšky', failsafe: 'Failsafe', calib: 'Kalibrace',
+  orient: 'Orientace', servotest: 'Test serv', ota: 'FC Info',
 };

@@ -7,7 +7,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
-import * as mock from './mock.mjs';
+// mock.mjs se po uložení načte znovu (stav modulu se tím vrátí na výchozí)
+let mock = await import('./mock.mjs');
+export function resetMock() { mock.resetState(); }
 import { DEVICES, SCENARIOS, PAGES } from './devices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +52,19 @@ try {
     watchTimer = setTimeout(() => { for (const c of sseClients) c.write('data: reload\n\n'); }, 150);
   });
 } catch { /* bez sledování - obnovit ručně */ }
+let mockTimer = null;
+try {
+  fs.watch(path.join(HERE, 'mock.mjs'), () => {
+    clearTimeout(mockTimer);
+    mockTimer = setTimeout(async () => {
+      try {
+        mock = await import('./mock.mjs?v=' + Date.now());
+        console.log('mock.mjs znovu načten');
+        for (const c of sseClients) c.write('data: reload\n\n');
+      } catch (e) { console.error('mock.mjs - chyba, zůstává předchozí verze:', e.message); }
+    }, 200);
+  });
+} catch { /* bez sledování - restartovat simulátor ručně */ }
 
 async function handleApi(req, res, p, ck) {
   const scenario = ck.simScenario || 'normal';

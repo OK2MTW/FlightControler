@@ -593,6 +593,15 @@ static void rtTaskFunc(void *) {
         snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();
         snap.accelCalState = (uint8_t)accelCalWizard.state();
         snap.accelCalStep = accelCalWizard.currentStep();
+        snap.accelCalErr = (uint8_t)accelCalWizard.lastError();
+        snap.accelCalNeedAxis = accelCalWizard.needAxis();
+        snap.accelCalNeedSign = accelCalWizard.needSign();
+        snap.accelCalUsedMask = accelCalWizard.usedMask();
+        for (int i = 0; i < 3; i++) {
+            snap.accelRawG[i] = rawSample.accelG[i];
+            snap.accelCalResOffset[i] = accelCalWizard.resultOffset()[i];
+            snap.accelCalResScale[i] = accelCalWizard.resultScale()[i];
+        }
         snap.selfcheckValid = g_settings.cal.selfcheckValid;
         snap.accelValid = g_settings.cal.accelValid;
         snap.magCalState = (uint8_t)magCalWizard.state();

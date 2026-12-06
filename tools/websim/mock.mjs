@@ -30,8 +30,8 @@ const DEFAULT_SETTINGS = {
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
 };
 
-export const MODULE_VERSION = '2026-12-06_1402';
-export const NEWER_VERSION = '2026-12-20_0900';
+export const MODULE_VERSION = '1.0.0';
+export const NEWER_VERSION = '1.1.0';
 
 // Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
 export const FAKE_FW = Buffer.alloc(256 * 1024, 0xA5);
@@ -55,6 +55,7 @@ export function resetState() {
     wifiKeepOn: false,
     altOffset: 0,
     selfcheckStart: 0, selfcheckDone: false,
+    accel: null, accelDone: false,
     magCalEnd: 0, magCalDone: false,
     gimbal: null,                // {step, min, max}
     servo: null,
@@ -97,13 +98,40 @@ export function postAction(action) {
     case 'start_gimbal_cal': st.gimbal = { step: 0, min: 0, max: 0 }; break;
     case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) st.gimbal = null; } break;
     case 'gimbal_cal_cancel': st.gimbal = null; break;
+    case 'start_accel_cal': st.accel = { state: 1, step: 0, err: 0, avgEnd: 0 }; break;
+    case 'accel_cal_capture': if (st.accel && st.accel.state === 1) { st.accel.state = 2; st.accel.avgEnd = now + 2000; } break;
+    case 'accel_cal_cancel': st.accel = null; break;
     case 'wifi_keep_on': st.wifiKeepOn = true; break;
     case 'wifi_keep_off': st.wifiKeepOn = false; break;
     case 'zero_altitude': st.altOffset = lastAlt; break;
     case 'factory_reset': resetState(); break;
-    default: break; // accel_cal_* - průvodce běží v prohlížeči
+    default: break;
   }
   return { ok: true };
+}
+
+// 6-bodová kalibrace akcelerometru (firmware/accel_cal.cpp): měření trvá 2 s,
+// "senzor" je vždy natočený přesně tak, jak krok chce (pořadí os Z, X, Y).
+const ACC_RAW = [[0.02, -0.01, 1.0], [0.01, 0.02, -0.98], [1.0, 0.03, 0.05], [-0.99, 0, 0.04], [0.02, 1.01, 0.03], [0.01, -0.99, 0.02]];
+const ACC_AXIS = [2, 2, 0, 0, 1, 1], ACC_SIGN = [1, -1, 1, -1, 1, -1];
+function accelCal() {
+  const a = st.accel;
+  if (a && a.state === 2 && Date.now() >= a.avgEnd) {
+    a.step++; a.state = 1;
+    if (a.step >= 6) { a.state = 3; st.accelDone = true; }
+  }
+  const step = a ? a.step : 0;
+  const busy = a && a.state < 3;
+  let used = 0;
+  for (let i = 0; i + 1 < step; i += 2) used |= 1 << ACC_AXIS[i];
+  return {
+    accelCalState: a ? a.state : 0, accelCalStep: step, accelCalErr: a ? a.err : 0,
+    accelCalNeedAxis: busy && step % 2 ? ACC_AXIS[step - 1] : -1,
+    accelCalNeedSign: busy && step % 2 ? -ACC_SIGN[step - 1] : 0,
+    accelCalUsedMask: used,
+    accelRaw: busy ? ACC_RAW[step] : ACC_RAW[0],
+    accelCalOffset: [0.012, -0.008, 0.021], accelCalScale: [0.998, 1.003, 0.991],
+  };
 }
 
 export function postServoTest(body) { st.servo = body && body.active ? body : null; return { ok: true }; }
@@ -175,7 +203,7 @@ export function getTelemetry(scenario, frozen) {
     flightMode: 1,
     sysState: st.selfcheckStart ? 1 : failsafe ? 2 : altlim ? 3 : 0,
     selfcheckPhase: scPhase, selfcheckValid,
-    accelValid: !uncal, accelCalState: 0, accelCalStep: 0,
+    accelValid: !uncal || st.accelDone, ...accelCal(),
     magCalState: magState, magCalRemainingMs: magRemain,
     gimbalCalState: st.gimbal ? 1 : 0, gimbalCalStep: st.gimbal ? st.gimbal.step : 0,
     gimbalCalMinPercent: st.gimbal ? st.gimbal.min : 0, gimbalCalMaxPercent: st.gimbal ? st.gimbal.max : 0,

@@ -81,9 +81,10 @@
 // ---------------------------------------------------------------------
 #define FW_BUILD_INFO (__DATE__ " " __TIME__)
 
-// Verze FW pro porovnání s nejnovějším vydáním na GitHubu (aplikace) -
-// "yyyy-MM-dd_HHmm", generuje tools/build.ps1 do fw_version.h (stejné
-// jméno má OTA balíček). Build mimo skript (Arduino IDE) -> "dev".
+// Verze FW "ETAPA.FUNKCE.OPRAVA" (např. 1.2.3) pro porovnání s nejnovějším
+// vydáním na GitHubu (aplikace). Zdroj je soubor VERSION v kořeni repa,
+// tools/build.ps1 ji zapíše do fw_version.h (stejné jméno má OTA balíček).
+// Build mimo skript (Arduino IDE) -> "dev".
 #if __has_include("fw_version.h")
 #include "fw_version.h"
 #endif

@@ -39,7 +39,8 @@ Skript postupně:
 2. `gen_web_assets.ps1` – zkomprimuje soubory z `firmware/web/` gzipem
    do `firmware/web_assets.h` (stránka, manifest, service worker,
    ikony, `ca.crt`),
-3. vygeneruje `firmware/fw_version.h` s verzí `yyyy-MM-dd_HHmm`,
+3. vygeneruje `firmware/fw_version.h` s verzí ze souboru `VERSION`
+   (viz [Verze firmware](#verze-firmware)),
 4. přeloží sketch do `build/`,
 5. zkopíruje aplikaci jako **OTA balíček**
    `build/ota/FlightControler-<verze>.bin` a vypíše velikost a SHA-256.
@@ -80,12 +81,53 @@ Modul obraz zapíše do druhého OTA oddílu, ověří ho a restartuje se.
 v záhlaví. Nahrávání se odmítne, když má modul méně než 30 kB volné RAM
 (zavřít ostatní okna s web UI). `.merged.bin` modul odmítne.
 
+## Verze firmware
+
+Verze má tvar **ETAPA.FUNKCE.OPRAVA**, například `1.2.3`. Pozice se čtou
+zprava:
+
+| Pozice | Příklad | Kdy se zvedá |
+|---|---|---|
+| OPRAVA (patch) | 1.2.3 → 1.2.4 | malá změna, oprava chyby |
+| FUNKCE (minor) | 1.2.3 → 1.3.0 | nová funkce nebo sada funkcí |
+| ETAPA (major) | 1.2.3 → 2.0.0 | dokončená etapa projektu |
+
+Při zvednutí vyšší pozice se nižší nulují. První verze s tímto
+číslováním je **1.0.0** (do té doby se FW značil datem a časem buildu
+`yyyy-MM-dd_HHmm`).
+
+- Číslo je v souboru [VERSION](../VERSION) v kořeni repa (commituje se).
+- Mění ho skript, nebo se dá přepsat ručně:
+
+  ```powershell
+  .\tools\version.ps1                 # vypíše verzi
+  .\tools\version.ps1 -Bump patch     # oprava
+  .\tools\version.ps1 -Bump minor     # nová funkce
+  .\tools\version.ps1 -Bump major     # nová etapa
+  .\tools\version.ps1 -Set 1.0.0      # nastavit přímo
+  ```
+
+- Build ji zapíše do `fw_version.h` (`FW_VERSION`), modul ji hlásí
+  v `/api/version` (`version`) a stejně se jmenuje balíček.
+- Verze se zvedá **při vydání**. Buildy mezi vydáními mají stejné číslo
+  jako poslední vydání a rozliší se datem kompilace, které web UI
+  ukazuje v závorce za verzí.
+- Aplikace porovnává verze číselně. Cokoli, co není `X.Y.Z` (staré
+  datumové verze, `dev` z Arduino IDE), bere jako starší než každou
+  `X.Y.Z`.
+
 ## Vydání nové verze na GitHub
 
-```
-.\tools\release.ps1 -Notes "Co je nového"
+```powershell
+.\tools\version.ps1 -Bump minor               # 1. zvednout verzi
+git add VERSION; git commit ...               # 2. commitnout (s ostatními změnami)
+.\tools\release.ps1 -Notes "Co je nového"     # 3. vydat
 .\tools\release.ps1 -Notes "..." -NoBuild     # použít poslední build
 ```
+
+`release.ps1` skončí chybou, když verze v `VERSION` není vyšší než
+vydaná verze v `latest.json`, aby se vydání nepřepsalo omylem.
+Parametr `-Force` vydá i tak.
 
 Spouštět v PowerShellu přímo (`& .\tools\release.ps1`), ne přes
 `powershell -File` – jinak se rozbije diakritika v poznámkách.

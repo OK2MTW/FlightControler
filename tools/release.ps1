@@ -6,7 +6,9 @@
 #   .\tools\release.ps1 -Notes "..." -NoBuild     # pouzit posledni build
 #
 # Co udela:
-#  1. prelozi firmware (tools/build.ps1) - verze = datum_cas buildu
+#  1. prelozi firmware (tools/build.ps1) - verze X.Y.Z ze souboru VERSION;
+#     musi byt vyssi nez vydana v latest.json (jinak skonci, viz -Force).
+#     Verzi pred vydanim zvednout: tools/version.ps1 -Bump patch|minor|major
 #  2. do klonu verejneho repa (vychozi ..\FlightControler-firmware) da:
 #       firmware/FlightControler-<verze>.bin   - balicek teto verze
 #       FlightControler-latest.bin             - staticky odkaz na nejnovejsi
@@ -25,9 +27,17 @@ param(
     [switch]$NoBuild,
     [string]$RepoDir = "",
     [int]$Keep = 5,
-    [switch]$NoGithubRelease
+    [switch]$NoGithubRelease,
+    [switch]$Force   # vydat i verzi, ktera neni vyssi nez vydana (prepise ji)
 )
 $ErrorActionPreference = "Stop"
+
+# Verze X.Y.Z -> cislo pro porovnani; stare verze (datum "yyyy-MM-dd_HHmm")
+# a cokoli jineho = -1, tedy starsi nez kazda X.Y.Z.
+function ConvertTo-VerKey([string]$v) {
+    if ($v -match '^(\d+)\.(\d+)\.(\d+)$') { return [int64]$Matches[1] * 1000000000000 + [int64]$Matches[2] * 1000000 + [int64]$Matches[3] }
+    return [int64]-1
+}
 $root = Split-Path -Parent $PSScriptRoot
 if (-not $RepoDir) { $RepoDir = Join-Path (Split-Path -Parent $root) "FlightControler-firmware" }
 $ghRepo = "OK2MTW/FlightControler-firmware"
@@ -45,11 +55,25 @@ $srcCommit = (git rev-parse --short HEAD).Trim()
 Pop-Location
 if ($dirty) { Write-Warning "Pracovni kopie ma necommitnute zmeny - vydani nepujde presne dohledat v historii ($srcCommit+zmeny)." }
 
+# Vydana verze (z verejneho repa) - kontrola jeste pred buildem
+Push-Location $RepoDir
+cmd /c "git pull -q 2>nul"   # prazdne repo (prvni vydani) nema co stahnout - chyba nevadi
+Pop-Location
+$published = ""
+$latestPath = Join-Path $RepoDir "latest.json"
+if (Test-Path $latestPath) { $published = ([System.IO.File]::ReadAllText($latestPath) | ConvertFrom-Json).version }
+$planned = ([System.IO.File]::ReadAllText((Join-Path $root "VERSION"))).Trim()
+if ((ConvertTo-VerKey $planned) -le (ConvertTo-VerKey $published)) {
+    $msg = "Verze $planned (soubor VERSION) neni vyssi nez vydana $published. Zvednete ji: .\tools\version.ps1 -Bump patch|minor|major"
+    if ($Force) { Write-Warning "$msg (pokracuji, -Force)" } else { throw $msg }
+}
+
 if (-not $NoBuild) { & (Join-Path $PSScriptRoot "build.ps1") }
 
 $verLine = Get-Content (Join-Path $root "firmware\fw_version.h") | Where-Object { $_ -match '#define FW_VERSION "(.+)"' }
 if (-not $verLine) { throw "Nelze precist verzi z firmware/fw_version.h" }
 $version = $Matches[1]
+if ($version -ne $planned) { throw "fw_version.h ($version) nesouhlasi se souborem VERSION ($planned) - spustte bez -NoBuild" }
 $src = Join-Path $root "build\ota\FlightControler-$version.bin"
 if (-not (Test-Path $src)) { throw "Chybi balicek $src (spustte bez -NoBuild)" }
 
@@ -59,7 +83,6 @@ $fileRel = "firmware/FlightControler-$version.bin"
 
 # --- obsah verejneho repa ---
 Push-Location $RepoDir
-cmd /c "git pull -q 2>nul"   # prazdne repo (prvni vydani) nema co stahnout - chyba nevadi
 New-Item -ItemType Directory -Force (Join-Path $RepoDir "firmware") | Out-Null
 Copy-Item $src (Join-Path $RepoDir $fileRel) -Force
 Copy-Item $src (Join-Path $RepoDir "FlightControler-latest.bin") -Force
@@ -77,9 +100,11 @@ $latest = [ordered]@{
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $RepoDir "latest.json"), ($latest | ConvertTo-Json) + "`n", $utf8)
 
-# jen poslednich $Keep balicku v pracovnim stromu
+# jen poslednich $Keep balicku v pracovnim stromu - razeni podle cisla
+# verze (abecedne by 1.10.0 bylo pred 1.9.0), stare "datumove" jsou nejstarsi
 Get-ChildItem (Join-Path $RepoDir "firmware") -Filter "FlightControler-*.bin" |
-    Sort-Object Name -Descending | Select-Object -Skip $Keep |
+    Sort-Object @{ Expression = { ConvertTo-VerKey ($_.BaseName -replace '^FlightControler-', '') } }, Name -Descending |
+    Select-Object -Skip $Keep |
     ForEach-Object { Remove-Item $_.FullName }   # smazani zaznamena git add -A nize
 
 $readme = @"

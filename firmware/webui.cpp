@@ -261,6 +261,20 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["accelValid"] = t.accelValid;
     doc["accelCalState"] = t.accelCalState;
     doc["accelCalStep"] = t.accelCalStep;
+    doc["accelCalErr"] = t.accelCalErr;
+    doc["accelCalNeedAxis"] = t.accelCalNeedAxis;
+    doc["accelCalNeedSign"] = t.accelCalNeedSign;
+    doc["accelCalUsedMask"] = t.accelCalUsedMask;
+    {
+        JsonArray raw = doc["accelRaw"].to<JsonArray>();
+        JsonArray ro = doc["accelCalOffset"].to<JsonArray>();
+        JsonArray rs = doc["accelCalScale"].to<JsonArray>();
+        for (int i = 0; i < 3; i++) {
+            raw.add(roundf(t.accelRawG[i] * 1000) / 1000);
+            ro.add(roundf(t.accelCalResOffset[i] * 1000) / 1000);
+            rs.add(roundf(t.accelCalResScale[i] * 1000) / 1000);
+        }
+    }
     doc["magCalState"] = t.magCalState;
     doc["magCalRemainingMs"] = t.magCalRemainingMs;
     doc["gimbalCalState"] = t.gimbalCalState;

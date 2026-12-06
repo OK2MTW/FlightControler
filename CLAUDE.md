@@ -40,8 +40,10 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 - Web UI je `firmware/web/` a `tools/gen_web_assets.ps1` ho přibalí do
   `web_assets.h`. **Každý soubor ve `firmware/web/` skončí ve FW**, proto
   pomocné soubory patří jinam.
-- Verze FW je `yyyy-MM-dd_HHmm`. Generuje ji build do `fw_version.h`
-  (gitignored).
+- Verze FW je `ETAPA.FUNKCE.OPRAVA` (1.2.3) v souboru `VERSION`.
+  Zvedá se při vydání přes `tools\version.ps1 -Bump patch|minor|major`
+  (oprava / nová funkce / nová etapa). Build ji zapíše do
+  `fw_version.h` (gitignored). Pravidla viz docs/build.md.
 - Otevření COM5 (DTR) může modul resetovat.
 
 ## Pevná pravidla

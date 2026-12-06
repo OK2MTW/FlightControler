@@ -39,7 +39,14 @@ struct TelemetrySnapshot {
     uint32_t lastLoopDurationUs = 0;
     uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase
     uint8_t accelCalState = 0;    // viz accel_cal.h AccelCalStepState
-    uint8_t accelCalStep = 0;
+    uint8_t accelCalStep = 0;     // počet hotových poloh 0..6
+    uint8_t accelCalErr = 0;      // viz accel_cal.h AccelCalError (poslední měření / výsledek)
+    int8_t accelCalNeedAxis = -1; // požadavek na polohu v kroku, viz AccelCalWizard::needAxis()
+    int8_t accelCalNeedSign = 0;
+    uint8_t accelCalUsedMask = 0;
+    float accelRawG[3] = {0, 0, 0};        // nekalibrovaný akcelerometr (živá kontrola polohy v UI)
+    float accelCalResOffset[3] = {0, 0, 0}; // poslední výsledek kalibrace (i neplatný)
+    float accelCalResScale[3] = {1, 1, 1};
     bool selfcheckValid = false;
     bool accelValid = false;
     uint8_t magCalState = 0;      // viz mag_cal.h MagCalState
