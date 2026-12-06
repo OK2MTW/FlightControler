@@ -1,31 +1,149 @@
-# FlightControler – stabilizátor pro RC letadla
+# FlightControler – vlastní stabilizátor letu pro RC letadla
 
-ESP32-C3 modul (Waveshare ESP32-C3-Zero) se senzorem GY-86, vložený mezi
-RC přijímač (CRSF/ELRS nebo SBUS) a výstup k servům (Matek CRSF→PWM
-převodník nebo přímé PWM). Stabilizuje aileron/elevator/rudder, hlídá
-failsafe a výškový strop, posílá telemetrii do vysílače. Nastavuje se
-přes web UI na vlastní WiFi modulu – **<https://192.168.4.1>**, dá se
-nainstalovat jako aplikace do telefonu.
+**Stabilizátor letu pro RC letadla z levných běžně dostupných modulů,
+napsaný vibecodingem.** Modul ESP32-C3 se senzorem GY-86 se vloží mezi
+RC přijímač a serva. Drží letadlo ve vodorovné poloze, při ztrátě
+signálu ho bezpečně sníží k zemi a hlídá maximální výšku. Nastavuje se
+z mobilu přes WiFi.
 
-## Dokumentace
+> *English:* A DIY flight stabilizer for RC airplanes built from cheap
+> off-the-shelf modules (ESP32-C3 + GY-86) and written with AI-assisted
+> "vibecoding". It levels the plane, handles failsafe and an altitude
+> limit, and is configured from a phone over WiFi. Documentation is in
+> Czech. Licensed under GPL-3.0-or-later (code) and CC BY-SA 4.0 (docs).
 
-- [docs/README-status.md](docs/README-status.md) – aktuální stav, co je ověřeno a co ne
-- [docs/functional-spec.md](docs/functional-spec.md) – funkční specifikace (web UI, telemetrie, FW update…)
+| Stav modulu | Nastavení stabilizace | Kalibrace s průvodcem |
+|---|---|---|
+| ![Stav](wiki/img/stav.png) | ![Stabilizace](wiki/img/stabilizace-neulozeno.png) | ![Kalibrace](wiki/img/kalibrace-accel-krok3.png) |
+
+## Proč tenhle projekt vznikl
+
+Stabilizační přijímače a letové řídicí jednotky se dají koupit. Tenhle
+projekt chtěl zjistit něco jiného: **jestli dnes stačí mít nápad
+a nebát se ho zkusit.**
+
+Na stole leží malý levný modul s WiFi, senzorová destička z e-shopu
+a přijímač, který už v modelu stejně je. Kód nevznikl postaru řádek po
+řádku. Vznikl v rozhovoru s AI (Claude Code): co má stabilizátor dělat,
+jak se má chovat při ztrátě signálu, co je na stole špatně. AI navrhla
+a napsala kód, autor ho zkoušel na skutečném hardwaru, hlásil, co
+nefunguje, a společně to dotáhli. Výsledek má webové rozhraní s HTTPS,
+aplikaci do telefonu, aktualizace firmware z GitHubu přes WiFi a
+simulátor rozhraní na PC.
+
+Nejde o to, že AI udělá všechno sama. Nápady, rozhodnutí, testování
+a zodpovědnost za to, co poletí, zůstávají na člověku. Ale bariéra
+„na tohle nemám znalosti“ je dnes mnohem nižší než dřív. Když máte
+nápad, zkuste ho.
+
+## Co umí
+
+- **Stabilizace** křidélek, výškovky a směrovky (úhlová stabilizace
+  roll/pitch, tlumení vybočení). Síla v procentech, pod každým
+  posuvníkem je fyzikální význam („plná výchylka při 37,5°“).
+- **Režimy z vysílače:** vypnuto / plná stabilizace / výška a náklon
+  (3polohový přepínač), nouzová tvrdá stabilizace (záchrana z vývrtky).
+- **Failsafe** při ztrátě signálu: stáhne plyn a klouzavým sestupem
+  v kruzích sníží model k zemi.
+- **Výškový strop** (geofence): nepustí model nad nastavenou výšku, při
+  silném stoupavém proudu vypne motor a sestoupí.
+- **Telemetrie do vysílače** (CRSF/ELRS): náklon, kurz, výška, baterie,
+  režim.
+- **Vstup CRSF (ELRS) nebo SBUS**, výstup přes Matek CRSF→PWM převodník
+  nebo přímé PWM na serva.
+- **Web UI z mobilu** na vlastní WiFi modulu (HTTPS), instalovatelné
+  jako aplikace. Kalibrace s průvodcem, test serv, živý monitor kanálů,
+  3D zobrazení orientace.
+- **Aktualizace firmware přes WiFi:** aplikace sama stáhne novou verzi
+  z GitHubu a nahraje ji do modulu.
+
+## Stav projektu – čtěte před letem
+
+**Zatím nelétalo.** Všechno běží na stole se skutečným hardwarem
+(modul, senzory, Matek převodník, ESC, telefon), ale letový test ještě
+neproběhl. Stabilizace, failsafe ani výškový strop nejsou ověřené ve
+vzduchu. Co je ověřené a co ne, popisuje
+[docs/README-status.md](docs/README-status.md).
+
+**Stavba a provoz jsou výhradně na vlastní riziko.** Software se
+poskytuje tak, jak je, bez jakékoli záruky (viz body 15 a 16 licence
+GPL). Autor nenese odpovědnost za škody na modelu, majetku ani zdraví
+vzniklé jeho použitím. Za bezpečný let odpovídá vždy pilot. Dodržujte
+pravidla pro provoz bezpilotních letadel ve své zemi.
+
+## Hardware
+
+| Díl | Poznámka |
+|---|---|
+| Waveshare ESP32-C3-Zero | mozek, WiFi, USB-C |
+| GY-86 | MPU-6050 (gyro + akcelerometr), HMC5883L (kompas), MS5611 (barometr) |
+| RC přijímač ELRS (CRSF) nebo SBUS | CRSF umí i telemetrii zpět |
+| Matek CRSF-PWM-6 | převodník na serva; nebo serva přímo na piny modulu (PWM) |
+
+<img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-1db1b760eb92cc4cd09a0cb796a246e9.webp" alt="Waveshare ESP32-C3-Zero" height="160"> <img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" height="160">
+
+*Foto: © Waveshare ([zdroj](https://docs.waveshare.com/ESP32-C3-Zero)),
+© Matek Systems ([zdroj](https://www.mateksys.com/?portfolio=crsf-pwm)),
+zobrazeno přímo z webů výrobců.*
+
+Zapojení: [wiki – Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni)
+a [docs/pinout.md](docs/pinout.md).
+
+## Jak začít
+
+Návody s obrázky jsou ve **[wiki projektu](https://github.com/OK2MTW/FlightControler/wiki)**:
+
+1. [Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni)
+2. [První spuštění](https://github.com/OK2MTW/FlightControler/wiki/Prvni-spusteni) – nahrání FW, WiFi, certifikát, aplikace
+3. [Přehled aplikace](https://github.com/OK2MTW/FlightControler/wiki/Prehled-aplikace)
+4. [Kalibrace](https://github.com/OK2MTW/FlightControler/wiki/Kalibrace)
+5. [Stabilizace a režimy](https://github.com/OK2MTW/FlightControler/wiki/Stabilizace-a-rezimy)
+6. [Před prvním letem](https://github.com/OK2MTW/FlightControler/wiki/Pred-prvnim-letem)
+
+Hotový firmware: [OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware).
+
+### Sestavení ze zdrojáků (Windows)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\setup.ps1   # jednou: arduino-cli, ESP32 core, knihovny
+powershell -ExecutionPolicy Bypass -File .\tools\gen_certs.ps1   # jednou: vlastní certifikát pro HTTPS
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1   # kompilace
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Upload -Port COM5   # nahrání přes USB
+powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1  # simulátor web UI na PC (bez hardwaru)
+```
+
+Podrobně: [wiki – Vlastní build a vývoj](https://github.com/OK2MTW/FlightControler/wiki/Vlastni-build-a-vyvoj).
+
+## Dokumentace v repozitáři
+
+- [docs/README-status.md](docs/README-status.md) – co je ověřeno, rozhodnutí, historie
+- [docs/functional-spec.md](docs/functional-spec.md) – funkční specifikace
+- [docs/algorithm.md](docs/algorithm.md), [docs/parameters.md](docs/parameters.md) – regulace a parametry
 - [docs/pinout.md](docs/pinout.md) – zapojení
-- [docs/algorithm.md](docs/algorithm.md), [docs/parameters.md](docs/parameters.md)
-- [docs/build.md](docs/build.md) – kompilace, nahrání přes USB a přes WiFi, vydání nové verze
-- [docs/https-certifikat.md](docs/https-certifikat.md) – certifikát pro HTTPS, instalace do telefonu/PC
-- [docs/websim.md](docs/websim.md) – simulátor web UI na PC (ladění vzhledu, snímky pro manuál)
-- [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) – plán UI ve vysílači EdgeTX (TX16S, Pocket) – návrh, zatím neimplementováno
+- [docs/build.md](docs/build.md) – kompilace, nahrání, vydání
+- [docs/https-certifikat.md](docs/https-certifikat.md) – HTTPS a certifikát
+- [docs/websim.md](docs/websim.md) – simulátor web UI na PC
+- [wiki/](wiki/) – zdroj stránek wiki a snímky obrazovky
 
-## Rychlý start (Windows)
+## Licence
 
-```
-powershell -ExecutionPolicy Bypass -File .\tools\setup.ps1   # jednou: toolchain
-powershell -ExecutionPolicy Bypass -File .\tools\build.ps1   # kompilace + balíček pro web UI
-powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Upload -Port COM5
-& .\tools\release.ps1 -Notes "Co je nového"                  # vydání na GitHub
-powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1  # simulátor web UI na PC
-```
+Projekt je otevřený pro inspiraci, učení, úpravy i vlastní stavbu.
+Kdo na něm staví, musí svou práci zase zveřejnit.
 
-Hotové balíčky FW: [OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware).
+- **Kód** – [GNU GPL v3 nebo novější](LICENSE) (GPL-3.0-or-later),
+  stejně jako ExpressLRS, INAV nebo ArduPilot. Můžete ho používat,
+  upravovat, šířit i prodávat. Kdo ale šíří firmware nebo zařízení
+  s ním (i upravené), musí předat i **celé zdrojové kódy pod stejnou
+  licencí**. Bez záruky a bez odpovědnosti autora.
+- **Dokumentace, wiki a snímky obrazovky** – [CC BY-SA 4.0](LICENSE-docs.txt):
+  sdílet a upravovat s uvedením autora, pod stejnou licencí.
+- **Cizí knihovny** (Arduino core pro ESP32, ESP-IDF, ArduinoJson,
+  Adafruit NeoPixel, DShotRMT …) mají své vlastní licence, které mají
+  přednost. Seznam: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Fotografie modulů** jsou majetkem výrobců (Waveshare, Matek),
+  zobrazují se přímo z jejich webů a licence projektu se na ně
+  nevztahuje.
+
+---
+
+Copyright © 2026 OK2MTW · vytvořeno s pomocí [Claude Code](https://claude.com/claude-code)

@@ -49,9 +49,13 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 ## Pevná pravidla
 
 - **Bezpečnost:**
-  - Hlavní repo `OK2MTW/FlightControler` je **neveřejné**.
-  - Do veřejného `OK2MTW/FlightControler-firmware` jdou jen vydané .bin
-    a `latest.json` přes `release.ps1`.
+  - Hlavní repo `OK2MTW/FlightControler` je od 6. 12. 2026 **veřejné**
+    (GPL-3.0-or-later). Vše commitnuté je vidět světu – žádné osobní
+    údaje, klíče, hesla ani tokeny, ani v commit zprávách.
+  - Do veřejného `OK2MTW/FlightControler-firmware` jdou vydané .bin,
+    `latest.json`, `LICENSE` a `THIRD-PARTY-NOTICES.md` přes `release.ps1`.
+  - Wiki se upravuje jen ve zdroji `wiki/` a zveřejňuje
+    `tools\publish-wiki.ps1` (na pokyn uživatele, jako push).
   - **Nikdy necommituj** `certs/private/`, `*.key`,
     `firmware/server_cert.h`, `firmware/fw_version.h`.
 - **Commit, push a publikování:** jen když to uživatel chce. Na jeho
@@ -81,3 +85,5 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 | [docs/websim.md](docs/websim.md) | simulátor web UI na PC |
 | [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) | plán UI ve vysílači (odloženo) |
 | [docs/future-multiservo-mixer-project.md](docs/future-multiservo-mixer-project.md) | koncept budoucího samostatného projektu |
+| [wiki/](wiki/) | zdroj GitHub wiki (uživatelské návody), snímky `wiki/img/` ze simulátoru (`tools/websim/wiki-shots.mjs`), zveřejnění `tools/publish-wiki.ps1` |
+| [LICENSE](LICENSE), [LICENSE-docs.txt](LICENSE-docs.txt), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | licence: kód GPL-3.0-or-later, dokumentace a wiki CC BY-SA 4.0, cizí knihovny (nová knihovna = doplnit sem, musí být slučitelná s GPL-3.0) |

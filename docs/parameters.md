@@ -81,7 +81,7 @@ vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění.
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
 | max_altitude | maximální výška od startu | 200 | 0 | 600 | m |
-| Kalt | P zesílení měkkého stropu | 0.5 | 0.1 | 2.0 | – |
+| Kalt | P zesílení měkkého stropu (o kolik stupňů sklopit příď na každý metr nad stropem) | 0.5 | 0.1 | 2.0 | °/m |
 
 ## Výškový strop – razantní sestup
 
@@ -89,7 +89,7 @@ vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění.
 |---|---|---|---|---|---|
 | ALT_LIMIT_CLIMB_THRESHOLD | práh stoupavé rychlosti pro spuštění | 5 | 1 | 15 | m/s |
 | ALT_LIMIT_TIME_BUDGET | cílový čas na dostání se pod strop | 10 | 5 | 30 | s |
-| Kp_descent | rychlost adaptace úhlu klesání | 0.3 | 0.05 | 1.0 | – |
+| Kp_descent | rychlost adaptace úhlu klesání | 0.3 | 0.05 | 1.0 | °/s na 1 m/s |
 | RUDDER_ALT_LIMIT | výchylka rudder pro ~40 m průměr kruhu | 60 | 20 | 100 | % |
 | ALT_LIMIT_HYSTERESIS | pásmo proti oscilaci při návratu řízení | 5 | 1 | 20 | m |
 

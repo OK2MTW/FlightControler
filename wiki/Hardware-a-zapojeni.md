@@ -1,0 +1,117 @@
+# Hardware a zapojení
+
+## Díly
+
+| Díl | K čemu |
+|---|---|
+| **Waveshare ESP32-C3-Zero** | řídicí modul: procesor, WiFi, USB-C, RGB LED |
+| **GY-86** | senzory na I2C: MPU-6050 (gyro + akcelerometr), HMC5883L (kompas), MS5611 (barometr) |
+| **RC přijímač** | ELRS/Crossfire s výstupem CRSF (umí telemetrii zpět), nebo jakýkoli přijímač se SBUS (bez telemetrie) |
+| **Matek CRSF-PWM-6** | převodník CRSF → PWM pro serva a ESC (výchozí zapojení) |
+| ESC + motor | ověřeno s BLHeli 14 ESC přes standardní PWM |
+
+Matek převodník není povinný: modul umí poslat 4 servo kanály přímo
+jako PWM (režim **Přímé PWM**, viz níže).
+
+### Waveshare ESP32-C3-Zero
+
+Malý modul s čipem ESP32-C3, USB-C, tlačítky BOOT
+a RESET a RGB LED WS2812 na GP10.
+
+<img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-1db1b760eb92cc4cd09a0cb796a246e9.webp" alt="Waveshare ESP32-C3-Zero" width="320">
+
+![Pinout ESP32-C3-Zero](https://docs.waveshare.com/assets/images/ESP32-C3-Zero-Pinout-c3426b401a37b8255c56fe67d09708d6.webp)
+
+*Foto a pinout: © Waveshare, zobrazeno přímo z
+[dokumentace výrobce](https://docs.waveshare.com/ESP32-C3-Zero).*
+
+### Matek CRSF-PWM-6
+
+Převodník CRSF → 6× PWM (25 × 16 mm, 1,3 g). Kromě serv umí měřit
+napětí baterie a posílá ho telemetrií zpět.
+
+![Matek CRSF-PWM-6](https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg)
+
+*Foto: © Matek Systems, zobrazeno přímo ze
+[stránky výrobce](https://www.mateksys.com/?portfolio=crsf-pwm).*
+
+### GY-86 (senzorová deska)
+
+Deska GY-86 nemá jednoho výrobce, prodává ji mnoho obchodů pod stejným
+názvem. Oficiální fotka proto neexistuje. Rozměr je cca 21,5 × 17 mm,
+na desce jsou čipy MPU-6050, HMC5883L a MS5611 a stabilizátor 3,3 V.
+Pozor na klony s jinými čipy (např. jiný kompas) – firmware počítá
+přesně s těmito třemi.
+
+## Schéma
+
+```
+RC přijímač  ⇄  UART (CRSF nebo SBUS)  ⇄  ESP32-C3  ⇄  UART (CRSF)  →  Matek CRSF-PWM-6 → serva, ESC
+                                              │
+                                              ├─ I2C → GY-86 (gyro, akcelerometr, kompas, barometr)
+                                              ├─ WiFi → web UI v telefonu (jen na zemi)
+                                              └─ RGB LED → stavová signalizace
+```
+
+## Piny modulu
+
+| GPIO | Funkce |
+|---|---|
+| 5V | napájení modulu (z BEC Mateku nebo ESC) |
+| GND | společná zem všech dílů |
+| 3V3 | napájení GY-86 |
+| GP0 | měření napětí baterie přes odporový dělič (volitelné) |
+| GP2 | od Mateku (telemetrie), nebo PWM Aileron L |
+| GP3 | do Mateku (CRSF), nebo PWM Aileron R |
+| GP4 | výstup ESC (plyn) – volitelný, místo kanálu na Mateku |
+| GP5 | PWM Elevator (jen režim Přímé PWM) |
+| GP6 | PWM Rudder (jen režim Přímé PWM) |
+| GP8 | I2C SDA → GY-86 |
+| GP9 | I2C SCL → GY-86 (zároveň tlačítko BOOT) |
+| GP10 | vestavěná RGB LED |
+| GP20 | RX ← výstup přijímače |
+| GP21 | TX → přijímač (telemetrie, jen CRSF) |
+
+### GY-86
+
+| GY-86 | Modul |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| SDA | GP8 |
+| SCL | GP9 |
+
+Kompas a barometr jsou na desce GY-86 na stejné sběrnici, stačí tyto
+4 vodiče.
+
+### Měření baterie (volitelné)
+
+Dělič Vbat → R1 → GP0 → R2 → GND. Výchozí 10 kΩ / 1 kΩ měří do ~34 V
+(6S s rezervou). Hodnoty rezistorů se zadávají v aplikaci (Konfigurace →
+Měření napětí baterie). Bez zapojeného děliče měření vypněte.
+
+## Doporučení
+
+- Vodiče SDA/SCL ke GY-86 co nejkratší a zkroucené, dál od motoru
+  a silových kabelů. Firmware umí zaseknutou I2C sběrnici obnovit, ale
+  rušení je lepší nemít.
+- Všechny signály jsou 3,3 V. Přijímač i převodník musí 3,3 V logiku
+  snést (běžné, ale ověřte).
+- Keramickou anténu modulu nezakrývejte (kov, jiná deska).
+- Senzor GY-86 pevně přichyťte k modelu. Natočení v modelu může být
+  libovolné, vyrovná ho kalibrace.
+
+Podrobný pinout: [docs/pinout.md](https://github.com/OK2MTW/FlightControler/blob/main/docs/pinout.md).
+
+## Stavová LED
+
+| Barva | Význam |
+|---|---|
+| červená, rychle bliká | failsafe |
+| purpurová, rychle bliká | výškový strop – razantní sestup |
+| žlutá, pomalu bliká | probíhá selfcheck |
+| oranžová, pomalu bliká | není spojení s přijímačem |
+| modrá, pomalu bliká | chybí selfcheck (kalibrace) |
+| červená trvale | model stojí, WiFi zapnutá |
+| žlutá trvale | model stojí, WiFi vypnutá |
+| zelená / azurová / tlumeně bílá | za letu: plná stabilizace / výška a náklon / vypnuto |

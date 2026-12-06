@@ -31,8 +31,8 @@ const DEFAULT_SETTINGS = {
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
 };
 
-export const MODULE_VERSION = '1.0.0';
-export const NEWER_VERSION = '1.1.0';
+export const MODULE_VERSION = '1.1.0';
+export const NEWER_VERSION = '1.2.0';
 
 // Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
 export const FAKE_FW = Buffer.alloc(256 * 1024, 0xA5);

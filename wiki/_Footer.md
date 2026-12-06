@@ -1,0 +1,1 @@
+FlightControler · © 2026 OK2MTW · text a snímky [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) · kód [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html) · bez záruky, provoz na vlastní riziko · zdroj wiki je ve složce [wiki/](https://github.com/OK2MTW/FlightControler/tree/main/wiki)

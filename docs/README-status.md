@@ -9,8 +9,10 @@ status: v2.5 - běží na reálném HW na stole (bez letu); HTTPS web UI, aplika
 
 Modul **Waveshare ESP32-C3-Zero + GY-86** běží na stole s Matek
 CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). Za letu ani
-s vysílačem zatím testováno nebylo. Zdrojový kód je v neveřejném
-repozitáři `OK2MTW/FlightControler`, vydané FW ve veřejném
+s vysílačem zatím testováno nebylo. Zdrojový kód je od 6. 12. 2026
+veřejný ([OK2MTW/FlightControler](https://github.com/OK2MTW/FlightControler),
+GPL-3.0-or-later, návody ve [wiki](https://github.com/OK2MTW/FlightControler/wiki)),
+vydané FW ve veřejném
 [OK2MTW/FlightControler-firmware](https://github.com/OK2MTW/FlightControler-firmware).
 
 Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM

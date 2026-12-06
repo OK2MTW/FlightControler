@@ -141,13 +141,35 @@ Skript přeloží FW a do **veřejného** repozitáře
 - `latest.json` – verze, velikost, SHA-256, poznámky (čte aplikace),
 - GitHub Release `v<verze>` s balíčkem (historie pro lidi).
 
-Zdrojový kód zůstává v neveřejném repozitáři `OK2MTW/FlightControler`.
+Zdrojový kód je ve veřejném repozitáři `OK2MTW/FlightControler`. Do
+repa s firmware se při každém vydání kopíruje i `LICENSE`
+a `THIRD-PARTY-NOTICES.md` a README odkazuje na zdrojový kód (GPL).
 Aplikace stahuje z `raw.githubusercontent.com` – stažení z GitHub
 Releases prohlížeč nepovolí (chybí CORS hlavička). Raw obsah má cache
 ~5 min, nová verze se v aplikaci může objevit se zpožděním.
 
 Před vydáním commitnout změny – `latest.json` obsahuje zkrácený hash
 commitu zdrojového repa (`source`).
+
+## Wiki
+
+Zdroj wiki je ve složce [wiki/](../wiki/) (stránky `*.md`, snímky
+`wiki/img/` ze simulátoru, viz [websim.md](websim.md#snímky-pro-wiki)).
+GitHub wiki je samostatné git repo, zveřejní se skriptem:
+
+```powershell
+& .\tools\publish-wiki.ps1 -DryRun   # jen ukáže změny
+& .\tools\publish-wiki.ps1           # commit + push do <repo>.wiki.git
+```
+
+- Odkazy `img/x.png` se při kopírování přepíšou na adresu souboru
+  v hlavním repu (`github.com/OK2MTW/FlightControler/raw/main/wiki/img/`),
+  obrázky se do wiki repa nekopírují. Funguje jen u **veřejného** repa
+  a až po pushnutí obrázků do `main`.
+- Wiki repo vznikne až po zapnutí wiki (Settings → Features → Wikis)
+  a vytvoření první stránky na webu.
+- Stránky ve wiki, které ve zdroji nejsou, skript smaže – wiki se
+  upravuje jen ve zdroji, ne na webu.
 
 ## Nastavení desky
 

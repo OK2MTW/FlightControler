@@ -56,13 +56,14 @@ function fileName(o) {
   return path.join(OUT, o.device, parts.join('-') + '.png');
 }
 
-// Jeden snímek. o = {device, page, scenario, landscape, https, full, state, run}
+// Jeden snímek. o = {device, page, scenario, landscape, https, full, state, run, file?, dpr?}
+// file = vlastní cesta výstupu (wiki-shots.mjs), dpr = jiný poměr pixelů (menší soubory)
 export async function takeShot(o, baseUrl) {
   const d = DEVICES[o.device];
   if (!d) throw new Error('Neznámý telefon: ' + o.device);
   const b = await getBrowser();
   const vp = o.landscape ? { width: d.height, height: d.width } : { width: d.width, height: d.height };
-  const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: d.dpr, isMobile: true, hasTouch: true, locale: 'cs-CZ' });
+  const ctx = await b.newContext({ viewport: vp, deviceScaleFactor: o.dpr || d.dpr, isMobile: true, hasTouch: true, locale: 'cs-CZ' });
   const host = new URL(baseUrl).hostname;
   await ctx.addCookies([
     { name: 'simScenario', value: o.scenario || 'normal', domain: host, path: '/' },
@@ -76,7 +77,7 @@ export async function takeShot(o, baseUrl) {
     await page.goto(baseUrl + '/#/' + o.page, { waitUntil: 'load' });
     await page.waitForTimeout(o.scenario === 'offline' || o.scenario === 'fwnew' ? 2500 : 1500);
     if (o.run) await o.run(page);
-    const file = fileName(o);
+    const file = o.file || fileName(o);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await page.screenshot({ path: file, fullPage: !!o.full });
     return file;

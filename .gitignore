@@ -23,3 +23,6 @@ firmware/fw_version.h
 
 # Simulator web UI - zavislosti (npm install v tools/websim)
 tools/websim/node_modules/
+
+# Pracovni snimky ze simulatoru (tools/websim/shots.mjs); snimky pro wiki jsou ve wiki/img
+docs/img/

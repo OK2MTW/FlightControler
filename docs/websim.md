@@ -51,6 +51,25 @@ s DPR telefonu. Snímky i DevTools už ano.
 - `--full` uloží celou délku stránky.
 - Ukázkové stavy (běžící selfcheck, kalibrace kompasu, průvodci, neuložené
   změny) jsou v `STATES` v `tools/websim/shots.mjs` a dají se doplnit.
+- `docs/img/` je jen pracovní výstup, do gitu nepatří.
+
+### Snímky pro wiki
+
+```powershell
+node tools\websim\wiki-shots.mjs                 # všechny snímky wiki do wiki/img
+node tools\websim\wiki-shots.mjs kalibrace ota   # jen snímky, jejichž jméno obsahuje slovo
+```
+
+- Vybraný seznam snímků (stránky, scénáře, postupy kalibrace, FC Info)
+  je v `SHOTS` v `tools/websim/wiki-shots.mjs`. Jména souborů jsou
+  pevná, stránky wiki na ně odkazují (`wiki/*.md`, `README.md`).
+- A55 s DPR 2 (menší soubory než `shots.mjs`). Verze v záhlaví je
+  `MODULE_VERSION` v `mock.mjs` – před snímky pro wiki ji srovnat
+  s `VERSION`.
+- Po změně UI snímky přegenerovat a commitnout, pak `tools\publish-wiki.ps1`
+  ([build.md](build.md#wiki)).
+- Spouštět přímo přes `node` nebo `& .\tools\websim.ps1` – přes
+  `powershell -File` se pole `-ShotArgs` předá špatně.
 
 ## Údržba
 
