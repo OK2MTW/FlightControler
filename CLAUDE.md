@@ -1,0 +1,79 @@
+# FlightControler – pokyny pro Claude Code
+
+Stabilizátor pro RC letadla: ESP32-C3 (Waveshare ESP32-C3-Zero) + GY-86,
+vložený mezi ELRS/CRSF nebo SBUS přijímač a Matek CRSF-PWM-6 (nebo přímé
+PWM). Firmware Arduino (esp32 core 3.3.11), web UI přes HTTPS na vlastní
+WiFi modulu, aplikace do telefonu (PWA), FW z GitHubu.
+
+## Navázání na předchozí práci
+
+**Na začátku každé session si přečti [docs/HANDOFF.md](docs/HANDOFF.md).**
+Je v něm aktuální stav, rozpracované a otevřené úkoly a co se dělalo
+naposledy. Na konci session (nebo když je kontext velký) ho aktualizuj
+příkazem `/predani`.
+
+## Jak pracovat s uživatelem
+
+- **Komunikuj česky.** Kód a komentáře jsou česky nebo anglicky jako
+  dosud, commit zprávy česky bez diakritiky.
+- Uživatel testuje sám na HW. PC má jen jednu WiFi: když je na WiFi
+  modulu, Claude nemá internet. Ladění na HW proto jde přes USB sériový
+  výpis (`[diag]` řádek, COM5) a uživatel testuje na telefonu.
+- Pro ladění vzhledu web UI bez HW je **simulátor**
+  (`tools\websim.ps1`, viz [docs/websim.md](docs/websim.md)).
+- **Nevyvíjej, co uživatel odložil**, dokud k tomu nedá pokyn. Seznam je
+  v HANDOFF.md, sekce „Odloženo“.
+- Ověřuj tvrzení o cizích systémech (ELRS, EdgeTX, Matek) ve zdrojích
+  nebo dokumentaci, ne z paměti, a uváděj zdroje.
+
+## Build a nahrání
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1                  # kompilace
+powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Upload -Port COM5
+& .\tools\release.ps1 -Notes "Co je nového"   # vydání do veřejného repa (spouštět takto, in-process)
+powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # simulátor web UI
+```
+
+- FQBN: `esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=no_fs`.
+  arduino-cli je lokálně v `tools/`.
+- Web UI je `firmware/web/` a `tools/gen_web_assets.ps1` ho přibalí do
+  `web_assets.h`. **Každý soubor ve `firmware/web/` skončí ve FW**, proto
+  pomocné soubory patří jinam.
+- Verze FW je `yyyy-MM-dd_HHmm`. Generuje ji build do `fw_version.h`
+  (gitignored).
+- Otevření COM5 (DTR) může modul resetovat.
+
+## Pevná pravidla
+
+- **Bezpečnost:**
+  - Hlavní repo `OK2MTW/FlightControler` je **neveřejné**.
+  - Do veřejného `OK2MTW/FlightControler-firmware` jdou jen vydané .bin
+    a `latest.json` přes `release.ps1`.
+  - **Nikdy necommituj** `certs/private/`, `*.key`,
+    `firmware/server_cert.h`, `firmware/fw_version.h`.
+- **Commit, push a publikování:** jen když to uživatel chce. Commit
+  zprávy piš přes soubor (`git commit -F`), protože PS 5.1 rozbíjí
+  uvozovky.
+- **Nevracet zrušené věci:** jméno `flightcontroler.lan`, captive portal,
+  vlastní DNS server. Web UI je jen na `https://192.168.4.1`.
+- **Kompas:** jen telemetrie a informace, stabilizace ani rudder ho
+  nepoužívají.
+- **ESC (BLHeli 14):** jen PWM, žádný DShot.
+- **HTTPS:** max. 2 TLS spojení (každé ~45 kB RAM). Před OTA je hlídka na
+  30 kB volné haldy.
+
+## Mapa dokumentace
+
+| Soubor | Obsah |
+|---|---|
+| [docs/HANDOFF.md](docs/HANDOFF.md) | **stav pro navázání**, úkoly, poslední session |
+| [docs/README-status.md](docs/README-status.md) | co je ověřeno na HW, rozhodnutí, historie |
+| [docs/functional-spec.md](docs/functional-spec.md) | funkční specifikace (web UI, telemetrie, OTA, failsafe…) |
+| [docs/algorithm.md](docs/algorithm.md), [docs/parameters.md](docs/parameters.md) | algoritmy, parametry |
+| [docs/pinout.md](docs/pinout.md) | zapojení |
+| [docs/build.md](docs/build.md) | build, nahrání, vydání |
+| [docs/https-certifikat.md](docs/https-certifikat.md) | vlastní CA, instalace certifikátu |
+| [docs/websim.md](docs/websim.md) | simulátor web UI na PC |
+| [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) | plán UI ve vysílači (odloženo) |
+| [docs/future-multiservo-mixer-project.md](docs/future-multiservo-mixer-project.md) | koncept budoucího samostatného projektu |
