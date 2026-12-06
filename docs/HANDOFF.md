@@ -5,7 +5,7 @@ začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start dalš�
 session“ níže.
 
 **Poslední aktualizace:** 2026-12-06. Poslední commit před handoffem:
-`a559378`.
+`cfd3d5c`.
 
 ## Start další session
 
@@ -83,6 +83,7 @@ za slabá místa (rozložení na A55, sticky lišta, dlouhé texty), a navrhni �
   - Dokumentace.
   - Specifikace UI ve vysílači.
   - Simulátor web UI na PC.
+  - Navazování sessions (CLAUDE.md, HANDOFF.md, `/navaz`, `/predani`).
 - **2026-12-05:**
   - Import do gitu.
   - Fáze 0–3: esp_http_server, gzip assets, OTA, HTTPS s vlastní CA.
