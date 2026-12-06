@@ -59,7 +59,7 @@ $fileRel = "firmware/FlightControler-$version.bin"
 
 # --- obsah verejneho repa ---
 Push-Location $RepoDir
-git pull -q 2>$null
+cmd /c "git pull -q 2>nul"   # prazdne repo (prvni vydani) nema co stahnout - chyba nevadi
 New-Item -ItemType Directory -Force (Join-Path $RepoDir "firmware") | Out-Null
 Copy-Item $src (Join-Path $RepoDir $fileRel) -Force
 Copy-Item $src (Join-Path $RepoDir "FlightControler-latest.bin") -Force
@@ -80,7 +80,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 # jen poslednich $Keep balicku v pracovnim stromu
 Get-ChildItem (Join-Path $RepoDir "firmware") -Filter "FlightControler-*.bin" |
     Sort-Object Name -Descending | Select-Object -Skip $Keep |
-    ForEach-Object { git rm -q --cached $_.FullName 2>$null; Remove-Item $_.FullName }
+    ForEach-Object { Remove-Item $_.FullName }   # smazani zaznamena git add -A nize
 
 $readme = @"
 # FlightControler - firmware
