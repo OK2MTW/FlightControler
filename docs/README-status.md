@@ -5,7 +5,7 @@ status: v2.5 - běží na reálném HW na stole (bez letu); HTTPS web UI, aplika
 
 # Stav prototypu
 
-## Aktuální stav (6. 12. 2026)
+## Aktuální stav (7. 12. 2026)
 
 Modul **Waveshare ESP32-C3-Zero + GY-86** běží na stole s Matek
 CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). Za letu ani
@@ -31,6 +31,8 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   daty), spuštění bez modulu, automatické připojení po návratu na WiFi
   modulu, stažení FW z GitHubu a nahrání do modulu.
 - Měření baterie z Mateku i z GP0 zobrazené vedle sebe.
+- FW 1.0.0 (nové UI, kalibrace akcelerometru s modelem) – test na stole
+  dopadl dobře.
 
 ### Připraveno, zatím neověřeno
 
@@ -39,6 +41,10 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   ([functional-spec.md](functional-spec.md#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
   Čeká na test s vysílačem (EdgeTX – Objevit senzory).
 - Automatické vypnutí WiFi 5 min po poslední aktivitě ve web UI.
+- FW 1.1.0 (gainy v procentech, max. korekce) – vydán na GitHub,
+  čeká na test aktualizace z GitHubu a chování na HW.
+- Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
+  netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit
   před prvním letem“ níže.
 
@@ -55,6 +61,12 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   místo data buildu – soubor `VERSION`, pravidla v
   [build.md](build.md#verze-firmware). Aplikace z telefonu nabízí jen
   novější FW než v modulu (starší se dřív omylem nahrál).
+- **Gainy v procentech 0–100 %** (FW 1.1.0, po vzoru FrSky S8R):
+  100 % = plná výchylka při 15° odchylky, max. korekce omezuje autoritu
+  stabilizace; viz [parameters.md](parameters.md).
+- **Napájení modulu z pinu 5V Mateku** (střední piny servo konektorů,
+  BEC z ESC), ne z plošky 4V5 (malý proud). GY-86 napájený do pinu
+  3.3V desky, VCC_IN volný.
 - Telefon nemůže být zároveň na WiFi modulu a na internetu (Android
   s WiFi bez internetu posílá provoz přes mobilní data) – FW z GitHubu
   se proto stahuje mimo modul a nahrává až po připojení.

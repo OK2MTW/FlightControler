@@ -21,6 +21,9 @@ příkazem `/predani`.
   výpis (`[diag]` řádek, COM5) a uživatel testuje na telefonu.
 - Pro ladění vzhledu web UI bez HW je **simulátor**
   (`tools\websim.ps1`, viz [docs/websim.md](docs/websim.md)).
+- **FW nenahrávej přes USB sám** (`build.ps1 -Upload`), jen na výslovný
+  pokyn. Novou verzi vydej na GitHub (`release.ps1`) a uživatel ji
+  testuje aktualizací z GitHubu.
 - **Nevyvíjej, co uživatel odložil**, dokud k tomu nedá pokyn. Seznam je
   v HANDOFF.md, sekce „Odloženo“.
 - Ověřuj tvrzení o cizích systémech (ELRS, EdgeTX, Matek) ve zdrojích
@@ -67,9 +70,21 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
   vlastní DNS server. Web UI je jen na `https://192.168.4.1`.
 - **Kompas:** jen telemetrie a informace, stabilizace ani rudder ho
   nepoužívají.
-- **ESC (BLHeli 14):** jen PWM, žádný DShot.
+- **ESC (BLHeli 14):** autorův ESC jede jen PWM. DShot300/600 na GP4
+  zůstává ve FW jako netestovaná alternativa pro ESC s DShot (wiki
+  „Zapojení bez Mateku“), neodstraňovat.
 - **HTTPS:** max. 2 TLS spojení (každé ~45 kB RAM). Před OTA je hlídka na
   30 kB volné haldy.
+
+## Wiki a obrázky
+
+- Snímek obrazovky ve wiki je nejvýš jedna obrazovka telefonu, delší
+  obsah jako výřez bloku. Vkládá se `<img src="img/x.png" alt="…"
+  width="260">` (obrázek nesmí přesáhnout ~80 % výšky obrazovky).
+- Fotky modulů od výrobců/obchodů se jen odkazují (hotlink) s uvedením
+  zdroje, do repa se nekopírují. Schémata jsou vlastní kresba
+  (`tools/websim/zapojeni.mjs`), ne fotky.
+- Netestované věci se ve wiki výslovně označí „Netestováno“.
 
 ## Mapa dokumentace
 
@@ -85,5 +100,5 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 | [docs/websim.md](docs/websim.md) | simulátor web UI na PC |
 | [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) | plán UI ve vysílači (odloženo) |
 | [docs/future-multiservo-mixer-project.md](docs/future-multiservo-mixer-project.md) | koncept budoucího samostatného projektu |
-| [wiki/](wiki/) | zdroj GitHub wiki (uživatelské návody), snímky `wiki/img/` ze simulátoru (`tools/websim/wiki-shots.mjs`), zveřejnění `tools/publish-wiki.ps1` |
+| [wiki/](wiki/) | zdroj GitHub wiki (uživatelské návody), snímky `wiki/img/` ze simulátoru (`tools/websim/wiki-shots.mjs`), schémata zapojení `tools/websim/zapojeni.mjs`, zveřejnění `tools/publish-wiki.ps1` |
 | [LICENSE](LICENSE), [LICENSE-docs.txt](LICENSE-docs.txt), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | licence: kód GPL-3.0-or-later, dokumentace a wiki CC BY-SA 4.0, cizí knihovny (nová knihovna = doplnit sem, musí být slučitelná s GPL-3.0) |

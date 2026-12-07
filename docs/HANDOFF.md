@@ -4,8 +4,8 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-06 (3. session). Poslední commit před handoffem:
-`95b9fff`. Vše je commitnuté a pushnuté (kromě untracked `docs/img/`).
+**Poslední aktualizace:** 2026-12-07 (4. session). Poslední commit před handoffem:
+`0ff3cc3`. Vše je commitnuté a pushnuté, wiki zveřejněná.
 
 ## Start další session
 
@@ -13,97 +13,79 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Minule jsme zavedli verzování FW ETAPA.FUNKCE.OPRAVA (soubor VERSION,
-tools\version.ps1, kontrola v release.ps1) a vydali FW 1.0.0 na GitHub;
-1.0.0 je nahraný v modulu přes USB. Nejdřív se mě zeptej, jak dopadl
-test na HW (FW 1.0.0 v záhlaví, nové UI, kalibrace akcelerometru
-s modelem) a podle výsledku oprav chyby - oprava se vydává jako 1.0.1
-(tools\version.ps1 -Bump patch, commit, release.ps1). Pak ověř, jestli
-mám v .claude/settings.local.json povolení pro release.ps1 a git push,
-a pokračujeme laděním vzhledu web UI v simulátoru (sticky lišta,
-@media breakpointy).
+Minule jsme vydali FW 1.1.0 (gainy stabilizace v procentech 0-100 %,
+nový parametr max. korekce), zveřejnili repo pod GPL-3.0 a připravili
+wiki se snímky ze simulátoru, fotkami modulů a dvěma schématy zapojení
+(s Matekem a bez Mateku). Nejdřív se mě zeptej, jak dopadla aktualizace
+na 1.1.0 z GitHubu a chování nových posuvníků gainů na HW (procenta,
+popisky pod posuvníky, max. korekce; koncové výchylky mají zůstat
+z kalibrace). Případné chyby oprav a vydej jako 1.1.1 (version.ps1
+-Bump patch, commit, release.ps1) - FW nenahrávej přes USB. Pak se
+zeptej, jestli chci dál upravovat wiki, nebo pokračovat laděním web UI
+v simulátoru (sticky lišta, @media breakpointy).
 ```
 
 ## Stav projektu (stručně)
 
-- **Běží na stole** (bez letu):
-  - modul a senzory;
-  - výstup na Matek;
-  - HTTPS web UI na `https://192.168.4.1`;
-  - aplikace v telefonu (PWA, offline start);
-  - OTA ze souboru i z GitHubu.
-  - Podrobně viz [README-status.md](README-status.md).
-- **Telemetrie do vysílače** je hotová ve FW, ale neověřená s vysílačem.
-- **Simulátor web UI** je hotový ([websim.md](websim.md)). Nově sám
-  načte změněný `tools/websim/mock.mjs` (není třeba restart).
-- **Verze FW 1.0.0** (nové číslování `ETAPA.FUNKCE.OPRAVA`):
-  - číslo v souboru `VERSION`, zvedá `tools\version.ps1 -Bump
-    patch|minor|major`, pravidla v [build.md](build.md#verze-firmware);
-  - `release.ps1` odmítne verzi, která není vyšší než vydaná (`-Force`);
-  - aplikace porovnává verze číselně, staré datumové = starší;
-  - z telefonu nabízí jen **novější** FW než v modulu (dřív nabídla
-    starší a ten se omylem nahrál – opraveno, součást 1.0.0);
-  - 1.0.0 vydán na GitHub a nahrán v modulu přes USB (běží, `[diag]` OK).
-- **Web UI přestavěné** (je ve FW 1.0.0, na telefonu zatím neprověřené):
-  - název „Flight Controler“; záložky Stav, Konfigurace (dřív Kanály),
-    Monitor, Stabilizace (dřív Gainy), Řízení výšky (dřív Výška),
-    Failsafe, Kalibrace, Orientace, Test serv, FC Info (dřív FW update);
-    ID stránek (`#/channels`, `#/gains`, `#/altlimit`, `#/ota`) zůstala;
-  - sbalovací bloky (`.card.fold`), na každé stránce rozbalený jen jeden;
-  - slidery: popisek nad, stejná délka, vpravo editovatelné číslo
-    (`sliderRow`, `onSlide`, `onSlideNum`);
-  - Stav: Live stav jen 7 údajů, WiFi přepínačem;
-  - měření baterie přesunuto do Konfigurace, orientace magnetometru do
-    záložky Orientace.
-- **Kalibrace akcelerometru předělaná** (FW + UI, ověřeno jen
-  v simulátoru a výpočet na simulovaných datech):
-  - průvodce řídí FW (`firmware/accel_cal.cpp`), UI ukazuje obrázky
-    letadla v 6 polohách a živou kontrolu polohy;
-  - kontrola každého měření a výsledku (fit elipsoidu), špatná kalibrace
-    se neuloží; detail v [functional-spec.md](functional-spec.md);
-  - opravena chyba: po kalibraci zůstala stabilizace vypnutá do restartu.
-- **Měřeno na HW:**
-  - halda ~137 kB v klidu, OTA běží při ~32 kB;
-  - flash 61 % (~780 kB volno);
-  - telemetrie 17 vlastních rámců/s bez zahazování.
+- **Běží na stole** (bez letu): modul a senzory, výstup na Matek, HTTPS
+  web UI na `https://192.168.4.1`, aplikace v telefonu (PWA), OTA ze
+  souboru i z GitHubu. FW 1.0.0 test na HW dopadl dobře. Podrobně
+  [README-status.md](README-status.md).
+- **FW 1.1.0 vydán na GitHub** (v modulu zatím není, uživatel testuje
+  aktualizaci z GitHubu):
+  - gainy 0–100 % (uloženo 0..1), 100 % = plná výchylka při 15°
+    (yaw 50 °/s, Kd 250 °/s), výchozí 40 %;
+  - nový parametr `max_correction` (autorita korekce, výchozí 100 %),
+    CH8 nouzová stabilizace ho ignoruje;
+  - NVS MAGIC `FCS2` → nastavení se po aktualizaci vrátí na výchozí,
+    kalibrace a koncové výchylky (blob `CAL1`) zůstávají;
+  - pod posuvníky fyzikální význam (`hintAngleGain` aj. v `index.html`).
+- **Repo veřejné** od 6. 12. 2026: GPL-3.0-or-later (kód), CC BY-SA 4.0
+  (docs, wiki), `THIRD-PARTY-NOTICES.md`, README s motivací
+  (vibecoding), wiki <https://github.com/OK2MTW/FlightControler/wiki>.
+- **Wiki** (zdroj `wiki/`, zveřejnění `tools\publish-wiki.ps1`):
+  - 12 stránek + nová „Zapojení bez Mateku“ (označená Netestováno);
+  - snímky ze simulátoru `tools/websim/wiki-shots.mjs` (max. jedna
+    obrazovka, výřezy přes `clip`, ve stránkách `width="260"`);
+  - fotky modulů hotlinkem s uvedením zdroje (Waveshare, Matek, Elecbee
+    GY-86, MyFPV EP1, schéma EP z ExpressLRS);
+  - schémata zapojení `tools/websim/zapojeni.mjs` →
+    `wiki/img/zapojeni.png` (s Matekem, čárkovaně alternativní DShot ESC
+    na GP4) a `wiki/img/zapojeni-prime-pwm.png` (bez Mateku).
+- **Zapojení u autora** (zapsané v docs a schématu): přijímač Happymodel
+  EP1, modul napájený z pinu 5V Mateku (střední piny servo konektorů,
+  BEC z ESC, ne 4V5), GY-86 do pinu 3.3V (VCC_IN volný), Matek CH1
+  křidélko L, CH2 výškovka, CH3 plyn, CH4 směrovka, CH5 záměrně volný,
+  CH6 křidélko P.
 
 ## Na čem se pracuje / další krok
 
-1. **Untracked `docs/img/`** = zkušební snímky ze simulátoru; rozhodnout,
-   zda je mazat, nebo nechat pro manuál.
-2. **Test na HW** (FW 1.0.0 už je v modulu, uživatel testuje později):
-   - v záhlaví „FW 1.0.0“, FC Info nenabízí starší FW z telefonu;
-   - kalibrace akcelerometru s modelem: živá kontrola polohy, odmítnutí
-     pohybu / neotočení / náklonu, poctivá kalibrace projde (meze:
-     offset ±0,25 g, měřítko 0,85–1,15 – kdyby odmítal dobré, uvolnit);
-   - po kalibraci stabilizace funguje bez restartu;
-   - nové UI na A55 (sbalování, slidery, přepínač WiFi).
-3. **Ladění vzhledu web UI v simulátoru** pokračuje. Zbývá:
+1. **Test FW 1.1.0 na HW** (uživatel): aktualizace z GitHubu přes
+   aplikaci, posuvníky v %, popisky, max. korekce, stabilizace reaguje
+   úměrně (40 % ≈ plná výchylka při 37,5°).
+2. **Ladění vzhledu web UI v simulátoru** (z minula, nezačato):
    - sticky lišta má pevné `top:64px` (při zalomení hlavičky překryv);
    - web UI nemá `@media` breakpointy.
-4. Snímky pro manuál/wiki (`tools\websim.ps1 -Shots`) až po odladění.
+3. Po změně UI přegenerovat snímky wiki (`node tools\websim\wiki-shots.mjs`)
+   a zveřejnit (`& .\tools\publish-wiki.ps1`).
+4. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
+   ručně – při vydání nové verze nezapomenout (záhlaví snímků).
 
 ## Otevřené body (čekají na uživatele / HW)
 
-- **Oprávnění pro Claude:** uživatel chce, aby Claude na pokyn spouštěl
-  `release.ps1` a `git push` (GitHub = jeho prostor). Pravidla si musí
-  přidat sám (`/permissions` → Allow, uložit do Project local), Claude
-  zápis do nastavení oprávnění nesmí. Na konci session soubor
-  `.claude/settings.local.json` neexistoval – ověřit; push ale prošel.
-- Telefon má v úložišti aplikace starý FW 2026-12-06_0140 – po
-  kontrole GitHubu se nahradí 1.0.0 (stará aplikace by 1.0.0 nestáhla,
-  nová už ano).
+- Ve schématu a wiki je „CH5 záměrně volný (v ELRS je to přepínač
+  ARM)“ – tvrzení o ELRS není ověřené ve zdroji; uživatel důvod
+  nepotvrdil (řekl jen „kvůli jeho vlastnostem“). Ověřit
+  v dokumentaci ExpressLRS, případně upravit text.
+- Zapojení bez Mateku (přímé PWM + DShot) netestováno na HW.
 - Test telemetrie s vysílačem (EdgeTX → Telemetrie → Objevit senzory).
 - Matek hlásí ~5,5 V, nejspíš napájení z BEC. Ověřit zapojení VBAT
   Mateku.
 - Neověřené automatické vypnutí WiFi po 5 min nečinnosti.
 - Záloha `certs/private/ca.key` (uživatel). Certifikát serveru platí do
   9. 3. 2029.
-- Otázky k UI, nerozhodnuté:
-  - přejmenovat i `<title>` a název PWA na „Flight Controler“? (zatím
-    jen horní lišta);
-  - blok Výstup ESC stále nabízí DShot300/600, ačkoli pravidlo je jen
-    PWM – odebrat?
+- Otázka k UI: přejmenovat i `<title>` a název PWA na „Flight
+  Controler“? (zatím jen horní lišta).
 - Vědomá rizika:
   - privátní klíč serveru je fakticky veřejný (je v .bin ve veřejném
     repu);
@@ -121,10 +103,13 @@ a pokračujeme laděním vzhledu web UI v simulátoru (sticky lišta,
 
 ## Historie sessions (nejnovější nahoře)
 
+- **2026-12-06/07 (4.):** FW 1.1.0 (gainy v %, max. korekce), zveřejnění
+  repa (GPL-3.0, CC BY-SA, README), wiki se snímky ze simulátoru,
+  fotkami modulů a schématy zapojení (s Matekem / bez Mateku),
+  `publish-wiki.ps1`; FW se už nenahrává přes USB, jen vydává na GitHub.
 - **2026-12-06 (3.):** verzování FW `ETAPA.FUNKCE.OPRAVA` (VERSION,
   version.ps1, kontrola v release.ps1, číselné porovnání v UI), vydán
   a nahrán FW 1.0.0, oprava nabízení staršího FW z telefonu.
-
 - **2026-12-06 (2.):** web UI přestavěné (sbalovací bloky, názvy záložek,
   slidery), kalibrace akcelerometru s obrázky letadla a kontrolou ve FW,
   simulátor načítá mock.mjs za běhu.
