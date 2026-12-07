@@ -6,15 +6,15 @@ ostatního nastavení a přežijí i aktualizaci firmware.
 | Kalibrace | Kdy | Bez ní |
 |---|---|---|
 | Selfcheck | na letišti před létáním, model vodorovně | **nejde ARM**, nefunguje failsafe ani výškový strop, stabilizace nezná vodorovnou polohu |
-| Kalibrace gimbalů | jednou, po zapojení / změně vysílače / změně trimu | **nejde ARM** (chybí neutrály), výstup se omezí na plný rozsah ±100 % |
+| Kalibrace gimbalů | jednou, po zapojení / změně vysílače (po změně trimu stačí [Uložit středy](#středy-neutrály)) | **nejde ARM** (chybí neutrály), výstup se omezí na plný rozsah ±100 % |
 | Akcelerometr (6 poloh) | jednou, s modulem zabudovaným v modelu | **nejde ARM**, úhly jsou méně přesné, nejde záložka Orientace |
+| Kompas | jednou, volitelně | kurz v telemetrii se neposílá (stabilizace kompas nepoužívá) |
 
 Dokud něco z toho chybí, telemetrie FM ukazuje `NO SC`, LED pomalu
 bliká modře a v záložce Stav je v bloku *Motor* napsané, co chybí.
 
-Po aktualizaci z FW 1.2.x na 1.3.0 kalibrace zůstane, chybí jen
+Po aktualizaci z FW 1.2.x na 1.3.x kalibrace zůstane, chybí jen
 neutrály: projděte znovu kalibraci gimbalů a pak selfcheck.
-| Kompas | jednou, volitelně | kurz v telemetrii se neposílá (stabilizace kompas nepoužívá) |
 
 <img src="img/kalibrace.png" alt="Kalibrace" width="260">
 
@@ -56,6 +56,22 @@ Během průvodce modul nic neposílá na serva ani ESC, takže pohyb plynové
 páky při kalibraci směrovky nevadí.
 
 <img src="img/kalibrace-gimbal.png" alt="Kalibrace gimbalů" width="260">
+
+## Středy (neutrály)
+
+**Netestováno** na HW. Když se změní jen trim, není potřeba celá
+kalibrace gimbalů. V bloku **Středy (neutrály)** je živě vidět, o kolik
+se puštěné kniply liší od uložených středů (zelená do ±5 %).
+
+- **Ověřit středy** – porovná puštěné kniply s uloženými středy. Když
+  sedí, jde ARM (je-li hotový selfcheck), jinak aplikace napíše, která
+  osa nesedí.
+- **Uložit středy** – uloží současné polohy puštěných kniplů jako nové
+  středy (krajní polohy zůstanou) a rovnou je bere jako ověřené.
+
+Obojí jen v DISARM, se signálem z vysílače a plynem na minimu.
+
+<img src="img/kalibrace-stredy.png" alt="Středy (neutrály)" width="260">
 
 ## 6bodová kalibrace akcelerometru
 

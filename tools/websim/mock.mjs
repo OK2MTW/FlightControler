@@ -1,6 +1,6 @@
-// Napodobenina API modulu (/api/*) - tvar odpovědí odpovídá
-// firmware/webui.cpp. Stav (nastavení, běžící kalibrace...) je společný pro
-// celý server; scénář a "zmrazení" času si nese každý prohlížeč v cookie.
+// Napodobenina API modulu (/api/*) - tvar odpovÄ›dĂ­ odpovĂ­dĂˇ
+// firmware/webui.cpp. Stav (nastavenĂ­, bÄ›ĹľĂ­cĂ­ kalibrace...) je spoleÄŤnĂ˝ pro
+// celĂ˝ server; scĂ©nĂˇĹ™ a "zmrazenĂ­" ÄŤasu si nese kaĹľdĂ˝ prohlĂ­ĹľeÄŤ v cookie.
 import crypto from 'node:crypto';
 
 // Rozsahy = PARAM_TABLE v firmware/settings.cpp
@@ -13,7 +13,7 @@ export const LIMITS = {
   batt_r1: [0, 1000], batt_r2: [0.1, 1000],
 };
 
-// Výchozí hodnoty = firmware/settings.h
+// VĂ˝chozĂ­ hodnoty = firmware/settings.h
 const DEFAULT_SETTINGS = {
   gain_rudder: 0.4, gain_elevator: 0.4, gain_aileron: 0.4, kd_angle: 0.1, gain_roll_to_rudder: 0,
   max_correction: 1,
@@ -29,13 +29,13 @@ const DEFAULT_SETTINGS = {
   ch_mode: 7, ch_emergency: 8, ch_selfcheck: 9, ch_arm: 5,
   ep_min_aL: -100, ep_max_aL: 100, ep_min_aR: -100, ep_max_aR: 100,
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
-  nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrály gimbalů (jen ke čtení, null = nekalibrováno)
+  nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrĂˇly gimbalĹŻ (jen ke ÄŤtenĂ­, null = nekalibrovĂˇno)
 };
 
-export const MODULE_VERSION = '1.3.0';
+export const MODULE_VERSION = '1.3.1';
 export const NEWER_VERSION = '1.3.0';
 
-// Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
+// FaleĹˇnĂ˝ "firmware" pro simulovanĂ© staĹľenĂ­ z GitHubu (ovÄ›Ĺ™uje se SHA-256)
 export const FAKE_FW = Buffer.alloc(256 * 1024, 0xA5);
 const FAKE_FW_SHA = crypto.createHash('sha256').update(FAKE_FW).digest('hex');
 export function ghLatest() {
@@ -43,12 +43,12 @@ export function ghLatest() {
     version: NEWER_VERSION, file: 'firmware/FlightControler-latest.bin',
     url: 'https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/firmware/FlightControler-latest.bin',
     size: FAKE_FW.length, sha256: FAKE_FW_SHA, date: '2026-12-20',
-    notes: 'Ukázková verze ze simulátoru', source: 'websim',
+    notes: 'UkĂˇzkovĂˇ verze ze simulĂˇtoru', source: 'websim',
   };
 }
 
 const T0 = Date.now();
-const FROZEN_T = 1.7; // s - pevný okamžik pro opakovatelné snímky
+const FROZEN_T = 1.7; // s - pevnĂ˝ okamĹľik pro opakovatelnĂ© snĂ­mky
 
 let st;
 export function resetState() {
@@ -61,8 +61,9 @@ export function resetState() {
     magCalEnd: 0, magCalDone: false,
     gimbal: null,                // {step, min, max}
     neutralsVerified: true,
+    nt: { res: 0, axis: 0, seq: 0 }, // vĂ˝sledek UloĹľit / OvÄ›Ĺ™it stĹ™edy
     servo: null,
-    bootAt: Date.now() - 345000, // uptime při startu 345 s
+    bootAt: Date.now() - 345000, // uptime pĹ™i startu 345 s
     partition: 'app0',
     rebootUntil: 0,
   };
@@ -101,6 +102,8 @@ export function postAction(action) {
     case 'start_gimbal_cal': st.gimbal = { step: 0, min: 0, max: 0 }; break;
     case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) { st.gimbal = null; st.neutralsVerified = false; } } break;
     case 'gimbal_cal_cancel': st.gimbal = null; break;
+    case 'neutrals_save': st.nt = { res: 1, axis: 0, seq: st.nt.seq + 1 }; st.neutralsVerified = true; break;
+    case 'neutrals_check': st.nt = { res: 2, axis: 0, seq: st.nt.seq + 1 }; st.neutralsVerified = true; break;
     case 'start_accel_cal': st.accel = { state: 1, step: 0, err: 0, avgEnd: 0 }; break;
     case 'accel_cal_capture': if (st.accel && st.accel.state === 1) { st.accel.state = 2; st.accel.avgEnd = now + 2000; } break;
     case 'accel_cal_cancel': st.accel = null; break;
@@ -113,8 +116,8 @@ export function postAction(action) {
   return { ok: true };
 }
 
-// 6-bodová kalibrace akcelerometru (firmware/accel_cal.cpp): měření trvá 2 s,
-// "senzor" je vždy natočený přesně tak, jak krok chce (pořadí os Z, X, Y).
+// 6-bodovĂˇ kalibrace akcelerometru (firmware/accel_cal.cpp): mÄ›Ĺ™enĂ­ trvĂˇ 2 s,
+// "senzor" je vĹľdy natoÄŤenĂ˝ pĹ™esnÄ› tak, jak krok chce (poĹ™adĂ­ os Z, X, Y).
 const ACC_RAW = [[0.02, -0.01, 1.0], [0.01, 0.02, -0.98], [1.0, 0.03, 0.05], [-0.99, 0, 0.04], [0.02, 1.01, 0.03], [0.01, -0.99, 0.02]];
 const ACC_AXIS = [2, 2, 0, 0, 1, 1], ACC_SIGN = [1, -1, 1, -1, 1, -1];
 function accelCal() {
@@ -140,7 +143,7 @@ function accelCal() {
 export function postServoTest(body) { st.servo = body && body.active ? body : null; return { ok: true }; }
 
 export function otaDone() {
-  // modul se "restartuje": 3 s nedostupný, pak běží z druhého oddílu
+  // modul se "restartuje": 3 s nedostupnĂ˝, pak bÄ›ĹľĂ­ z druhĂ©ho oddĂ­lu
   st.rebootUntil = Date.now() + 3000;
   st.bootAt = st.rebootUntil;
   st.partition = st.partition === 'app0' ? 'app1' : 'app0';
@@ -161,7 +164,7 @@ export function getTelemetry(scenario, frozen) {
   const altlim = scenario === 'altlimit';
   const disarm = scenario === 'disarm';
 
-  // selfcheck: 5 s REFERENCE, 0,6 s pípnutí, pak platný
+  // selfcheck: 5 s REFERENCE, 0,6 s pĂ­pnutĂ­, pak platnĂ˝
   let scPhase = 0;
   if (st.selfcheckStart) {
     const dt = now - st.selfcheckStart;
@@ -185,6 +188,8 @@ export function getTelemetry(scenario, frozen) {
   if (link) {
     ch[0] = pct(sin(4, 35)); ch[5] = -ch[0]; ch[1] = pct(sin(5.5, 25)); ch[3] = pct(sin(7, 20));
     ch[2] = -100; ch[6] = 0; ch[7] = -100; ch[8] = st.selfcheckStart ? 100 : -100;
+    // po UloĹľit/OvÄ›Ĺ™it stĹ™edy jsou kniply puĹˇtÄ›nĂ© (malĂˇ odchylka od neutrĂˇlĹŻ)
+    if (st.nt.seq) { const n = st.settings; ch[0] = (n.nt_aL ?? 0) + 1; ch[5] = n.nt_aR ?? 0; ch[1] = (n.nt_el ?? 0) - 1; ch[3] = n.nt_ru ?? 0; }
     if (st.servo) { ch[0] = st.servo.aileronL; ch[5] = st.servo.aileronR; ch[1] = st.servo.elevator; ch[3] = st.servo.rudder; }
   }
   if (st.gimbal) {
@@ -196,7 +201,7 @@ export function getTelemetry(scenario, frozen) {
   const accelValid = !uncal || st.accelDone;
   const neutralsVerified = st.neutralsVerified && (!uncal || st.selfcheckDone);
   const calReady = selfcheckValid && accelValid && neutralsVerified;
-  // ARM drží i bez signálu; na zemi (disarm), při kalibraci a bez kalibrace DISARM
+  // ARM drĹľĂ­ i bez signĂˇlu; na zemi (disarm), pĹ™i kalibraci a bez kalibrace DISARM
   const busy = !!(st.selfcheckStart || st.gimbal || st.magCalEnd || (st.accel && st.accel.state < 3));
   const armed = calReady && !disarm && !busy;
   const armBlock = armed ? 0 : !accelValid ? 1 : !selfcheckValid ? 2 : !neutralsVerified ? 3 :
@@ -225,6 +230,7 @@ export function getTelemetry(scenario, frozen) {
     gimbalCalState: st.gimbal ? 1 : 0, gimbalCalStep: st.gimbal ? st.gimbal.step : 0,
     gimbalCalMinPercent: st.gimbal ? st.gimbal.min : 0, gimbalCalMaxPercent: st.gimbal ? st.gimbal.max : 0,
     gimbalCalCurPercent: st.gimbal ? ch[[0, 5, 1, 3][st.gimbal.step]] : 0, gimbalCalErr: 0,
+    ntResult: st.nt.res, ntResultAxis: st.nt.axis, ntResultSeq: st.nt.seq,
     magValid,
     haveChannels: link, rxByteCount: link ? Math.round(123456 + t * 3200) : 98765,
     channels: ch,

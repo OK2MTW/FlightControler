@@ -182,6 +182,8 @@ static void rtTaskFunc(void *) {
     uint32_t lastLoopMs = 0;
     uint32_t lastMagReadMs = 0;
     uint32_t loopCount = 0;
+    RequestedAction pendingNeutralAction = ACTION_NONE; // Uložit/Ověřit středy, krok 6d
+    uint8_t ntResult = 0, ntResultAxis = 0, ntResultSeq = 0;
 
     TickType_t lastWake = xTaskGetTickCount();
     const TickType_t period = pdMS_TO_TICKS(RT_LOOP_PERIOD_MS);
@@ -231,7 +233,12 @@ static void rtTaskFunc(void *) {
         if (armingController.armed() &&
             (act == ACTION_START_ACCEL_CAL || act == ACTION_ACCEL_CAL_CAPTURE_STEP ||
              act == ACTION_START_MAG_CAL || act == ACTION_START_GIMBAL_CAL ||
-             act == ACTION_GIMBAL_CAL_NEXT_STEP || act == ACTION_FACTORY_RESET)) {
+             act == ACTION_GIMBAL_CAL_NEXT_STEP || act == ACTION_FACTORY_RESET ||
+             act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK)) {
+            if (act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK) {
+                ntResult = NT_RES_NOT_ALLOWED;
+                ntResultSeq++;
+            }
             Serial.printf("[rt] akce %u odmitnuta - modul je ARM\n", (unsigned)act);
             act = ACTION_NONE;
         }
@@ -271,6 +278,8 @@ static void rtTaskFunc(void *) {
             gimbalCalWizard.requestNextStep();
         } else if (act == ACTION_GIMBAL_CAL_CANCEL) {
             gimbalCalWizard.cancel();
+        } else if (act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK) {
+            pendingNeutralAction = act; // provede se níže, až jsou známé kanály a signál
         }
 
         // 3) MPU-6050 - jedno čtení, sdílené pro AHRS (kalibrované) i cal. wizard (surové)
@@ -457,6 +466,38 @@ static void rtTaskFunc(void *) {
             if (armingController.armed() != wasArmed) {
                 Serial.printf("[rt] %s\n", armingController.armed() ? "ARM" : "DISARM");
             }
+        }
+
+        // 6d) Uložit / Ověřit středy (web UI) - jen DISARM (odfiltrováno výše),
+        // signál OK, plyn na minimu, neběží průvodce ani selfcheck
+        if (pendingNeutralAction != ACTION_NONE) {
+            const bool save = (pendingNeutralAction == ACTION_NEUTRALS_SAVE);
+            pendingNeutralAction = ACTION_NONE;
+            const bool busy = selfcheckSequence.active() || accelCalWizard.active() ||
+                              magCalWizard.active() || gimbalCalWizard.active();
+            uint8_t axis = 0;
+            if (!linkOk || busy || crsfToPercent(chIn[g_settings.map.throttle - 1]) > -95) {
+                ntResult = NT_RES_NOT_ALLOWED;
+            } else if (save) {
+                ntResult = neutralsSave(chIn, g_settings, axis);
+                if (ntResult == NT_RES_SAVED) {
+                    settingsClampAll(g_settings);
+                    settingsSave(g_settings);
+                    sharedSettingsPublishApplied(g_settings);
+                }
+            } else {
+                ntResult = neutralsCheck(chIn, g_settings, axis);
+                bool ok = (ntResult == NT_RES_VERIFIED);
+                if (g_settings.cal.neutralsVerified != ok) {
+                    g_settings.cal.neutralsVerified = ok;
+                    settingsSaveCalibration(g_settings);
+                    sharedSettingsPublishApplied(g_settings);
+                }
+            }
+            ntResultAxis = axis;
+            ntResultSeq++;
+            Serial.printf("[rt] stredy %s: vysledek %u osa %u\n", save ? "ulozit" : "overit",
+                          (unsigned)ntResult, (unsigned)axis);
         }
 
         SystemState sysState = SYS_NORMAL;
@@ -681,6 +722,9 @@ static void rtTaskFunc(void *) {
         snap.gimbalCalMaxPercent = crsfToPercent(gimbalCalWizard.currentMaxRaw());
         snap.gimbalCalCurPercent = crsfToPercent(gimbalCalWizard.currentRaw());
         snap.gimbalCalErr = (uint8_t)gimbalCalWizard.lastError();
+        snap.ntResult = ntResult;
+        snap.ntResultAxis = ntResultAxis;
+        snap.ntResultSeq = ntResultSeq;
         snap.haveChannels = haveChannels;
         snap.rxByteCount = rxByteCount;
         if (haveChannels) {

@@ -201,6 +201,25 @@ druhém, bez časového limitu**:
 5. Nové neutrály ještě neověřil selfcheck → po kalibraci gimbalů je
    potřeba selfcheck, jinak nejde ARM.
 
+### Středy (neutrály) samostatně
+
+Blok „Středy (neutrály)“ v záložce Kalibrace – bez celé kalibrace
+gimbalů, např. po změně trimu. Jen v DISARM, se signálem, plynem na
+minimu a bez běžícího průvodce/selfchecku (jinak výsledek „nejde teď“).
+
+- **Živý přehled:** odchylka každé osy (puštěný knipl − uložený neutrál
+  v %), zelená do ±5 %.
+- **Ověřit středy** (`neutrals_check`): kniply proti neutrálům
+  (±41 CRSF jednotek, stejná kontrola jako v selfchecku, `neutralsCheck`
+  v gimbal_cal.cpp). Úspěch nastaví „neutrály ověřené“ (jde ARM, je-li
+  platný selfcheck a akcelerometr), neúspěch je smaže a ukáže vadnou osu.
+- **Uložit středy** (`neutrals_save`): současné polohy kniplů se uloží
+  jako neutrály a rovnou se označí za ověřené; krajní polohy se nemění.
+  Neuloží se nic, když je některá osa blíž než ~5 % ke kraji rozsahu
+  (knipl nepuštěný).
+- Výsledek v telemetrii web UI `ntResult` / `ntResultAxis` / `ntResultSeq`
+  (`NeutralResult` v gimbal_cal.h), `[rt] stredy ...` na USB.
+
 Neutrály se ukládají v kalibračním bloku `CAL2`. Kalibrace z FW ≤ 1.2.x
 (`CAL1`) se při aktualizaci převezme (akcelerometr, kompas, selfcheck,
 koncové výchylky), neutrály jsou ale neplatné – do nové kalibrace

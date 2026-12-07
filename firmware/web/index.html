@@ -244,6 +244,15 @@
     </div>
   </div>
   <div class="card fold">
+    <h2>Středy (neutrály)</h2>
+    <div class="hint">Jen středy bez celé kalibrace gimbalů - např. po změně trimu. Kniply pusťte (střed s trimem), plyn na minimum, DISARM.</div>
+    <div id="nt-live"></div>
+    <div class="hint" id="nt-result"></div>
+    <button id="btn-nt-check">Ověřit středy</button>
+    <button id="btn-nt-save" class="secondary">Uložit středy</button>
+    <div class="hint"><b>Ověřit</b> porovná puštěné kniply s uloženými středy (±5 %) - při úspěchu jde ARM (je-li hotový selfcheck). <b>Uložit</b> zapíše současné polohy kniplů jako nové středy, krajní polohy zůstanou.</div>
+  </div>
+  <div class="card fold">
     <h2>6-bodová kalibrace akcelerometru</h2>
     <div class="row"><label>Kalibrace platná</label><span class="badge" id="cal-accel">-</span></div>
     <div id="accel-wizard"></div>
@@ -414,6 +423,7 @@ const $=s=>document.querySelector(s);
 let settings={}, limits={}, dirty=false, settingsLoaded=false;
 let magWizardWasRunning=false;
 let gimbalCalWasRunning=false;
+let lastNtSeq=-1;
 let lastRxByteCount=-1; // -1 = jeste nenacteno, aby prvni poll neukazal falesne "prestalo rust"
 
 function markDirty(){dirty=true;$('#saveBar').classList.add('show');}
@@ -765,6 +775,33 @@ function scErr(t){
   }
   return '';
 }
+// Středy: živá odchylka puštěných kniplů od uložených neutrálů (tolerance ~5 %, NEUTRAL_TOL ve FW)
+const NT_AXES=[['aL','ch_aileronL'],['aR','ch_aileronR'],['el','ch_elevator'],['ru','ch_rudder']];
+function renderNtLive(t){
+  if(!t.channels) return;
+  let h='';
+  NT_AXES.forEach(([k,ch],i)=>{
+    if(i<2 && settings.has_ailerons===false) return;
+    const nt=settings['nt_'+k], now=t.channels[(settings[ch]||1)-1];
+    let st;
+    if(nt==null) st='<span class="badge warn">nekalibrováno</span>';
+    else { const d=now-nt; st='<span class="badge '+(Math.abs(d)<=5?'ok':'bad')+'">'+(d>0?'+':'')+d+' %</span>'; }
+    h+='<div class="row"><label>'+AXIS_NAMES[i]+(nt==null?'':' (střed '+nt+' %)')+'</label>'+st+'</div>';
+  });
+  $('#nt-live').innerHTML=h;
+}
+function ntResultText(t){
+  const ax=AXIS_NAMES[t.ntResultAxis]||'?';
+  switch(t.ntResult){
+    case 1: return '✓ Středy uloženy a ověřené.';
+    case 2: return '✓ Středy ověřené - kniply sedí s uloženými neutrály.';
+    case 3: return '✗ '+ax+' není ve středu. Pusťte knipl; pokud jste měnili trim, uložte středy znovu.';
+    case 4: return '✗ Chybí středy - uložte je nebo projděte kalibraci gimbalů.';
+    case 5: return '✗ Nejde teď: vyžaduje DISARM, signál z vysílače, plyn na minimu a žádnou běžící kalibraci.';
+    case 6: return '✗ '+ax+' je u kraje rozsahu - knipl není puštěný (nebo kalibrujte gimbaly znovu).';
+  }
+  return '';
+}
 function fmtLand(t){
   if(t.crsfLinkOk) return 'Neaktivní (signál OK)';
   if(t.landDetected) return 'Dosednuto';
@@ -799,6 +836,17 @@ function pollStatus(){
     $('#cal-selfcheck').outerHTML='<span class="badge '+(t.selfcheckValid?'ok':'warn')+'" id="cal-selfcheck">'+(t.selfcheckValid?'ANO':'NE')+'</span>';
     $('#cal-ntver').outerHTML='<span class="badge '+(t.neutralsVerified?'ok':'warn')+'" id="cal-ntver">'+(t.neutralsVerified?'ANO':'NE')+'</span>';
     $('#cal-scerr').textContent=scErr(t);
+    renderNtLive(t);
+    if(t.ntResultSeq!==undefined && t.ntResultSeq!==lastNtSeq){
+      if(lastNtSeq>=0){
+        $('#nt-result').textContent=ntResultText(t);
+        if(t.ntResult===1) fetch('/api/settings').then(r=>r.json()).then(s=>{
+          for(const [k] of NT_AXES) settings['nt_'+k]=s['nt_'+k];
+          renderChannels();
+        }).catch(()=>{});
+      }
+      lastNtSeq=t.ntResultSeq;
+    }
     $('#cal-accel').outerHTML='<span class="badge '+(t.accelValid?'ok':'warn')+'" id="cal-accel">'+(t.accelValid?'ANO':'NE')+'</span>';
     const scNames=['Nečinný','Referenční fáze','Krátké pípnutí'];
     $('#cal-scphase').textContent=scNames[t.selfcheckPhase]||t.selfcheckPhase;
@@ -955,6 +1003,10 @@ $('#accel-wizard').addEventListener('click',e=>{
 
 $('#btn-selfcheck-start').addEventListener('click',(e)=>postAction('start_selfcheck', e.target));
 $('#btn-zero-alt').addEventListener('click',(e)=>postAction('zero_altitude', e.target));
+$('#btn-nt-check').addEventListener('click',(e)=>postAction('neutrals_check', e.target));
+$('#btn-nt-save').addEventListener('click',(e)=>{
+  if(confirm('Uložit současné polohy kniplů jako nové středy? Kniply musí být puštěné.')) postAction('neutrals_save', e.target);
+});
 var wifiKeepHoldUntil=0;
 $('#wifikeep').addEventListener('change',(e)=>{
   wifiKeepHoldUntil=Date.now()+2500;

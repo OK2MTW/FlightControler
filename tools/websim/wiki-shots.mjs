@@ -61,6 +61,7 @@ const SHOTS = [
   { name: 'kalibrace',            page: 'calib' },
   { name: 'kalibrace-selfcheck-bezi', page: 'calib', run: p => openAndClick(p, '#btn-selfcheck-start') },
   { name: 'kalibrace-gimbal',     page: 'calib', run: async p => { await onlyFold(p, '#btn-gimbal-cal-start'); await p.click('#btn-gimbal-cal-start'); await p.waitForTimeout(1500); } },
+  { name: 'kalibrace-stredy',     page: 'calib', run: async p => { await onlyFold(p, '#btn-nt-check'); await p.click('#btn-nt-check'); await p.waitForTimeout(1500); } },
   { name: 'kalibrace-accel-start', page: 'calib', run: async p => { await onlyFold(p, '#accel-wizard'); await p.click('#btn-accel-start'); await p.waitForTimeout(1500); } },
   { name: 'kalibrace-accel-krok3', page: 'calib', run: async p => {
       await onlyFold(p, '#accel-wizard'); await p.click('#btn-accel-start'); await p.waitForTimeout(800);

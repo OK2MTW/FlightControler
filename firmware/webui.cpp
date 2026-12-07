@@ -306,6 +306,9 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["gimbalCalMaxPercent"] = t.gimbalCalMaxPercent;
     doc["gimbalCalCurPercent"] = t.gimbalCalCurPercent;
     doc["gimbalCalErr"] = t.gimbalCalErr;
+    doc["ntResult"] = t.ntResult;
+    doc["ntResultAxis"] = t.ntResultAxis;
+    doc["ntResultSeq"] = t.ntResultSeq;
     doc["magValid"] = t.magValid;
     doc["haveChannels"] = t.haveChannels;
     doc["rxByteCount"] = t.rxByteCount;
@@ -336,6 +339,8 @@ static esp_err_t handlePostAction(httpd_req_t *req) {
     else if (action == "start_gimbal_cal") sharedRequestAction(ACTION_START_GIMBAL_CAL);
     else if (action == "gimbal_cal_next_step") sharedRequestAction(ACTION_GIMBAL_CAL_NEXT_STEP);
     else if (action == "gimbal_cal_cancel") sharedRequestAction(ACTION_GIMBAL_CAL_CANCEL);
+    else if (action == "neutrals_save") sharedRequestAction(ACTION_NEUTRALS_SAVE);
+    else if (action == "neutrals_check") sharedRequestAction(ACTION_NEUTRALS_CHECK);
     else if (action == "wifi_keep_on") sharedSetWifiKeepOn(true);
     else if (action == "wifi_keep_off") sharedSetWifiKeepOn(false);
     return sendJsonRaw(req, "200 OK", "{\"ok\":true}");

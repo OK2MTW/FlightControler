@@ -21,12 +21,9 @@ enum SelfcheckError : uint8_t {
     SC_ERR_NONE        = 0,
     SC_ERR_THROTTLE    = 1, // plyn opustil minimum - přerušeno
     SC_ERR_NO_NEUTRALS = 2, // chybí neutrály gimbalů (projít kalibraci gimbalů)
-    SC_ERR_NEUTRAL     = 3, // knipl osy errorAxis() není v neutrálu (±SELFCHECK_NEUTRAL_TOL)
+    SC_ERR_NEUTRAL     = 3, // knipl osy errorAxis() není v neutrálu (±NEUTRAL_TOL, gimbal_cal.h)
     SC_ERR_ARMED       = 4, // selfcheck jen v DISARM
 };
-
-// Tolerance kontroly neutrálů (CRSF jednotky): 41 ~ 5 % plné výchylky
-#define SELFCHECK_NEUTRAL_TOL 41
 
 enum SelfcheckPhase : uint8_t {
     SC_IDLE      = 0,

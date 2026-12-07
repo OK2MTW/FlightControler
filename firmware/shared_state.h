@@ -69,6 +69,9 @@ struct TelemetrySnapshot {
     int16_t gimbalCalMaxPercent = 0;
     int16_t gimbalCalCurPercent = 0; // aktuální poloha kalibrované osy (budoucí neutrál)
     uint8_t gimbalCalErr = 0;        // viz gimbal_cal.h GimbalCalError
+    uint8_t ntResult = 0;            // viz gimbal_cal.h NeutralResult (poslední tlačítko Uložit/Ověřit středy)
+    uint8_t ntResultAxis = 0;        // StabAxis pro NT_RES_OFF / NT_RES_EDGE
+    uint8_t ntResultSeq = 0;         // roste s každým výsledkem (UI pozná nový)
 
     // Živý monitor kanálů (web UI diagnostika) - surové přijaté hodnoty
     // od přijímače v procentech (-100..100), NEupravené stabilizací.
@@ -115,6 +118,8 @@ enum RequestedAction : uint8_t {
     ACTION_START_GIMBAL_CAL = 9,        // viz gimbal_cal.h - vyžaduje throttle <= -95
     ACTION_GIMBAL_CAL_NEXT_STEP = 10,   // potvrzení aktuálního kroku (osy) a přechod na další
     ACTION_GIMBAL_CAL_CANCEL = 11,
+    ACTION_NEUTRALS_SAVE = 12,          // uložit středy (gimbal_cal.h neutralsSave)
+    ACTION_NEUTRALS_CHECK = 13,         // ověřit středy (gimbal_cal.h neutralsCheck)
 };
 void sharedRequestAction(RequestedAction a);
 RequestedAction sharedTakeAction(); // RT task - neblokující, vrátí a vynuluje pending akci

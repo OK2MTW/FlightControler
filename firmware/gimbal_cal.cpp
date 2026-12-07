@@ -2,6 +2,39 @@
 
 GimbalCalWizard gimbalCalWizard;
 
+NeutralResult neutralsCheck(const uint16_t chIn[CRSF_NUM_CHANNELS], const Settings &s, uint8_t &axisOut) {
+    uint8_t req = requiredNeutralMask(s.hasAilerons);
+    if ((s.cal.neutralValidMask & req) != req) return NT_RES_MISSING;
+    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
+        if (!(req & (1u << a))) continue;
+        int32_t d = (int32_t)chIn[axisChannel(s.map, a) - 1] - (int32_t)s.cal.neutral[a];
+        if (d > NEUTRAL_TOL || d < -NEUTRAL_TOL) {
+            axisOut = a;
+            return NT_RES_OFF;
+        }
+    }
+    return NT_RES_VERIFIED;
+}
+
+NeutralResult neutralsSave(const uint16_t chIn[CRSF_NUM_CHANNELS], Settings &s, uint8_t &axisOut) {
+    uint8_t req = requiredNeutralMask(s.hasAilerons);
+    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
+        if (!(req & (1u << a))) continue;
+        uint16_t v = chIn[axisChannel(s.map, a) - 1];
+        if (v < s.cal.endpointMin[a] + GIMBAL_NEUTRAL_MARGIN || v > s.cal.endpointMax[a] - GIMBAL_NEUTRAL_MARGIN) {
+            axisOut = a;
+            return NT_RES_EDGE;
+        }
+    }
+    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
+        if (!(req & (1u << a))) continue;
+        s.cal.neutral[a] = chIn[axisChannel(s.map, a) - 1];
+    }
+    s.cal.neutralValidMask |= req;
+    s.cal.neutralsVerified = true;
+    return NT_RES_SAVED;
+}
+
 void GimbalCalWizard::update(const uint16_t chIn[CRSF_NUM_CHANNELS], const ChannelMap &map,
                               int16_t throttlePercent, Settings &settingsOut, bool &settingsChanged) {
     settingsChanged = false;

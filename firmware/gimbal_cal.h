@@ -74,3 +74,36 @@ private:
 };
 
 extern GimbalCalWizard gimbalCalWizard;
+
+// ---------------------------------------------------------------------
+// Středy (neutrály) bez celé kalibrace gimbalů (po FW 1.3.0) - tlačítka ve
+// web UI. Volající hlídá podmínky (DISARM, signál, plyn na minimu,
+// neběží průvodce). Platí pro osy requiredNeutralMask(hasAilerons).
+// ---------------------------------------------------------------------
+enum NeutralResult : uint8_t {
+    NT_RES_NONE        = 0,
+    NT_RES_SAVED       = 1, // středy uloženy (a tím ověřeny)
+    NT_RES_VERIFIED    = 2, // kniply sedí s uloženými neutrály
+    NT_RES_OFF         = 3, // osa axis není v neutrálu (± SELFCHECK_NEUTRAL_TOL)
+    NT_RES_MISSING     = 4, // chybí neutrály - nejdřív kalibrace gimbalů nebo Uložit středy
+    NT_RES_NOT_ALLOWED = 5, // ARM / bez signálu / plyn není na minimu / běží průvodce
+    NT_RES_EDGE        = 6, // při ukládání: osa axis je u kraje rozsahu (knipl nepuštěný?)
+};
+
+// Tolerance kontroly neutrálů (CRSF jednotky): 41 ~ 5 % plné výchylky
+#define NEUTRAL_TOL 41
+
+inline uint8_t axisChannel(const ChannelMap &m, uint8_t axis) {
+    switch (axis) {
+        case AXIS_AILERON_L: return m.aileronL;
+        case AXIS_AILERON_R: return m.aileronR;
+        case AXIS_ELEVATOR:  return m.elevator;
+        default:             return m.rudder;
+    }
+}
+
+// Porovná kniply s neutrály. Nemění nastavení. axisOut = vadná osa.
+NeutralResult neutralsCheck(const uint16_t chIn[CRSF_NUM_CHANNELS], const Settings &s, uint8_t &axisOut);
+// Uloží aktuální polohy kniplů jako neutrály (a ověřené). Koncové výchylky
+// se nemění. Při chybě nemění nic. Vrací NT_RES_SAVED nebo NT_RES_EDGE.
+NeutralResult neutralsSave(const uint16_t chIn[CRSF_NUM_CHANNELS], Settings &s, uint8_t &axisOut);

@@ -1,4 +1,5 @@
 #include "selfcheck.h"
+#include "gimbal_cal.h"
 
 SelfcheckSequence selfcheckSequence;
 
@@ -7,30 +8,11 @@ void SelfcheckSequence::abort() {
     _throttleOverride = -100;
 }
 
-static uint8_t axisChannel(const ChannelMap &m, uint8_t axis) {
-    switch (axis) {
-        case AXIS_AILERON_L: return m.aileronL;
-        case AXIS_AILERON_R: return m.aileronR;
-        case AXIS_ELEVATOR:  return m.elevator;
-        default:             return m.rudder;
-    }
-}
-
 bool SelfcheckSequence::checkNeutrals(const uint16_t chIn[CRSF_NUM_CHANNELS], const Settings &s) {
-    uint8_t req = requiredNeutralMask(s.hasAilerons);
-    if ((s.cal.neutralValidMask & req) != req) {
-        _lastError = SC_ERR_NO_NEUTRALS;
-        return false;
-    }
-    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
-        if (!(req & (1u << a))) continue;
-        int32_t d = (int32_t)chIn[axisChannel(s.map, a) - 1] - (int32_t)s.cal.neutral[a];
-        if (d > SELFCHECK_NEUTRAL_TOL || d < -SELFCHECK_NEUTRAL_TOL) {
-            _lastError = SC_ERR_NEUTRAL;
-            _errAxis = a;
-            return false;
-        }
-    }
+    uint8_t axis = 0;
+    NeutralResult r = neutralsCheck(chIn, s, axis);
+    if (r == NT_RES_MISSING) { _lastError = SC_ERR_NO_NEUTRALS; return false; }
+    if (r == NT_RES_OFF) { _lastError = SC_ERR_NEUTRAL; _errAxis = axis; return false; }
     return true;
 }
 
