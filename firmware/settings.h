@@ -6,11 +6,21 @@
 // ---------------------------------------------------------------------
 // Režimy letu (CH7) - viz docs/functional-spec.md
 // ---------------------------------------------------------------------
+// Názvy pro pilota (od FW 1.3.3, chování beze změny):
+//   MODE_OFF      "Vypnuto"           telemetrie ARM MAN
+//   MODE_FULL     "Vyrovnání + směr"  ARM HDG  (zatím jen tlumení vybočení
+//                                      směrovkou, držení směru až v 1.3.x)
+//   MODE_ALT_BANK "Vyrovnání"         ARM STAB
+//   CH8           "Záchrana"          ARM RESCUE (zatím MODE_FULL s plnými
+//                                      gainy, kniply pilota fungují)
 enum FlightMode : uint8_t {
-    MODE_OFF      = 0,   // vypnuto - čistý passthrough
-    MODE_FULL     = 1,   // plná stabilizace (aileron+elevator+rudder)
-    MODE_ALT_BANK = 2,   // výška a náklon (aileron+elevator), rudder passthrough
+    MODE_OFF      = 0,   // Vypnuto - čistý passthrough
+    MODE_FULL     = 1,   // Vyrovnání + směr (aileron+elevator+rudder)
+    MODE_ALT_BANK = 2,   // Vyrovnání (aileron+elevator), rudder passthrough
 };
+// Jen pro zobrazení (telemetrie, LED, web UI): aktivní CH8 Záchrana.
+// Mixer se v ní chová jako MODE_FULL s plnými gainy.
+#define FLIGHT_MODE_RESCUE 3
 
 // Vstupní protokol od přijímače - viz docs/functional-spec.md
 enum RxProtocol : uint8_t {

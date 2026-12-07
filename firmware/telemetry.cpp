@@ -99,10 +99,11 @@ static const char *flightModeText(const TelemetryInputs &in) {
     }
     if (!in.linkOk) return "NO LINK"; // jeste nikdy neprisly kanaly
     if (!in.armed) return in.calReady ? "DISARM" : "NO SC"; // NO SC = nejde ARM, chybi kalibrace/selfcheck
-    switch ((FlightMode)in.flightMode) {
-    case MODE_OFF:      return "ARM MAN";
-    case MODE_FULL:     return "ARM STAB";
-    case MODE_ALT_BANK: return "ARM A+B";
+    switch (in.flightMode) {
+    case MODE_OFF:           return "ARM MAN";    // Vypnuto
+    case MODE_FULL:          return "ARM HDG";    // Vyrovnání + směr
+    case MODE_ALT_BANK:      return "ARM STAB";   // Vyrovnání
+    case FLIGHT_MODE_RESCUE: return "ARM RESCUE"; // CH8 Záchrana
     }
     return "ARM";
 }

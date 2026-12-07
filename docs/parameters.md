@@ -32,7 +32,7 @@ výchylky**:
 
 | Gain | Aileron/elevator: plná výchylka při odchylce | Rudder: plná výchylka při vybočení | Použití |
 |---|---|---|---|
-| 100 % | 15° | 50 °/s | nejtvrdší, nouzový režim CH8 (jako rescue u FrSky S8R) |
+| 100 % | 15° | 50 °/s | nejtvrdší, Záchrana CH8 (jako rescue u FrSky S8R) |
 | 40 % (výchozí) | 37,5° | 125 °/s | běžné létání |
 | 20 % | 75° | 250 °/s | jemné |
 
@@ -72,7 +72,7 @@ přimíchá do rudder – využívá dihedrální efekt typický pro tuhle
 konfiguraci draku (rudder sám vyvolá náklon). Výchozí 0 = beze změny
 chování, dokud si to uživatel nezapne.
 
-CH8 (nouzová plná stabilizace) dočasně nastaví Gain_elevator,
+CH8 (Záchrana) dočasně nastaví Gain_elevator,
 Gain_aileron i Gain_rudder na 100 % a ignoruje Max. korekci – nemá
 vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění.
 
@@ -98,7 +98,7 @@ Max. úhel klesání je pevně 45° (bezpečnostní strop, needitovatelné).
 ## Failsafe – ztráta spojení
 
 Základní stabilizace při ztrátě signálu (kniply na vlastní neutrály,
-plná stabilizace, motor vypnut) nejde vypnout. Motor je při ztrátě
+režim Vyrovnání + směr, motor vypnut) nejde vypnout. Motor je při ztrátě
 signálu vždy vypnutý, i v řízeném sestupu (od FW 1.3.0; parametry
 `failsafe_thr_cap` a `failsafe_thr_to` z FW 1.2.0 jsou zrušené).
 

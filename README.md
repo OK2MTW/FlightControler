@@ -41,8 +41,9 @@ nápad, zkuste ho.
 - **Stabilizace** křidélek, výškovky a směrovky (úhlová stabilizace
   roll/pitch, tlumení vybočení). Síla v procentech, pod každým
   posuvníkem je fyzikální význam („plná výchylka při 37,5°“).
-- **Režimy z vysílače:** vypnuto / plná stabilizace / výška a náklon
-  (3polohový přepínač), nouzová tvrdá stabilizace (záchrana z vývrtky).
+- **Režimy z vysílače:** Vypnuto / Vyrovnání / Vyrovnání + směr
+  (3polohový přepínač), Záchrana – nejtvrdší stabilizace (např.
+  z vývrtky).
 - **Failsafe** při ztrátě signálu: stáhne plyn a klouzavým sestupem
   v kruzích sníží model k zemi.
 - **Výškový strop** (geofence): nepustí model nad nastavenou výšku, při

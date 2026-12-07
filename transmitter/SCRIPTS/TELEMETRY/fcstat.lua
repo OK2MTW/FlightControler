@@ -5,7 +5,7 @@
 -- -> typ Skript -> fcstat.
 --
 -- Zdroje dat:
---   FM    - text z modulu (CRSF 0x21): NO SC, DISARM, ARM MAN/STAB/A+B,
+--   FM    - text z modulu (CRSF 0x21): NO SC, DISARM, ARM MAN/STAB/HDG/RESCUE,
 --           NO LINK, FAILSAFE, ALT LIMIT, SELFCHECK
 --   RxBt  - napětí baterie (z Mateku, jinak z děliče na GP0 modulu)
 --   1RSS  - síla signálu přijímače [dBm], RQly - kvalita spojení [%]
@@ -16,11 +16,11 @@
 
 -- Nastavení (musí odpovídat Konfiguraci modulu)
 local CH_MODE = "ch7"   -- přepínač režimu (3 polohy)
-local CH_EMERG = "ch8"  -- nouzová stabilizace (2 polohy)
+local CH_EMERG = "ch8"  -- Záchrana (2 polohy)
 -- režim pro polohu CH7 dole / uprostřed / nahoře (výchozí v modulu)
 local MODE_LOW = "VYPNUTO"
-local MODE_MID = "PLNA STAB"
-local MODE_HIGH = "VYSKA+NAKLON"
+local MODE_MID = "VYROVN+SMER"
+local MODE_HIGH = "VYROVNANI"
 
 local W = LCD_W
 local ids = {}            -- id zdrojů (getFieldInfo), nil = zatím není
@@ -48,7 +48,7 @@ end
 
 local function modeText()
   local e = val(6)
-  if e and e > 0 then return "NOUZOVA STAB", true end
+  if e and e > 0 then return "ZACHRANA", true end
   local m = val(5)
   if m == nil then return "?", false end
   if m < -340 then return MODE_LOW, false end

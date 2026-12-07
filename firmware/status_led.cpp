@@ -63,7 +63,7 @@ void statusLedUpdate(uint32_t nowMs, SystemState sysState, uint8_t flightMode,
         pattern = PATTERN_SOLID;
     } else {
         pattern = PATTERN_SOLID;
-        if (flightMode == MODE_FULL) color = pixel.Color(0, 20, 0);
+        if (flightMode == MODE_FULL || flightMode == FLIGHT_MODE_RESCUE) color = pixel.Color(0, 20, 0);
         else if (flightMode == MODE_ALT_BANK) color = pixel.Color(0, 18, 18);
         else color = pixel.Color(8, 8, 8); // MODE_OFF - tlumeně bílá
     }

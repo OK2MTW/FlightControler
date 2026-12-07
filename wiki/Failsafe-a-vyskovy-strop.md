@@ -13,8 +13,8 @@ stabilizuje (od FW 1.2.0):
 - kniply se nastaví na vlastní neutrály (střed s trimem z
   [kalibrace gimbalů](Kalibrace#kalibrace-gimbalů-krajní-polohy-a-neutrály))
   – nezáleží na tom, co pilot v okamžiku ztráty držel;
-- zapne se plná stabilizace bez ohledu na přepínač režimu CH7 a nouzové
-  stabilizace CH8; gainy se zvednou aspoň na 30 % (od FW 1.3.0, jde
+- zapne se stabilizace jako v režimu *Vyrovnání + směr* bez ohledu na
+  přepínač režimu CH7 a Záchranu CH8; gainy se zvednou aspoň na 30 % (od FW 1.3.0, jde
   vypnout, jen s kalibrací akcelerometru);
 - **motor se hned vypne**. Stav ARM se drží – po návratu signálu má
   pilot plyn hned.

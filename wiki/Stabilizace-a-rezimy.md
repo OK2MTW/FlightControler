@@ -4,8 +4,8 @@
 
 | Kanál | Funkce |
 |---|---|
-| **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Plná stabilizace*, +100 *Výška a náklon* (lze přeřadit v Konfiguraci) |
-| **CH8** (2 polohy) | **nouzová stabilizace** – nahoře přebije CH7 nejtvrdší stabilizací, např. záchrana z vývrtky |
+| **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Vyrovnání + směr*, +100 *Vyrovnání* (lze přeřadit v Konfiguraci; do FW 1.3.2 se jmenovaly *Plná stabilizace* a *Výška a náklon*) |
+| **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7 nejtvrdší stabilizací, např. z vývrtky (zatím kniply pilota fungují dál) |
 | **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu, v DISARM) |
 | **CH5** (2 polohy) | **ARM / DISARM** motoru (od FW 1.3.0, kanál lze změnit v Konfiguraci) |
 
@@ -30,14 +30,14 @@ bere jako 2polohový přepínač ARM (~1000 µs DISARM, ~2000 µs ARM; zdroj:
   v tomto zapnutí.
 
 Telemetrie FM ve vysílači: `NO SC` (chybí kalibrace, nejde ARM),
-`DISARM`, `ARM MAN` / `ARM STAB` / `ARM A+B` (podle CH7), dále
+`DISARM`, `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (Záchrana), dále
 `NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`.
 
 | Režim | Křidélka + výškovka | Směrovka |
 |---|---|---|
 | Vypnuto | pilot (beze změny) | pilot |
-| Plná stabilizace | pilot + korekce | pilot + tlumení vybočení |
-| Výška a náklon | pilot + korekce | pilot |
+| Vyrovnání + směr | pilot + korekce | pilot + tlumení vybočení (držení směru zatím ne) |
+| Vyrovnání | pilot + korekce | pilot |
 
 Korekce se **přičítá** k povelu pilota. Pilot ji výchylkou páky
 přetlačí, ale při velké korekci mu nemusí zbýt rozsah (proto existuje
@@ -51,7 +51,7 @@ stabilizace použije, ale **při jak velké odchylce dá plnou výchylku**:
 
 | Gain | Křidélka / výškovka: plná výchylka při odchylce | Směrovka: plná výchylka při vybočení | Použití |
 |---|---|---|---|
-| 100 % | 15° | 50 °/s | nejtvrdší, nouzový režim CH8 |
+| 100 % | 15° | 50 °/s | nejtvrdší, Záchrana CH8 |
 | 40 % (výchozí) | 37,5° | 125 °/s | běžné létání |
 | 20 % | 75° | 250 °/s | jemné |
 
@@ -69,7 +69,7 @@ není, srovnání je jen orientační.
 - **Kd (tlumení)** – brzdí rychlé otáčení a kmitání. Výchozí 10 % přidá
   4 % výchylky proti rotaci 100 °/s.
 - **Max. korekce** – o kolik nejvýš smí stabilizace posunout kormidlo
-  proti kniplu (výchozí 100 % = bez omezení). Nouzový režim CH8 omezení
+  proti kniplu (výchozí 100 % = bez omezení). Záchrana CH8 omezení
   ignoruje.
 - **Model má ailerony** – vypnout u modelů jen se směrovkou a výškovkou.
   Náklon se pak vyrovnává směrovkou přes *Gain roll→rudder*.
@@ -79,7 +79,7 @@ není, srovnání je jen orientační.
 V bloku **Reakce kanálů** se pro každé servo nastavuje inverze korekce.
 Špatný směr znamená, že stabilizace náklon místo vyrovnání zhorší.
 
-Kontrola na zemi (režim *Plná stabilizace*, bez vrtule):
+Kontrola na zemi (režim *Vyrovnání + směr*, bez vrtule):
 
 1. Nakloňte model doprava (pravé křídlo dolů) → pravé křidélko musí jít
    **dolů**, levé **nahoru** (vyrovnávají náklon).
@@ -94,7 +94,7 @@ Když jde výchylka opačně, zapněte inverzi pro dané servo a uložte.
 ## Ladění v letu
 
 1. Začněte s výchozími 40 % a ve vzduchu přepínejte mezi *Vypnuto*
-   a *Plná stabilizace*.
+   a *Vyrovnání + směr*.
 2. Když model po vyrušení kmitá (rychlé houpání), gain snižte. Když je
    líný a nevyrovnává, zvyšte.
 3. Postupujte po malých krocích (5–10 %) a změny dělejte na zemi.

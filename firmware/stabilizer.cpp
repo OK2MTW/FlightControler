@@ -111,7 +111,8 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // normalni rozsah) nesmi stabilizace zasahovat do rizeni.
     if (scActive || accelCalWizard.active() || magCalWizard.active() || gimbalCalWizard.active()) mode = MODE_OFF;
 
-    flightModeOut = (uint8_t)mode;
+    // CH8 Záchrana se hlásí zvlášť (jen zobrazení, mixer jede MODE_FULL)
+    flightModeOut = (emergency && mode == MODE_FULL) ? FLIGHT_MODE_RESCUE : (uint8_t)mode;
 
     // --- AHRS korekce (pocitaji se vzdy, pouziji se jen pokud je rezim pouzije) ---
     float gainAil = emergency ? EMERGENCY_GAIN : s.gainAileron;

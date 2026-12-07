@@ -216,7 +216,7 @@
 
 <section id="failsafe">
   <div class="card"><h2>Ztráta signálu</h2>
-    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na vlastní neutrály (střed s trimem z kalibrace gimbalů), plná stabilizace (bez ohledu na CH7 a CH8), <b>motor vypnutý</b>. Toto nejde vypnout. Stav ARM se drží - po návratu signálu má pilot plyn hned.</div>
+    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na vlastní neutrály (střed s trimem z kalibrace gimbalů), stabilizace jako Vyrovnání + směr (bez ohledu na CH7 a CH8), <b>motor vypnutý</b>. Toto nejde vypnout. Stav ARM se drží - po návratu signálu má pilot plyn hned.</div>
     <div id="fs-floor"></div>
     <div class="hint">Gainy se při ztrátě signálu zvednou aspoň na 30 %, aby měkce nastavená stabilizace model udržela. Jen s platnou kalibrací akcelerometru.</div>
   </div>
@@ -497,7 +497,7 @@ $('#tabNext').addEventListener('click',()=>showTab(tabIndex+1));
 function chLabel(n){
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 nouzová'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM']];
+    ['ch_emergency','CH8 záchrana'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM']];
   for(const [k,l] of map){ if(settings[k]==n) return 'CH'+n+' · '+l; }
   return 'CH'+n;
 }
@@ -567,7 +567,7 @@ function hintKd(k){
 function hintMaxCorr(m){
   if(!(m>0)) return 'Stabilizace kormidly nehýbe.';
   if(m>=1) return 'Bez omezení - stabilizace smí použít celou výchylku.';
-  return 'Stabilizace smí posunout kormidlo nejvýš o '+fmtNum(m*100)+' % výchylky. Nouzový režim (CH8) omezení ignoruje.';
+  return 'Stabilizace smí posunout kormidlo nejvýš o '+fmtNum(m*100)+' % výchylky. Záchrana (CH8) omezení ignoruje.';
 }
 function toggleRow(key,label){
   const v=settings[key];
@@ -630,10 +630,10 @@ function renderChannels(){
 
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 nouzová stab.'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM (motor)']];
+    ['ch_emergency','CH8 záchrana'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM (motor)']];
   $('#ch-map').innerHTML=map.map(([k,l])=>numRow(k,l,1,16,'')).join('');
 
-  const modeOpts=[{v:0,l:'Vypnuto'},{v:1,l:'Plná stabilizace'},{v:2,l:'Výška a náklon'}];
+  const modeOpts=[{v:0,l:'Vypnuto'},{v:1,l:'Vyrovnání + směr'},{v:2,l:'Vyrovnání'}];
   $('#mode-map').innerHTML =
     selectRow('mode_low','Pozice -100',modeOpts)+
     selectRow('mode_mid','Pozice 0',modeOpts)+
@@ -660,7 +660,7 @@ function renderGains(){
   $('#gains-list').innerHTML =
     toggleRow('has_ailerons','Model má ailerony')+
     '<div class="hint">Vypnuto = model bez aileronů (jen rudder+elevator, typicky cvičné/kluzáky s velkým V dihedry). Roll korekce se pak neposílá na aileronL/R, ale místo toho se přimíchá do rudder podle gainu níže.</div>'+
-    '<div class="hint">Gain 100 % = nejtvrdší stabilizace (jako nouzový režim CH8). Pro běžné létání 20–50 %, výchozí 40 %, minimum 10 % (stabilizace se vypíná režimem CH7, ne gainem). Ladění: zvyšovat, dokud model v letu nezačne kmitat, pak ubrat.</div>'+
+    '<div class="hint">Gain 100 % = nejtvrdší stabilizace (jako Záchrana CH8). Pro běžné létání 20–50 %, výchozí 40 %, minimum 10 % (stabilizace se vypíná režimem CH7, ne gainem). Ladění: zvyšovat, dokud model v letu nezačne kmitat, pak ubrat.</div>'+
     sliderRow('gain_aileron','Gain aileron (L+R)',1,' %',{scale:100,hint:hintAngleGain})+
     sliderRow('gain_elevator','Gain elevator',1,' %',{scale:100,hint:hintAngleGain})+
     sliderRow('gain_rudder','Gain rudder',1,' %',{scale:100,hint:hintYawGain})+
@@ -752,7 +752,7 @@ $('#saveBtn').addEventListener('click',()=>{
 });
 
 function fmtLink(ok){return ok?'<span class="badge ok">OK</span>':'<span class="badge bad">Ztraceno</span>';}
-function fmtMode(m){return ['Vypnuto','Plná stabilizace','Výška a náklon'][m]||m;}
+function fmtMode(m){return ['Vypnuto','Vyrovnání + směr','Vyrovnání','Záchrana (CH8)'][m]||m;}
 function fmtSys(t){
   const n=['<span class="badge ok">Normální</span>','<span class="badge warn">Selfcheck</span>',
     '<span class="badge bad">Failsafe – sestup</span>','<span class="badge bad">Výškový strop</span>',

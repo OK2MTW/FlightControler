@@ -32,7 +32,7 @@ const DEFAULT_SETTINGS = {
   nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrĂˇly gimbalĹŻ (jen ke ÄŤtenĂ­, null = nekalibrovĂˇno)
 };
 
-export const MODULE_VERSION = '1.3.2';
+export const MODULE_VERSION = '1.3.3';
 export const NEWER_VERSION = '1.3.0';
 
 // FaleĹˇnĂ˝ "firmware" pro simulovanĂ© staĹľenĂ­ z GitHubu (ovÄ›Ĺ™uje se SHA-256)

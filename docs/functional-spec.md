@@ -79,11 +79,15 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
 - **CH7 (3-poloha, -100/0/+100)** – režim letu, přiřazení pozice→režim
   konfigurovatelné ve web UI:
   - **Vypnuto** – čistý passthrough, žádná korekce
-  - **Plná stabilizace** – aileron + elevator + rudder korekce
-  - **Výška a náklon** – jen aileron + elevator (úhlové srovnání
-    pitch+roll), rudder beze změny (passthrough)
-- **CH8 (2-poloha, -100/+100)** – nouzová plná stabilizace s maximální
-  účinností (např. záchrana z vývrtky). Při aktivaci přepíše aktuální
+  - **Vyrovnání + směr** (do FW 1.3.2 „Plná stabilizace“) – aileron
+    + elevator + rudder korekce; zatím jen tlumení vybočení
+    směrovkou, držení směru přijde v řadě 1.3.x
+  - **Vyrovnání** (do FW 1.3.2 „Výška a náklon“) – jen aileron +
+    elevator (úhlové srovnání pitch+roll), rudder beze změny
+    (passthrough)
+- **CH8 (2-poloha, -100/+100)** – **Záchrana** (do FW 1.3.2 „nouzová
+  stabilizace“): zatím stabilizace s maximální účinností (např.
+  záchrana z vývrtky), kniply pilota dál fungují. Při aktivaci přepíše aktuální
   CH7 režim, po deaktivaci návrat k CH7.
 - **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
   pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.
@@ -301,7 +305,7 @@ vlastní failsafe nemá.
 - Polohy kniplů pilota se nahradí vlastními neutrály z kalibrace
   gimbalů (střed s trimem; osa bez neutrálu → 0 %), poslední hodnoty
   CH7/CH8 se ignorují.
-- Vynucená plná stabilizace (MODE_FULL, i z ALT_BANK, včetně rudderu)
+- Vynucený režim Vyrovnání + směr (MODE_FULL, i z ALT_BANK, včetně rudderu)
   s běžnými gainy a max. korekcí z nastavení. Od FW 1.3.0 se gainy
   zvednou aspoň na 30 % (`fs_gain_floor`, vypínatelné, výchozí zapnuto),
   jen s platnou kalibrací akcelerometru.
@@ -522,7 +526,7 @@ cestou (GPIO21) k přijímači:
   | 0x1E Attitude | roll, pitch (IMU); yaw = kurz z kompasu | 10 Hz | IMU OK; yaw jen při funkčním a zkalibrovaném kompasu, jinak 0 |
   | 0x09 Baro Altitude | výška + stoupání (MS5611) | 1/5/10 Hz (web UI, výchozí 5) | barometr OK |
   | 0x08 Battery | napětí z děliče na GP0 (proud/kapacita/% = 0) | 2 Hz | zapnuté měření baterie (`battAdcEnabled`) |
-  | 0x21 Flight Mode | text, priorita shora: `SELFCHECK` / `FAILSAFE` / `ALT LIMIT` / `NO LINK` (bez signálu, základní stabilizace) / `NO SC` (nejde ARM – chybí kalibrace akcelerometru, selfcheck nebo neutrály) / `DISARM` / `ARM MAN` / `ARM STAB` / `ARM A+B` (podle CH7) | 2 Hz | vždy |
+  | 0x21 Flight Mode | text, priorita shora: `SELFCHECK` / `FAILSAFE` / `ALT LIMIT` / `NO LINK` (bez signálu, základní stabilizace) / `NO SC` (nejde ARM – chybí kalibrace akcelerometru, selfcheck nebo neutrály) / `DISARM` / `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (CH8 Záchrana); do FW 1.3.2 bylo `ARM STAB` = Plná stabilizace a `ARM A+B` = Výška a náklon | 2 Hz | vždy |
 
 - **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
   RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii
@@ -598,8 +602,8 @@ je jedna, nejde zobrazit víc stavů najednou):
 6. DISARM (od FW 1.3.0, dřív „model v klidu na zemi“): WiFi AP aktivní
    – červená trvale; WiFi AP automaticky vypnutá (viz výše) – žlutá
    trvale
-7. ARM – podle CH7 režimu: vypnuto – tlumeně bílá; plná stabilizace –
-   zelená; výška a náklon – azurová (vše trvale svítí)
+7. ARM – podle režimu: Vypnuto – tlumeně bílá; Vyrovnání + směr
+   a Záchrana – zelená; Vyrovnání – azurová (vše trvale svítí)
 
 ## Adaptace na packet rate přijímače
 
@@ -639,8 +643,8 @@ rozliší buildy se stejným číslem.
 ## Otevřené body
 
 - Pořadí/mapování pozic CH7 (-100/0/+100 → která odpovídá kterému
-  režimu) bude nastavitelné ve web UI, výchozí návrh: -100 = vypnuto,
-  0 = plná stabilizace, +100 = výška a náklon.
+  režimu) je nastavitelné ve web UI, výchozí: -100 = Vypnuto,
+  0 = Vyrovnání + směr, +100 = Vyrovnání.
 - Přesná výchylka rudder pro cílový průměr kruhu ~40 m je jen
   orientační – bez GPS/měření vzdušné rychlosti nelze poloměr zatáčky
   zaručit (závisí na rychlosti letu, větru, konkrétním modelu).

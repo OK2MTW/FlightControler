@@ -35,8 +35,8 @@ zablokuje, aby nešlo uložit nastavení „naslepo“:
 - **Výstup ESC** na GP4: vypnuto / standardní PWM (ověřeno s BLHeli 14).
   Volby DShot jsou ve firmware, ale nejsou ověřené.
 - **Mapování kanálů:** která funkce je na kterém kanálu (výchozí: křidélka
-  1 a 6, výškovka 2, plyn 3, směrovka 4, ARM 5, režim 7, nouzová
-  stabilizace 8, selfcheck 9).
+  1 a 6, výškovka 2, plyn 3, směrovka 4, ARM 5, režim 7, Záchrana 8,
+  selfcheck 9).
 - **Režim CH7:** který režim je na které poloze přepínače.
 - **Koncové výchylky a neutrály** (vyplní kalibrace gimbalů, neutrály
   jen ke čtení) a **měření baterie**.
@@ -55,7 +55,7 @@ s popisky podle mapování. Hodí se ke kontrole, že kanály sedí.
 
 ## Stabilizace
 
-Gainy, nouzová stabilizace, max. korekce a směr korekce (reverz) pro
+Gainy, Záchrana, max. korekce a směr korekce (reverz) pro
 každé servo. Podrobně v [Stabilizace a režimy](Stabilizace-a-rezimy).
 
 | Gainy | Neuložená změna | Reakce kanálů (reverz) |

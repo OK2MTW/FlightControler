@@ -7,7 +7,7 @@ stav stabilizátoru na jedné obrazovce:
 ```text
 +------------------------------+
 | ARM                    MOTOR |  <- stav z modulu (ARM = inverzně)
-| Rezim PLNA STAB              |  <- podle CH7 / CH8
+| Rezim VYROVN+SMER            |  <- podle CH7 / CH8
 |--------------+---------------|
 | Baterie      | RSSI   -67dBm |
 | 11.8V        | LQ       100% |
@@ -15,14 +15,14 @@ stav stabilizátoru na jedné obrazovce:
 +------------------------------+
 ```
 
-- **Stav** (telemetrie FM z modulu): `ARM`, `DISARM`, `NO SC` (chybí
+- **Stav** (telemetrie FM z modulu): `ARM` (při ARM i režim `ARM STAB` / `HDG` / `RESCUE`, na displeji jen `ARM`), `DISARM`, `NO SC` (chybí
   kalibrace), `FAILSAFE`, `NO LINK`, `ALT LIMIT` (blikají), `SELFCHECK`.
   Bez telemetrie bliká `BEZ TELEM`. `FM ?` znamená, že telemetrie jde,
   ale model nemá senzor `FM` – v *Telemetrii* dejte *Objevit senzory*
   (senzor FM posílá modul od FW 1.3.0).
 - **Režim** podle přepínačů vysílače: CH7 dole *Vypnuto*, uprostřed
-  *Plná stabilizace*, nahoře *Výška a náklon*. CH8 nahoře =
-  *Nouzová stabilizace* (inverzně). Když máte v modulu jiné přiřazení,
+  *Vyrovnání + směr*, nahoře *Vyrovnání*. CH8 nahoře = *Záchrana*
+  (inverzně). Když máte v modulu jiné přiřazení,
   upravte nastavení na začátku skriptu.
 - **Baterie:** senzor `RxBt` (z Mateku, jinak z děliče na GP0 modulu).
 - **Signál přijímače:** `1RSS` (síla, dBm) a `RQly` (kvalita spojení,

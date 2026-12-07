@@ -89,10 +89,10 @@ output = pilot_input + correction   (ořez na ±100 % a naučené koncové hodno
 | CH7 režim | Aileron/Elevator korekce | Rudder korekce |
 |---|---|---|
 | Vypnuto | 0 | 0 |
-| Plná stabilizace | ano | ano |
-| Výška a náklon | ano | 0 (passthrough) |
+| Vyrovnání + směr (dřív Plná stabilizace) | ano | ano |
+| Vyrovnání (dřív Výška a náklon) | ano | 0 (passthrough) |
 
-**CH8 (nouzová stabilizace)**: dočasně Gain 100 % na všech osách
+**CH8 (Záchrana, dřív nouzová stabilizace)**: dočasně Gain 100 % na všech osách
 (aileron, elevator, rudder) bez omezení Max. korekcí, přepíše aktuální
 CH7 režim po dobu aktivace.
 

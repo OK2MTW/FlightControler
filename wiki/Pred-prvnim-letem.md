@@ -10,9 +10,9 @@ Všechno dělejte **bez vrtule**.
 - [ ] Kalibrace gimbalů (s neutrály), 6bodová kalibrace akcelerometru,
       selfcheck.
 - [ ] V záložce **Orientace** se destička naklání stejně jako model.
-- [ ] Režim *Plná stabilizace*: **směr korekce** na všech plochách
+- [ ] Režim *Vyrovnání + směr*: **směr korekce** na všech plochách
       (návod v [Stabilizace a režimy](Stabilizace-a-rezimy#směr-korekce--zkontrolovat-před-letem)).
-- [ ] Přepínač CH8 (nouzová stabilizace) dává tvrdou korekci správným
+- [ ] Přepínač CH8 (Záchrana) dává tvrdou korekci správným
       směrem.
 - [ ] Přepínač **ARM** (výchozí CH5): motor se roztočí jen po ARM
       s plynem na minimu; přepínač nahoře už při zapnutí motor

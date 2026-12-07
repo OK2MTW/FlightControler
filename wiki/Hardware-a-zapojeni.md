@@ -152,4 +152,4 @@ Podrobný pinout: [docs/pinout.md](https://github.com/OK2MTW/FlightControler/blo
 | modrá, pomalu bliká | `NO SC` – chybí kalibrace (akcelerometr, gimbaly, selfcheck), nejde ARM |
 | červená trvale | DISARM, WiFi zapnutá |
 | žlutá trvale | DISARM, WiFi vypnutá |
-| zelená / azurová / tlumeně bílá | ARM: plná stabilizace / výška a náklon / vypnuto |
+| zelená / azurová / tlumeně bílá | ARM: Vyrovnání + směr nebo Záchrana / Vyrovnání / Vypnuto |

@@ -178,6 +178,11 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
      bod tím vyřešen).
 2c. **FW 1.3.x – nové režimy a adaptivní stabilizace** (rozhodnuto
    2026-12-08, nezačato, po 1.3.0; ladění stabilizace v řadě 1.3.x).
+   **Názvy už jsou ve FW 1.3.3 (jen přejmenování, chování zatím staré):**
+   Vypnuto (MODE_OFF, `ARM MAN`), Vyrovnání (MODE_ALT_BANK, `ARM STAB`),
+   Vyrovnání + směr (MODE_FULL, `ARM HDG`, zatím jen tlumení vybočení),
+   CH8 Záchrana (`ARM RESCUE`, FLIGHT_MODE_RESCUE jen pro zobrazení,
+   zatím tvrdá stabilizace a kniply fungují). Zbývá chování níže.
    Režim „Výška a náklon“ zaniká (regulace výšky by potřebovala motor –
    není to dron, ale letadlo / větroň s motorem i bez). Přečíslování
    režimů smí vrátit nastavení na výchozí, kalibrace zůstává.
