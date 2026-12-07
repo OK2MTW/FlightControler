@@ -34,6 +34,7 @@ k povelům pilota přičte korekci podle senzorů a posílá je dál na serva.
 6. [Failsafe a výškový strop](Failsafe-a-vyskovy-strop)
 7. [Aktualizace firmware](Aktualizace-firmware) – z GitHubu, ze souboru, přes USB
 8. [Před prvním letem](Pred-prvnim-letem) – kontrolní seznam
+   ([displej ve vysílači](Displej-ve-vysilaci), netestováno)
 9. [Vlastní build a vývoj](Vlastni-build-a-vyvoj) – kompilace, simulátor, jak projekt vznikal
 10. [Licence](Licence)
 
