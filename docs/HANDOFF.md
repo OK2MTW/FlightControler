@@ -4,8 +4,8 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-07 (6. session). Poslední commit před handoffem:
-`294eada` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.3.4
+**Poslední aktualizace:** 2026-12-08 (7. session). Poslední commit před handoffem:
+`1b7d0bc` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.3.7
 vydán a v modulu (aktualizace z GitHubu), wiki zveřejněná.
 
 ## Start další session
@@ -14,26 +14,45 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Modul má FW 1.3.4 (ARM/DISARM, neutrály, nové názvy režimů, režim
-v telemetrii FM i v DISARM, skript fcstat.lua na RadioMaster Pocket).
-Pokračujeme úkolem 2c v HANDOFF.md - skutečné chování režimů v 1.3.x
-(zatím jsou jen přejmenované):
-1) priorita pilota (k = 1 - |výchylka od neutrálu| / P, výchozí 50 %)
-   a plynulý návrat k vodorovné poloze (výchozí 3 s) v obou
-   pilotovaných režimech, sklon jen tlumení poryvů a meze;
-2) Vyrovnání + směr: držení směru z integrace gyra (kompas ne),
-   oprava směrovkou + malým náklonem, washout;
-3) Záchrana (CH8): ignoruje kniply (vlastní neutrály), motor vždy
-   vypnutý, plné gainy, drží náklon i sklon;
-4) Monitor: živě k a korekce.
-Nejdřív navrhni rozdělení do verzí 1.3.x a nové parametry (uložení
-nastavení rozšiřovat za `magic` jako v 1.3.2, aby se nic neresetovalo)
-a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
-(FW přes USB jen na pokyn). Ve wiki nové chování označit Netestováno.
+Modul má FW 1.3.7: nové chování režimů (priorita pilota, plynulý
+návrat náklonu, výškovka jen tlumí a hlídá mez sklonu, Vyrovnání + směr
+drží směr z gyra), Záchrana CH8 ignoruje kniply a motor má vypnutý do
+srovnání modelu, pak plyn pilota do 40 % (rescue_throttle). Na zemi
+ověřeno: nastavení po aktualizaci zůstává, motor při ztrátě signálu
+i v Záchraně podle návrhu.
+1) Zeptej se, jestli uživatel otestoval na zemi zbytek 1.3.5
+   (Monitor → Stabilizace živě: priorita pilota a návrat ve Vyrovnání,
+   držení směru ve Vyrovnání + směr, výškovka v Záchraně drží příď
+   mírně dolů); případné chyby oprav jako 1.3.x.
+2) Pak úkol 3 v HANDOFF.md: GPS z Mateku – rozbalit rámec CRSF 0x02,
+   dál ho přeposílat do vysílače beze změny, Home pozice jen při
+   >= 10 satelitech, zamknout při vzletu, jen v RAM, zobrazit
+   v aplikaci a [diag]; řízení ani failsafe Home nepoužívají.
+   Nejdřív ověř formát rámce 0x02 ve zdrojích (ELRS/CRSF), navrhni
+   řešení a zeptej se.
+Každý hotový build = commit, push, release.ps1, wiki (FW přes USB jen
+na pokyn). Nové chování ve wiki označit Netestováno.
 ```
 
 ## Stav projektu (stručně)
 
+- **FW 1.3.5–1.3.7** (7. session, 2026-12-08, vydáno, v modulu):
+  - 1.3.5: nové chování režimů – priorita pilota (`pilot_priority`,
+    50 %), plynulý návrat náklonu (`return_time`, 3 s), výškovka
+    v pilotovaných režimech jen tlumí (Kd) a hlídá mez (`pitch_limit`,
+    ±30°), Vyrovnání + směr drží směr z integrace gyra
+    (`hdg_max_bank`, 10°, washout směrovky), Záchrana CH8 ignoruje
+    kniply a drží náklon i sklon, Monitor „Stabilizace živě“; oprava
+    `settingsLoad` (přijme jakoukoli kratší délku bloku od FCS3);
+  - 1.3.6: `rescue_pitch` (sklon přídě v Záchraně, −3°);
+  - 1.3.7: motor v Záchraně vypnutý do srovnání modelu, pak plyn
+    pilota do `rescue_throttle` (40 %), pevné pravidlo v CLAUDE.md
+    upraveno; při ztrátě signálu motor vždy vypnutý.
+  - Na zemi ověřeno: nastavení po aktualizaci, nový blok v aplikaci,
+    motor při ztrátě signálu, motor v Záchraně (1.3.7). Neověřeno:
+    priorita pilota, návrat, držení směru, výškovka v Záchraně; let.
+  - Kontrola směru korekce před letem je ve wiki teď s CH8 Záchranou
+    (Vyrovnání úhel sklonu nedrží).
 - **FW 1.3.0–1.3.4** (6. session, na HW ověřeno na stole s vysílačem,
   viz [README-status.md](README-status.md)):
   - 1.3.0: ARM/DISARM (CH5), vlastní neutrály v kalibraci gimbalů,
@@ -96,72 +115,18 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 
 ## Na čem se pracuje / další krok
 
-1. **Test na HW:** 1.3.x ověřeno na stole (ARM, gimbaly, ztráta
-   signálu, OTA z GitHubu, telemetrie). Zbývá: nastavení proudového
-   senzoru Mateku (1.3.2), prahy detekce dosednutí (`gmax`/`adev`
-   v `[diag]`), automatické vypnutí WiFi.
-2. **Failsafe 1.2.0 a FW 1.3.0** (ARM, neutrály, telemetrie stavu,
-   oprava motoru): HOTOVO, podrobné zadání v historii gitu
-   (HANDOFF před commitem `85c70df`).
-2c. **FW 1.3.5 – nové režimy: HOTOVO a vydáno 2026-12-08, čeká na test
-   na zemi** (vše v jedné verzi na pokyn uživatele). **FW 1.3.6:** sklon přídě
-   v Záchraně je samostatné nastavení `rescue_pitch` (výchozí −3°,
-   −15..0°, přání uživatele – mírné klesání kvůli vztlaku).
-   **Ověřeno uživatelem (FW 1.3.6, 2026-12-08):** nastavení po aktualizaci
-   zůstalo, blok „Chování režimů“ v aplikaci je, při přerušení spojení
-   s vysílačem se motor vypne. Zbývá: CH8 Záchrana v ARM (motor, kniply,
-   výškovka), priorita pilota a držení směru na Monitoru. CH8 v 1.3.6
-   ověřeno (motor vypne, po ukončení zapne).
-   **FW 1.3.7 (rozhodnutí uživatele 2026-12-08, mění pevné pravidlo
-   v CLAUDE.md):** Záchrana CH8 – motor vypnutý, dokud se model
-   srovnává (náklon > 30°, sklon za mezí, rotace > 60 °/s), po 1 s
-   srovnání plyn pilota omezený `rescue_throttle` (výchozí 40 %, 0 =
-   vždy vypnutý). Ztráta signálu: motor vždy vypnutý (beze změny). Nová nastavení `pilot_priority`, `return_time`,
-   `pitch_limit`, `hdg_max_bank` za `magic`, `settingsLoad` přijme
-   jakoukoli kratší délku od FCS3. Kontrola směru korekce ve wiki je
-   teď s CH8 Záchranou (Vyrovnání úhel sklonu nedrží). Původní zadání:
-   **Názvy už jsou ve FW 1.3.3 (jen přejmenování, chování zatím staré;
-   od 1.3.4 v DISARM `DIS …`):**
-   Vypnuto (MODE_OFF, `ARM MAN`), Vyrovnání (MODE_ALT_BANK, `ARM STAB`),
-   Vyrovnání + směr (MODE_FULL, `ARM HDG`, zatím jen tlumení vybočení),
-   CH8 Záchrana (`ARM RESCUE`, FLIGHT_MODE_RESCUE jen pro zobrazení,
-   zatím tvrdá stabilizace a kniply fungují). Zbývá chování níže.
-   Režim „Výška a náklon“ zaniká (regulace výšky by potřebovala motor –
-   není to dron, ale letadlo / větroň s motorem i bez). Přečíslování
-   režimů smí vrátit nastavení na výchozí, kalibrace zůstává.
-   | CH7 / CH8 | Režim | Telemetrie |
-   |---|---|---|
-   | CH7 | **Vypnuto** – passthrough | `MAN` |
-   | CH7 | **Vyrovnání** | `STAB` |
-   | CH7 | **Vyrovnání + směr** | `HDG` |
-   | CH8 / ztráta signálu | **Záchrana** (+ failsafe řízený sestup) | `RESCUE` / `FAILSAFE` |
-   - **Oba pilotované režimy** (stejné gainy):
-     - priorita pilota: korekce × `k = 1 − |výchylka od vlastního
-       neutrálu| / P` (0..1), výchozí P = 50 %, nastavitelné; útlum
-       platí pro úhlovou i tlumicí (D) složku;
-     - plynulý návrat: při držení kniplu cílový úhel sleduje model, po
-       puštění se vrací k vodorovné poloze, výchozí 3 s, nastavitelné;
-     - náklon (křidélka) se srovnává k referenci ze selfchecku (selfcheck
-       = model na zemi ve vodorovné „letové“ poloze);
-     - **sklon (výškovka): jen tlumení poryvů a meze (např. ±30°), ne
-       držení úhlu** – nebojovat s trimem rychlosti větroně. Úhel
-       sklonu se drží jen v Záchraně a failsafe.
-   - **Vyrovnání:** křidélka + výškovka, směrovka pilotovi (výjimka
-     model bez křidélek: srovnává směrovkou jako dnes).
-   - **Vyrovnání + směr:** navíc drží směr, když jsou kniply v neutrálu
-     a model se srovnal; při zatáčení se cíl posouvá s modelem. Směr
-     z integrace gyra (kompas ne – pravidlo „jen telemetrie“), nula
-     gyra ze selfchecku; drží natočení, ne trať (vítr unáší). **Oprava
-     kombinovaně:** malá odchylka směrovkou, větší i křidélky (malý
-     náklon, max. ~10–15°); směrovka s washout tlumičem (nebojovat
-     s ustáleným zatáčením). Model bez křidélek jen směrovkou.
-   - **Záchrana:** ignoruje **všechny** povely pilota kromě CH8 (kniply
-     na vlastní neutrály, **motor vždy vypnout** – i za cenu ztráty
-     modelu nesmí letadlo s motorem pokračovat do zakázané zóny: mezi
-     lidi, do zástavby, nad letiště do cesty letadlu/vrtulníku), plné gainy
-     a autorita, bez priority pilota, drží náklon i sklon.
-   - Monitor: živě zobrazit `k` a korekce (test na zemi). Ve wiki
-     „Netestováno“ do ověření v letu.
+1. **Test 1.3.5–1.3.7 na zemi** (čeká na uživatele): Monitor →
+   „Stabilizace živě“ – ve Vyrovnání priorita náklonu 100 % s puštěnými
+   kniply a 0 % s křidélky vychýlenými o polovinu, návrat do vodorovné
+   polohy; ve Vyrovnání + směr „drží“ a směrovka vrací model při otočení;
+   v Záchraně výškovka drží příď mírně dolů. Kód: `firmware/stabilizer.cpp`
+   (konstanty nahoře, větve `autoStab` / pilotované režimy, motor
+   v Záchraně u throttle), popis `docs/algorithm.md` „Pilotované režimy“.
+   Možná ladění po testu: pevné konstanty (pásmo neutrálu 5 %, zapnutí
+   držení směru 0,5 s, prahy srovnání v Záchraně 30°/60 °/s, 10°/20 °/s
+   po 1 s) – zatím jen odhad, v letu neověřeno.
+2. Hotové úkoly (failsafe 1.2.0, FW 1.3.0, nové režimy 1.3.5–1.3.7):
+   zadání v historii gitu (HANDOFF před `85c70df` a před `af4488a`).
 3. **GPS z Mateku – jen načíst a uložit Home** (schváleno 2026-12-07,
    nezačato, po bodu 2). Rozbalit rámec CRSF 0x02 od Mateku (lat/lon
    int32 °×1e7, rychlost, kurz °×100, výška m+1000, počet satelitů;
@@ -182,13 +147,8 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 
 ## Otevřené body (čekají na uživatele / HW)
 
-- Zpětná vazba: prahy detekce dosednutí (stínový režim) až po měření
-  na HW.
-- Ověřeno uživatelem 2026-12-07 (7. session): vypnutí proudového
-  senzoru Mateku OK; WiFi se po 5 min nečinnosti vypne; Matek hlásí
-  skutečné napětí baterie (11,7 V z 3S). `<title>` a název PWA zůstávají.
-- Vysílač RadioMaster Pocket aktualizován na **EdgeTX 2.12.6**, skript
-  `fcstat.lua` na něm uživatel ověřil (OK).
+- Kapacita baterie Mateku se senzorem proudu (zbývající %) – ověřeno
+  jen bez senzoru.
 - **Záloha `certs/private/ca.key` – NEVYŘEŠENO**, vrátit se k tomu
   (uživatel chce řešit později; návrh: kopie na flashku / do správce
   hesel, ne do cloudu).
@@ -200,8 +160,8 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 - Zapojení bez Mateku (přímé PWM + DShot) netestováno na HW.
 - Telemetrie: FM, RxBt, 1RSS, RQly ověřeny; ostatní senzory (náklon,
   výška, kurz) ve vysílači nekontrolovány.
-- Záloha `certs/private/ca.key` (uživatel, postup vysvětlen v 7. session).
-  Certifikát serveru platí do 9. 3. 2029.
+- Certifikát serveru platí do 9. 3. 2029 (s ním souvisí záloha
+  `ca.key` výše).
 - Vědomá rizika:
   - privátní klíč serveru je fakticky veřejný (je v .bin ve veřejném
     repu);
@@ -213,8 +173,9 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
   selfcheck) je hotové jako spec v [vysilac-ui-spec.md](vysilac-ui-spec.md).
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
   Hotový je jen **zobrazovací telemetrický skript pro Pocket**
-  (`transmitter/SCRIPTS/TELEMETRY/fcstat.lua`, otestováno 2026-12-07
-  na EdgeTX 2.10.5, od FW 1.3.4 režim z FM). **Příště (na pokyn): stejný přehled jako widget
+  (`transmitter/SCRIPTS/TELEMETRY/fcstat.lua`, otestováno na EdgeTX
+  2.10.5 i 2.12.6 – Pocket je od 7. session na 2.12.6, od FW 1.3.4 režim
+  z FM). **Příště (na pokyn): stejný přehled jako widget
   pro TX16S** (barevný 480×272, bez dotyku, verzi EdgeTX zjistit).
 - **Konfigurace Mateku** z web UI i z vysílače.
 - **10kanálový Matek**: projekt na něj není připravený.
@@ -227,6 +188,14 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-08 (7.):** FW 1.3.5–1.3.7 (nové chování režimů: priorita
+  pilota, návrat, výškovka jen tlumí a meze, držení směru z gyra,
+  Záchrana CH8 s kniply na neutrály a sklonem `rescue_pitch`, motor
+  v Záchraně vypnutý do srovnání a pak do 40 % – změna pevného
+  pravidla; Monitor „Stabilizace živě“); ověřeno: WiFi auto-vypnutí,
+  proudový senzor vypnutý, VBAT Mateku, fcstat.lua na EdgeTX 2.12.6,
+  motor v Záchraně; záloha `ca.key` a prahy dosednutí odloženy.
 
 - **2026-12-07 (6.):** FW 1.3.0–1.3.4 (ARM/DISARM, neutrály, PWA bez
   modulu, proudový senzor Mateku, přejmenování režimů, režim v FM
