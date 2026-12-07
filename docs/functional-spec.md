@@ -198,8 +198,10 @@ druhém, bez časového limitu**:
    osu) – i kdyby byl průvodce pak zrušen, dřív potvrzené osy zůstávají
    uložené
 4. Po posledním kroku (Rudder) se průvodce ukončí
-5. Nové neutrály ještě neověřil selfcheck → po kalibraci gimbalů je
-   potřeba selfcheck, jinak nejde ARM.
+5. Během průvodce středy neplatí jako ověřené. Po posledním kroku jsou
+   ověřené (od FW 1.3.2), pokud jsou zaznamenané všechny potřebné osy:
+   každý střed vznikl s puštěnou pákou, stejně jako u „Uložit středy“.
+   Selfcheck je dál potřeba kvůli referencím a gyru.
 
 ### Středy (neutrály) samostatně
 
@@ -562,6 +564,22 @@ Web UI (záložka Stav) ukazuje vedle sebe:
 
 Do vysílače jde baterie z Mateku, pokud ji posílá; jinak napětí z GP0
 (viz [Telemetrie](#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
+
+**Proud a kapacita z Mateku (od FW 1.3.2).** Matek CRSF-PWM-6 posílá
+RxBt, Curr, Capa a Bat% a má vstup Curr pro externí proudový senzor
+(0–3,3 V); kapacitu baterie v něm nastavit nejde (zdroj:
+[Matek CRSF-PWM](https://www.mateksys.com/?portfolio=crsf-pwm)). Modul
+rámec 0x08 od Mateku upraví dřív, než ho zobrazí a přepošle:
+
+- `matekCurrentSensor` vypnuto (výchozí, Curr nezapojený): proud,
+  spotřeba i zbývající % = 0, napětí beze změny.
+- zapnuto a `battCapacityMah` > 0: zbývající % = 100 − spotřeba ×
+  100 / kapacita (nejméně 0).
+- zapnuto a kapacita 0: rámec beze změny.
+
+Nastavení jsou v Konfiguraci, blok „Baterie z Mateku“. Leží v bloku
+nastavení až za polem `magic`, takže blok z FW 1.3.0–1.3.1 se načte
+a nastavení se při aktualizaci nemaže (`SETTINGS_LEN_FCS3`).
 
 ## Stavová LED (WS2812, GPIO10)
 

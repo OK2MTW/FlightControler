@@ -13,10 +13,18 @@ krocích:
 1. **Mimo WiFi modulu** (telefon na internetu) aplikace sama zkontroluje
    nové vydání (nejvýš jednou za 30 min, nebo tlačítkem *Zkontrolovat
    a stáhnout*). Novější firmware stáhne, ověří kontrolní součet
-   a uloží do telefonu.
+   a uloží **uvnitř aplikace** (ne do Stažených souborů telefonu).
 2. **Po připojení k WiFi modulu** nabídne **Nahrát FW … do modulu**.
 
-Aplikace nabízí jen verzi **novější** než ta v modulu.
+Aplikace nabízí jen verzi **novější** než ta v modulu. Když tlačítko
+není vidět, napíše pod ním proč (např. modul už má stejnou verzi).
+
+Aplikace se od FW 1.3.2 spouští i bez modulu (na internetu). Jestli je
+na to připravená, ukazuje FC Info → *Aplikace v telefonu* → *Spuštění
+bez modulu*. Když tam je „zatím ne“, otevřete ji jednou s modulem.
+
+Odkaz *Stáhnout nejnovější FW jako soubor* uloží soubor do Stažených
+souborů telefonu. Ten se pak nahrává podle postupu [Ze souboru](#ze-souboru).
 
 | Nový FW připravený v telefonu | Bez spojení s modulem |
 |---|---|

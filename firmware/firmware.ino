@@ -82,6 +82,22 @@ static MatekBattery matekBatt;
 
 // CRSF 0x08 payload (big-endian): napětí u16 [0.1 V], proud u16 [0.1 A],
 // spotřebovaná kapacita u24 [mAh], zbývající kapacita u8 [%].
+// Úprava rámce 0x08 od Mateku podle nastavení (před zobrazením i před
+// přeposláním do vysílače): bez proudového senzoru (pin Curr nezapojený)
+// vynulovat proud, spotřebu i zbývající %, aby se neposílal šum. Se
+// senzorem a zadanou kapacitou spočítat zbývající % z kapacity.
+static void adjustMatekBattery(uint8_t *p, uint8_t len, const Settings &s) {
+    if (len < 8) return;
+    if (!s.matekCurrentSensor) {
+        for (int i = 2; i < 8; i++) p[i] = 0;
+        return;
+    }
+    if (s.battCapacityMah > 0) {
+        uint32_t used = ((uint32_t)p[4] << 16) | ((uint32_t)p[5] << 8) | p[6];
+        p[7] = used >= s.battCapacityMah ? 0 : (uint8_t)(100 - (used * 100) / s.battCapacityMah);
+    }
+}
+
 static void parseMatekBattery(const uint8_t *p, uint8_t len, uint32_t nowMs) {
     if (len < 8) return;
     matekBatt.voltageV = ((p[0] << 8) | p[1]) / 10.0f;
@@ -371,13 +387,18 @@ static void rtTaskFunc(void *) {
             if (matekTelemetryParser.processByte(b)) {
                 diagMatekRxFrames++;
                 diagMatekLastType = matekTelemetryParser.type();
-                if (matekTelemetryParser.type() == CRSF_FRAMETYPE_BATTERY_SENSOR) {
-                    parseMatekBattery(matekTelemetryParser.payload(), matekTelemetryParser.payloadLen(), nowMs);
+                const uint8_t *fwdPayload = matekTelemetryParser.payload();
+                uint8_t fwdLen = matekTelemetryParser.payloadLen();
+                uint8_t battBuf[64]; // CRSF rámec má nejvýš 64 B
+                if (matekTelemetryParser.type() == CRSF_FRAMETYPE_BATTERY_SENSOR && fwdLen <= sizeof(battBuf)) {
+                    memcpy(battBuf, fwdPayload, fwdLen);
+                    adjustMatekBattery(battBuf, fwdLen, g_settings);
+                    fwdPayload = battBuf;
+                    parseMatekBattery(fwdPayload, fwdLen, nowMs);
                 }
                 if (activeProtocol == RX_CRSF && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
                     // typ od Matek má přednost před vlastním rámcem stejného typu (telemetry.h)
-                    telemetryForward(SerialRx, matekTelemetryParser.type(), matekTelemetryParser.payload(),
-                                     matekTelemetryParser.payloadLen(), nowMs);
+                    telemetryForward(SerialRx, matekTelemetryParser.type(), fwdPayload, fwdLen, nowMs);
                 }
             }
         }

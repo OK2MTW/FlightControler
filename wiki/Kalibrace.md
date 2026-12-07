@@ -50,7 +50,9 @@ vaše neutrály, ne na matematický střed.
 3. Každá osa se ukládá hned. Model bez křidélek kroky Aileron přeskočí.
    Když páka nebyla vychýlená do krajů nebo nebyla puštěná, osa se
    neuloží a průvodce na ní zůstane.
-4. Potom spusťte **selfcheck** – ověří nové neutrály, bez něj nejde ARM.
+4. Po poslední ose jsou středy uložené i ověřené (od FW 1.3.2), samostatné
+   *Uložit středy* už není potřeba. Selfcheck musí být hotový, jinak
+   nejde ARM.
 
 Během průvodce modul nic neposílá na serva ani ESC, takže pohyb plynové
 páky při kalibraci směrovky nevadí.

@@ -37,6 +37,8 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     doc["fs_gain_floor"] = s.linkLostGainFloor;
     doc["sc_every_boot"] = s.selfcheckEveryBoot;
     doc["batt_adc_enabled"] = s.battAdcEnabled;
+    doc["matek_curr"] = s.matekCurrentSensor;
+    doc["batt_capacity"] = s.battCapacityMah;
     doc["has_ailerons"] = s.hasAilerons;
     doc["baro_rate_hz"] = s.baroRateHz;
     doc["input_protocol"] = (int)s.inputProtocol;
@@ -101,6 +103,11 @@ static void settingsFromJson(const JsonDocument &doc, Settings &s) {
     if (!doc["fs_gain_floor"].isNull()) s.linkLostGainFloor = doc["fs_gain_floor"].as<bool>();
     if (!doc["sc_every_boot"].isNull()) s.selfcheckEveryBoot = doc["sc_every_boot"].as<bool>();
     if (!doc["batt_adc_enabled"].isNull()) s.battAdcEnabled = doc["batt_adc_enabled"].as<bool>();
+    if (!doc["matek_curr"].isNull()) s.matekCurrentSensor = doc["matek_curr"].as<bool>();
+    if (!doc["batt_capacity"].isNull()) {
+        int c = doc["batt_capacity"].as<int>();
+        s.battCapacityMah = (uint16_t)(c < 0 ? 0 : (c > 30000 ? 30000 : c));
+    }
     if (!doc["has_ailerons"].isNull()) s.hasAilerons = doc["has_ailerons"].as<bool>();
     if (!doc["baro_rate_hz"].isNull()) s.baroRateHz = (uint8_t)doc["baro_rate_hz"].as<int>();
     if (!doc["input_protocol"].isNull()) s.inputProtocol = (RxProtocol)doc["input_protocol"].as<int>();

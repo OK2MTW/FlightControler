@@ -87,13 +87,16 @@ void GimbalCalWizard::update(const uint16_t chIn[CRSF_NUM_CHANNELS], const Chann
     settingsOut.cal.endpointMax[_step] = _epMax;
     settingsOut.cal.neutral[_step] = v;
     settingsOut.cal.neutralValidMask |= (uint8_t)(1u << _step);
-    // Nové neutrály ještě neověřil selfcheck (ten kontroluje, že kniply
-    // v klidu sedí s neutrály) -> selfcheck znovu, jinak nejde ARM.
+    // Během průvodce (rozpracovaná kalibrace) neutrály neplatí jako
+    // ověřené; po posledním kroku ano - každý byl zaznamenán s puštěnou
+    // pákou, stejně jako "Uložit středy" (neutralsSave).
     settingsOut.cal.neutralsVerified = false;
     settingsChanged = true;
 
     _step++;
     if (_step >= AXIS_COUNT) {
+        uint8_t req = requiredNeutralMask(settingsOut.hasAilerons);
+        settingsOut.cal.neutralsVerified = (settingsOut.cal.neutralValidMask & req) == req;
         _state = GIMBAL_CAL_IDLE;
         _step = 0;
     } else {

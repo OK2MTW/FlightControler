@@ -10,8 +10,25 @@ const CACHE = 'fc-app-v1';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
 const NET_TIMEOUT_MS = 3000;
 
+// Instalace: soubory po jednom (modul má na HTTPS jen 2 spojení a při
+// dalším zavře nejstarší - addAll() se 4 dotazy najednou pak selhal celý
+// a aplikace se bez modulu nespustila). Každý soubor 3 pokusy; chyba
+// jednotlivého souboru instalaci nezastaví - co chybí, doplní se při
+// dalším otevření s modulem (fetch níže ukládá každou úspěšnou odpověď).
+async function cacheShell() {
+  const c = await caches.open(CACHE);
+  for (const path of SHELL) {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await fetch(path, { cache: 'no-cache' });
+        if (res.ok) { await c.put(path, res); break; }
+      } catch (err) { /* další pokus */ }
+    }
+  }
+}
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(cacheShell().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {

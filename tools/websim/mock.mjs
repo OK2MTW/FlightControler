@@ -20,7 +20,7 @@ const DEFAULT_SETTINGS = {
   max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
   rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
   batt_r1: 10, batt_r2: 1,
-  alt_limit_enabled: true, failsafe_enabled: true, fs_gain_floor: true, sc_every_boot: false, batt_adc_enabled: true, has_ailerons: true,
+  alt_limit_enabled: true, failsafe_enabled: true, fs_gain_floor: true, sc_every_boot: false, batt_adc_enabled: true, matek_curr: true, batt_capacity: 2200, has_ailerons: true,
   baro_rate_hz: 5, input_protocol: 0, output_mode: 0, dshot_mode: 0, dshot_reversed: false,
   mag_remap_x: 1, mag_remap_y: 2, mag_remap_z: 3,
   rev_aL: false, rev_aR: false, rev_el: false, rev_ru: false,
@@ -32,7 +32,7 @@ const DEFAULT_SETTINGS = {
   nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrĂˇly gimbalĹŻ (jen ke ÄŤtenĂ­, null = nekalibrovĂˇno)
 };
 
-export const MODULE_VERSION = '1.3.1';
+export const MODULE_VERSION = '1.3.2';
 export const NEWER_VERSION = '1.3.0';
 
 // FaleĹˇnĂ˝ "firmware" pro simulovanĂ© staĹľenĂ­ z GitHubu (ovÄ›Ĺ™uje se SHA-256)
@@ -100,7 +100,7 @@ export function postAction(action) {
     case 'start_mag_cal': st.magCalEnd = now + 30000; st.magCalDone = false; break;
     case 'mag_cal_cancel': st.magCalEnd = 0; break;
     case 'start_gimbal_cal': st.gimbal = { step: 0, min: 0, max: 0 }; break;
-    case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) { st.gimbal = null; st.neutralsVerified = false; } } break;
+    case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) { st.gimbal = null; st.neutralsVerified = true; } } break;
     case 'gimbal_cal_cancel': st.gimbal = null; break;
     case 'neutrals_save': st.nt = { res: 1, axis: 0, seq: st.nt.seq + 1 }; st.neutralsVerified = true; break;
     case 'neutrals_check': st.nt = { res: 2, axis: 0, seq: st.nt.seq + 1 }; st.neutralsVerified = true; break;
@@ -215,8 +215,8 @@ export function getTelemetry(scenario, frozen) {
     headingDeg: Math.round(heading), headingValid: !sens && magValid,
     altitudeM: r1(alt - st.altOffset), climbRateMs: r1(altlim ? 0.4 : sin(9, 0.8)),
     battVoltage: Math.round((11.84 + sin(20, 0.05)) * 100) / 100, battActive: st.settings.batt_adc_enabled,
-    matekBattValid: !uncal, matekBattVoltage: 11.8, matekBattCurrent: 3.2,
-    matekBattCapacityMah: 420, matekBattRemainingPct: 0,
+    matekBattValid: !uncal, matekBattVoltage: 11.8, matekBattCurrent: st.settings.matek_curr ? 3.2 : 0,
+    matekBattCapacityMah: st.settings.matek_curr ? 420 : 0, matekBattRemainingPct: st.settings.matek_curr && st.settings.batt_capacity > 0 ? Math.max(0, 100 - Math.floor(42000 / st.settings.batt_capacity)) : 0,
     wifiKeepOn: st.wifiKeepOn,
     imuOk: !sens, baroOk: !sens, magOk: !sens, i2cHealthy: !sens,
     crsfLinkOk: link, crsfFrameIntervalMs: link ? 20 : 0,

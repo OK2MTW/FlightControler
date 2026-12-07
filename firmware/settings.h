@@ -196,7 +196,23 @@ struct Settings {
     // zahodí (výchozí hodnoty), kalibrace má vlastní blob a zůstane.
     static const uint32_t MAGIC = 0x46435333;
     uint32_t magic = MAGIC;
+
+    // --- Rozšíření ZA magic (od FW 1.3.2) ---------------------------------
+    // Nová pole se přidávají jen sem na konec. Starší kratší blob se stejnou
+    // MAGIC se načte celý (settingsLoad) a nová pole zůstanou výchozí, takže
+    // se nastavení při aktualizaci nemaže. Délka FCS3 = SETTINGS_LEN_FCS3.
+
+    // Matek CRSF-PWM-6: je na jeho pinu Curr zapojený proudový senzor?
+    // Bez něj (výchozí) modul v rámci 0x08 od Mateku vynuluje proud,
+    // spotřebovanou kapacitu i zbývající % (nezapojený vstup dává šum).
+    bool     matekCurrentSensor = false;
+    // Kapacita baterie [mAh], 0 = nezadaná. Se senzorem proudu z ní modul
+    // počítá zbývající % (100 - spotřeba/kapacita) místo hodnoty z Mateku.
+    uint16_t battCapacityMah = 0;
 };
+
+// Délka bloku nastavení FW 1.3.0-1.3.1 (konec = pole magic).
+#define SETTINGS_LEN_FCS3 (offsetof(Settings, magic) + sizeof(uint32_t))
 
 // Popisovač jednoho float parametru pro clamping a web API (jediný zdroj pravdy pro rozsahy)
 struct ParamDesc {

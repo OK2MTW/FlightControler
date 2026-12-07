@@ -1,6 +1,7 @@
 #include "settings.h"
 #include <Preferences.h>
 #include <string.h>
+#include <stddef.h>
 
 static const char *NVS_NAMESPACE = "fcstab";
 static const char *NVS_KEY_BLOB  = "cfg";
@@ -43,6 +44,10 @@ struct CalBlobV1 {
 };
 
 static_assert(sizeof(CalBlob) != sizeof(CalBlobV1), "CAL2 a CAL1 se rozlisuji delkou");
+// Rozšíření nastavení musí začínat hned za magic a blok musí být delší,
+// jinak by se starý blob z FW 1.3.0-1.3.1 nenačetl správně.
+static_assert(offsetof(Settings, matekCurrentSensor) == SETTINGS_LEN_FCS3, "rozsireni hned za magic");
+static_assert(sizeof(Settings) > SETTINGS_LEN_FCS3, "rozsireni prodluzuje blok");
 
 static void migrateCalV1(const CalibrationDataV1 &o, CalibrationData &n) {
     n = CalibrationData();
@@ -148,6 +153,8 @@ void settingsClampAll(Settings &s) {
     }
     s.cal.neutralValidMask &= (1u << AXIS_COUNT) - 1;
 
+    if (s.battCapacityMah > 30000) s.battCapacityMah = 30000;
+
     s.magic = Settings::MAGIC;
 }
 
@@ -204,9 +211,12 @@ void settingsLoad(Settings &s) {
     bool mainLoaded = false;
     if (prefs.begin(NVS_NAMESPACE, true)) {
         size_t len = prefs.getBytesLength(NVS_KEY_BLOB);
-        if (len == sizeof(Settings)) {
+        // Plná délka, nebo kratší blob z FW 1.3.0-1.3.1 (bez rozšíření za
+        // magic) - ten se načte do začátku struktury, nová pole zůstanou
+        // výchozí (Settings tmp je inicializovaná výchozími hodnotami).
+        if (len == sizeof(Settings) || len == SETTINGS_LEN_FCS3) {
             Settings tmp;
-            prefs.getBytes(NVS_KEY_BLOB, &tmp, sizeof(Settings));
+            prefs.getBytes(NVS_KEY_BLOB, &tmp, len);
             if (tmp.magic == Settings::MAGIC) {
                 s = tmp;
                 mainLoaded = true;

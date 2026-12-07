@@ -177,7 +177,7 @@
   </div>
   <div class="card fold"><h2>Režim CH7 (3-poloha)</h2><div id="mode-map"></div></div>
   <div class="card fold"><h2>Naučené koncové výchylky (%)</h2><div id="endpoints"></div>
-    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění. Neutrály (střed s trimem) nastavuje jen průvodce kalibrace gimbalů.</div>
+    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění. Neutrály (střed s trimem) nastavuje průvodce kalibrace gimbalů nebo blok Středy (záložka Kalibrace).</div>
   </div>
   <div class="card fold">
     <h2>Měření napětí baterie</h2>
@@ -186,6 +186,11 @@
     <div id="batt-divider"></div>
     <div class="hint" id="batt-max-hint"></div>
     <div class="hint">Odporový dělič na GP0: Vbat → R1 → (ADC pin) → R2 → GND. Zadejte skutečné hodnoty použitých rezistorů v kΩ - podle nich se přepočítává naměřené napětí. Výchozí 10k/1k pokryje až ~34 V (6S s rezervou).</div>
+  </div>
+  <div class="card fold">
+    <h2>Baterie z Mateku (proud a kapacita)</h2>
+    <div id="matek-batt"></div>
+    <div class="hint">Matek CRSF-PWM-6 posílá napětí, proud, spotřebu (mAh) a zbývající %. Proud a spotřeba dávají smysl jen s proudovým senzorem na jeho pinu Curr. Bez senzoru je modul vynuluje (do vysílače i sem), napětí zůstává. Se senzorem a zadanou kapacitou počítá modul zbývající % z kapacity (0 = nechat hodnotu z Mateku).</div>
   </div>
 </section>
 
@@ -238,7 +243,7 @@
   </div>
   <div class="card fold">
     <h2>Kalibrace gimbalů (krajní polohy a neutrály)</h2>
-    <div class="hint">Samostatný průvodce - KAŽDÝ gimbal (aileron L, aileron R, elevator, rudder) se kalibruje zvlášť, bez časového limitu: vychýlit do obou krajů, pustit (střed s trimem = vlastní neutrál) a potvrdit. Po kalibraci je potřeba znovu selfcheck. Vyžaduje DISARM a throttle na -100 pro spuštění; po celou dobu průvodce se nic neposílá na PWM převodník ani DShot, takže throttle stick může při manipulaci s rudder (sdílí packu na mode-2 vysílači) klidně mírně vybočit.</div>
+    <div class="hint">Samostatný průvodce - KAŽDÝ gimbal (aileron L, aileron R, elevator, rudder) se kalibruje zvlášť, bez časového limitu: vychýlit do obou krajů, pustit (střed s trimem = vlastní neutrál) a potvrdit. Po dokončení všech os jsou středy rovnou ověřené. Vyžaduje DISARM a throttle na -100 pro spuštění; po celou dobu průvodce se nic neposílá na PWM převodník ani DShot, takže throttle stick může při manipulaci s rudder (sdílí packu na mode-2 vysílači) klidně mírně vybočit.</div>
     <div id="gimbal-cal-wizard">
       <button id="btn-gimbal-cal-start">Spustit kalibraci gimbalů</button>
     </div>
@@ -328,8 +333,10 @@
     <button id="gh-flash" style="display:none">Nahrát do modulu</button>
     <button id="gh-check" class="secondary">Zkontrolovat a stáhnout</button>
     <div class="hint" id="gh-status"></div>
-    <div class="hint">Stažení funguje jen s internetem - tedy <b>mimo WiFi modulu</b> (WiFi modulu internet nemá). Aplikace kontroluje sama při spuštění bez modulu; novou verzi stáhne a uloží do telefonu. Po připojení k WiFi modulu pak nabídne <b>Nahrát do modulu</b>.</div>
+    <div class="hint" id="gh-hint"></div>
+    <div class="hint">Postup: 1) na WiFi s internetem (nebo mobilních datech) otevřete aplikaci a dejte <b>Zkontrolovat a stáhnout</b> - FW se uloží <b>uvnitř aplikace</b>, ne do Stažených souborů. 2) Připojte telefon k WiFi modulu a znovu otevřete tuto záložku - objeví se <b>Nahrát FW … do modulu</b> (jen když je v telefonu novější verze, než má modul).</div>
     <a class="linkbtn" href="https://raw.githubusercontent.com/OK2MTW/FlightControler-firmware/main/FlightControler-latest.bin" download>Stáhnout nejnovější FW jako soubor</a>
+    <div class="hint">Soubor se uloží do Stažených souborů telefonu; nahrává se v bloku <b>Aktualizace firmware ze souboru</b> níže.</div>
     <a class="linkbtn" href="https://github.com/OK2MTW/FlightControler-firmware/releases" target="_blank" rel="noopener">Historie verzí</a>
   </div>
   <div class="card fold">
@@ -368,6 +375,7 @@
   <div class="card fold keep">
     <h2>Aplikace v telefonu</h2>
     <div class="appstate" id="app-state">-</div>
+    <div class="row"><label>Spuštění bez modulu</label><span class="val" id="app-offline">-</span></div>
     <button id="app-install" style="display:none">Instalovat aplikaci</button>
     <div class="hint">Nainstalovaná aplikace má ikonu na ploše, otevírá se bez adresního řádku a spustí se i bez připojení k modulu (uložená kopie v telefonu). Po aktualizaci FW si novou verzi stránky stáhne sama při příštím připojení.</div>
     <details class="howto"><summary>Android (Chrome) - jak nainstalovat</summary><ol>
@@ -588,6 +596,8 @@ window.onNum=function(el){
 };
 
 function renderBattery(){
+  $('#matek-batt').innerHTML = toggleRow('matek_curr','Proudový senzor zapojený')+
+    numRow('batt_capacity','Kapacita baterie',0,30000,' mAh',50);
   $('#batt-toggle').innerHTML = toggleRow('batt_adc_enabled','Měření zapnuto');
   $('#batt-auto-hint').textContent = 'Vlastní měření ESP32 přes dělič na GP0, nezávislé na výstupním režimu. Napětí od Matek převodníku (jeho telemetrie) se v záložce Stav zobrazuje zvlášť. Pokud dělič není zapojený, měření vypněte - plovoucí pin ukazuje nesmyslnou hodnotu.';
   $('#batt-divider').innerHTML =
@@ -752,7 +762,7 @@ function fmtSys(t){
   return s;
 }
 const ARM_WHY=['','Chybí kalibrace akcelerometru (záložka Kalibrace).','Chybí selfcheck (záložka Kalibrace).',
-  'Chybí neutrály gimbalů nebo je neověřil selfcheck - projděte kalibraci gimbalů a pak selfcheck.',
+  'Chybí nebo nesedí středy gimbalů - projděte kalibraci gimbalů, nebo v bloku Středy dejte Ověřit (po změně trimu Uložit).',
   'Je zapnutý selfcheck po každém zapnutí - spusťte selfcheck.','Není signál z vysílače.',
   'Plyn není na minimu.','Běží kalibrace nebo selfcheck.','Přepínač ARM je nahoře - přepněte ho dolů a znovu nahoru.'];
 function fmtArm(t){
@@ -770,7 +780,7 @@ function scErr(t){
   switch(t.selfcheckErr){
     case 1: return 'Poslední selfcheck přerušen: plyn opustil minimum.';
     case 2: return 'Poslední selfcheck neprošel: chybí neutrály gimbalů - nejdřív kalibrace gimbalů.';
-    case 3: return 'Poslední selfcheck neprošel: '+(AXIS_NAMES[t.selfcheckErrAxis]||'?')+' není v neutrálu (pusťte knipl; pokud jste měnili trim, kalibrujte gimbaly znovu).';
+    case 3: return 'Poslední selfcheck neprošel: '+(AXIS_NAMES[t.selfcheckErrAxis]||'?')+' není v neutrálu (pusťte knipl; pokud jste měnili trim, dejte v bloku Středy Uložit).';
     case 4: return 'Selfcheck jde jen v DISARM.';
   }
   return '';
@@ -832,7 +842,8 @@ function pollStatus(){
     $('#st-batt').textContent=t.battActive?(t.battVoltage.toFixed(2)+' V'):'Vypnuto';
     $('#st-mbatt').textContent=!t.matekBattValid?'—':
       (t.matekBattVoltage.toFixed(1)+' V'+(t.matekBattCurrent>0?' / '+t.matekBattCurrent.toFixed(1)+' A':'')+
-       (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':''));
+       (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':'')+
+       (t.matekBattRemainingPct>0?' / '+t.matekBattRemainingPct+' %':''));
     $('#cal-selfcheck').outerHTML='<span class="badge '+(t.selfcheckValid?'ok':'warn')+'" id="cal-selfcheck">'+(t.selfcheckValid?'ANO':'NE')+'</span>';
     $('#cal-ntver').outerHTML='<span class="badge '+(t.neutralsVerified?'ok':'warn')+'" id="cal-ntver">'+(t.neutralsVerified?'ANO':'NE')+'</span>';
     $('#cal-scerr').textContent=scErr(t);
@@ -867,7 +878,7 @@ function pollStatus(){
       bindGimbalCalActiveButtons();
     } else if(gimbalCalWasRunning && t.gimbalCalState===0){
       gimbalCalWasRunning=false;
-      $('#gimbal-cal-wizard').innerHTML='<div class="hint">Kalibrace gimbalů ukončena (potvrzené osy jsou uložené). Teď spusťte selfcheck - ověří neutrály.</div><button id="btn-gimbal-cal-start">Spustit znovu</button>';
+      $('#gimbal-cal-wizard').innerHTML='<div class="hint">Kalibrace gimbalů ukončena (potvrzené osy jsou uložené, po všech osách jsou středy ověřené).</div><button id="btn-gimbal-cal-start">Spustit znovu</button>';
       // nové neutrály do bloku koncových výchylek (ostatní neuložené změny zůstanou)
       fetch('/api/settings').then(r=>r.json()).then(s=>{
         for(const k of ['nt_aL','nt_aR','nt_el','nt_ru','ep_min_aL','ep_max_aL','ep_min_aR','ep_max_aR','ep_min_el','ep_max_el','ep_min_ru','ep_max_ru']) settings[k]=s[k];
@@ -968,6 +979,17 @@ $('#app-install').addEventListener('click',()=>{
 if('serviceWorker' in navigator && window.isSecureContext){
   navigator.serviceWorker.register('/sw.js').catch(err=>console.warn('SW:',err));
 }
+// Je aplikace uložená v telefonu (service worker + kopie stránky)?
+function checkOfflineReady(){
+  const el=$('#app-offline'); if(!el) return;
+  if(!('serviceWorker' in navigator)||!window.isSecureContext||!window.caches){ el.innerHTML='<span class="badge warn">NE</span> jen přes HTTPS'; return; }
+  Promise.all([navigator.serviceWorker.getRegistration(), caches.match('/')]).then(([reg,page])=>{
+    const ok=reg&&reg.active&&page;
+    el.innerHTML=ok?'<span class="badge ok">připraveno</span>':'<span class="badge warn">zatím ne</span> otevřete aplikaci znovu s modulem';
+  }).catch(()=>{el.textContent='?';});
+}
+setTimeout(checkOfflineReady,3000);
+navigator.serviceWorker&&navigator.serviceWorker.addEventListener('controllerchange',checkOfflineReady);
 updateAppState();
 
 showTab(tabFromHash()); // nastaví i pocatecni pollovaci frekvenci dle zalozky
@@ -1287,8 +1309,18 @@ function ghRender(latest){
   const b=$('#gh-flash');
   b.style.display=can?'block':'none';
   if(can) b.textContent='Nahrát FW '+ghStored.version+' do modulu';
-  if(ghStored&&versionLoaded&&mv&&verCmp(ghStored.version,mv)<0&&!$('#gh-status').textContent)
-    $('#gh-status').textContent='V telefonu je starší FW ('+ghStored.version+') než v modulu ('+mv+') - nenabízí se.';
+  // Vždy vysvětlit, proč tlačítko Nahrát je / není vidět
+  let h='';
+  if(!ghStored) h='V aplikaci není stažený žádný FW. S internetem dejte Zkontrolovat a stáhnout.';
+  else if(!linkToModule) h='FW '+ghStored.version+' je uložený v aplikaci. Připojte se k WiFi modulu - pak tu bude tlačítko Nahrát (je-li novější než FW v modulu).';
+  else if(!versionLoaded) h='Zjišťuji verzi FW v modulu...';
+  else if(!mv) h='Modul nehlásí verzi FW - nahrávejte ze souboru.';
+  else {
+    const c=verCmp(ghStored.version,mv);
+    if(c===0) h='Modul už má FW '+mv+' (stejný jako v aplikaci) - není co nahrávat.';
+    else if(c<0) h='V aplikaci je starší FW ('+ghStored.version+') než v modulu ('+mv+') - nenabízí se.';
+  }
+  $('#gh-hint').textContent=h;
 }
 
 function ghCheck(manual){

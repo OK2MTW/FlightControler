@@ -40,6 +40,9 @@ zablokuje, aby nešlo uložit nastavení „naslepo“:
 - **Režim CH7:** který režim je na které poloze přepínače.
 - **Koncové výchylky a neutrály** (vyplní kalibrace gimbalů, neutrály
   jen ke čtení) a **měření baterie**.
+- **Baterie z Mateku:** zda je na Mateku zapojený proudový senzor
+  a kapacita baterie. Bez senzoru modul proud, spotřebu a zbývající %
+  z Mateku vynuluje (do vysílače i v aplikaci), napětí zůstane.
 
 <img src="img/konfigurace.png" alt="Konfigurace" width="260">
 
