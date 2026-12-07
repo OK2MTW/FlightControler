@@ -70,8 +70,15 @@ local function run(event)
   -- 1) stav z modulu (velké písmo); ARM = inverzní pruh přes celou šířku
   local fm = val(1)
   if type(fm) ~= "string" or not telem then fm = nil end
-  if fm == nil then
+  if not telem then
     lcd.drawText(2, 1, "BEZ TELEM", DBLSIZE + BLINK)
+  elseif ids[1] == nil then
+    -- telemetrie jde, ale senzor FM v modelu chybí (není objevený)
+    lcd.drawText(2, 1, "FM ?", DBLSIZE + BLINK)
+    lcd.drawText(W - 1, 1, "Objevit", SMLSIZE + RIGHT)
+    lcd.drawText(W - 1, 9, "senzory", SMLSIZE + RIGHT)
+  elseif fm == nil then
+    lcd.drawText(2, 1, "FM --", DBLSIZE)
   elseif string.sub(fm, 1, 4) == "ARM " or fm == "ARM" then
     lcd.drawFilledRectangle(0, 0, W, 18)
     lcd.drawText(3, 1, "ARM", DBLSIZE + INVERS)

@@ -17,7 +17,9 @@ stav stabilizátoru na jedné obrazovce:
 
 - **Stav** (telemetrie FM z modulu): `ARM`, `DISARM`, `NO SC` (chybí
   kalibrace), `FAILSAFE`, `NO LINK`, `ALT LIMIT` (blikají), `SELFCHECK`.
-  Bez telemetrie bliká `BEZ TELEM`.
+  Bez telemetrie bliká `BEZ TELEM`. `FM ?` znamená, že telemetrie jde,
+  ale model nemá senzor `FM` – v *Telemetrii* dejte *Objevit senzory*
+  (senzor FM posílá modul od FW 1.3.0).
 - **Režim** podle přepínačů vysílače: CH7 dole *Vypnuto*, uprostřed
   *Plná stabilizace*, nahoře *Výška a náklon*. CH8 nahoře =
   *Nouzová stabilizace* (inverzně). Když máte v modulu jiné přiřazení,
