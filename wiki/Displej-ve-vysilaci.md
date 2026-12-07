@@ -41,5 +41,21 @@ stav stabilizátoru na jedné obrazovce:
 4. Z hlavní obrazovky přepněte na telemetrické obrazovky (tlačítko
    *TELE*, případně *PAGE* – podle rádia).
 
+## Zpoždění údajů (Telem Ratio)
+
+S výchozím nastavením ELRS (*Telem Ratio* = *Std*) se změna režimu nebo
+ARM na displeji objeví až asi za 2 s. ELRS posílá telemetrii zpět jen
+v malé části paketů (při 250 Hz 1 z 64, tedy asi 4 pakety za sekundu)
+a rámce z modulu i z Mateku se v nich střídají.
+
+Zrychlení: ve vysílači spusťte *ExpressLRS* Lua skript (SYS → Tools)
+a nastavte **Telem Ratio** na **1:16** (případně 1:8). Zpoždění pak
+klesne pod 1 s. Ověřeno s RadioMaster Pocket ELRS. **Nevolte *Race*:**
+ta při ARM telemetrii úplně vypne (ELRS bere ARM z CH5).
+
+Zdroj: ExpressLRS 3.5.3, `src/common.cpp` (výchozí poměry),
+`src/lib/Telemetry/telemetry.cpp` (střídání rámců),
+`src/lib/LUA/tx_devLUA.cpp` (volby Telem Ratio).
+
 Názvy senzorů jsou podle zdrojového kódu EdgeTX 2.12
 ([untranslated.h](https://github.com/EdgeTX/edgetx/blob/v2.12.0/radio/src/translations/untranslated.h)).
