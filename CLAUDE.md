@@ -24,6 +24,15 @@ příkazem `/predani`.
 - **FW nenahrávej přes USB sám** (`build.ps1 -Upload`), jen na výslovný
   pokyn. Novou verzi vydej na GitHub (`release.ps1`) a uživatel ji
   testuje aktualizací z GitHubu.
+- **Hotový build FW = aktuální stav na GitHubu:** bez ptaní commit,
+  push, `release.ps1` a zveřejnění wiki (verze podle rozsahu změny,
+  přejmenování = oprava). Vysvětluj to uživateli srozumitelně, bez
+  žargonu.
+- Popis chování z testu na HW bývá potvrzení, že to funguje, ne
+  hlášení chyby. Když není jasné, že něco vadí, zeptej se.
+- Skript do vysílače je v `transmitter/SCRIPTS/TELEMETRY/fcstat.lua`.
+  SD karta vysílače se hlásí jako disk `D:`, při nahrání smaž
+  i starý `.luac`. Lua pro vysílač piš se skillem `edgetx-lua`.
 - **Nevyvíjej, co uživatel odložil**, dokud k tomu nedá pokyn. Seznam je
   v HANDOFF.md, sekce „Odloženo“.
 - Ověřuj tvrzení o cizích systémech (ELRS, EdgeTX, Matek) ve zdrojích

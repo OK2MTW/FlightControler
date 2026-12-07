@@ -5,11 +5,11 @@ status: v2.5 - běží na reálném HW na stole (bez letu); HTTPS web UI, aplika
 
 # Stav prototypu
 
-## Aktuální stav (7. 12. 2026)
+## Aktuální stav (7. 12. 2026, FW 1.3.4)
 
 Modul **Waveshare ESP32-C3-Zero + GY-86** běží na stole s Matek
-CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). Za letu ani
-s vysílačem zatím testováno nebylo. Zdrojový kód je od 6. 12. 2026
+CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). S vysílačem
+(RadioMaster Pocket, ELRS) na stole ano, za letu zatím ne. Zdrojový kód je od 6. 12. 2026
 veřejný ([OK2MTW/FlightControler](https://github.com/OK2MTW/FlightControler),
 GPL-3.0-or-later, návody ve [wiki](https://github.com/OK2MTW/FlightControler/wiki)),
 vydané FW ve veřejném
@@ -33,13 +33,23 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
 - Měření baterie z Mateku i z GP0 zobrazené vedle sebe.
 - FW 1.0.0 (nové UI, kalibrace akcelerometru s modelem) – test na stole
   dopadl dobře.
+- FW 1.3.x (7. 12. 2026, na stole s vysílačem):
+  - ARM/DISARM přepínačem CH5, kalibrace gimbalů včetně neutrálů
+    (od 1.3.2 bez samostatného ukládání středů);
+  - ztráta signálu: motor vypnutý, stabilizace zapnutá a serva reagují
+    i při režimu Vypnuto (chování podle návrhu);
+  - aktualizace z GitHubu přes aplikaci (1.3.3 → 1.3.4);
+  - telemetrie ve vysílači a skript `fcstat.lua` na RadioMaster Pocket
+    (EdgeTX 2.10.5): stav ARM/DISARM, režim z FM podle mapování CH7
+    v modulu, baterie, RSSI, LQ; s ELRS *Telem Ratio* 1:16 se změna
+    ukáže do 1 s (se *Std* ~2 s).
 
 ### Připraveno, zatím neověřeno
 
-- **Telemetrie do vysílače** – vše, co modul měří (orientace, kurz,
+- **Telemetrie do vysílače** (FM ověřena, viz výše) – vše, co modul měří (orientace, kurz,
   výška, baterie z GP0, režim) + přeposílání z Mateku bez kolizí
   ([functional-spec.md](functional-spec.md#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
-  Čeká na test s vysílačem (EdgeTX – Objevit senzory).
+  Ostatní senzory (náklon, výška…) zatím nekontrolovány.
 - Automatické vypnutí WiFi 5 min po poslední aktivitě ve web UI.
 - FW 1.1.0 (gainy v procentech, max. korekce) a FW 1.2.0 (stabilizace
   vždy při ztrátě signálu, failsafe jako řízený sestup, detekce
@@ -49,7 +59,9 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
 - FW 1.3.0 (ARM/DISARM přepínačem CH5, vlastní neutrály v kalibraci
   gimbalů a jejich kontrola v selfchecku, stav v telemetrii FM, minimum
   gainů 10 %, spodní mez 30 % bez signálu, motor ve failsafe vždy
-  vypnutý) – vydán na GitHub, na HW netestován.
+  vypnutý) – na HW ověřeno ARM, gimbaly, ztráta signálu (viz výše).
+- FW 1.3.2 nastavení proudového senzoru a kapacity baterie Mateku
+  (bez senzoru se proud/kapacita/% nulují) – na HW zatím nepotvrzeno.
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit

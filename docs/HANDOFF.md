@@ -4,9 +4,9 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-08 (5. session). Poslední commit před handoffem:
-`56385ea` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.2.0
-vydán, wiki zveřejněná.
+**Poslední aktualizace:** 2026-12-07 (6. session). Poslední commit před handoffem:
+`294eada` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.3.4
+vydán a v modulu (aktualizace z GitHubu), wiki zveřejněná.
 
 ## Start další session
 
@@ -14,30 +14,45 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Pokračujeme vývojem FW 1.3.0 (test 1.2.0 na HW teď neděláme). Postupuj
-podle úkolu 2b v HANDOFF.md v tomto pořadí:
-1) oprava chyby z 1.2.0 - při ztrátě signálu i řízeném sestupu motor
-   vždy hned vypnout, odstranit failsafe_thr_cap/failsafe_thr_to
-   (firmware/failsafe.cpp, settings.h/.cpp, webui.cpp, web/index.html,
-   tools/websim/mock.mjs, docs, wiki);
-2) vlastní neutrály (střed s trimem) v kalibraci gimbalů
-   (firmware/gimbal_cal.*, kalibrační blob CAL1 rozšířit s migrací -
-   stávající kalibrace se nesmí ztratit), při ztrátě signálu serva na
-   neutrály, selfcheck kontroluje neutrály (±5 %), volitelný selfcheck
-   po každém zapnutí;
-3) ARM v modulu (kanál nastavitelný, výchozí CH5), podmínky podle
-   HANDOFF, DISARM = plyn -100 do Mateku i GP4;
-4) stav do telemetrie FM (NO SC / DISARM / ARM ...), web UI, LED;
-5) minimum gainů 10 %, spodní mez gainů 30 % při ztrátě signálu.
-Před větší změnou (např. formát uložení kalibrace) se zeptej. Pak build,
-simulátor (snímky wiki), docs a wiki, verze 1.3.0 (version.ps1 -Bump
-minor), commit a release.ps1 - FW nenahrávej přes USB, chybu z 1.2.0
-uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
-2c) až potom v 1.3.x.
+Modul má FW 1.3.4 (ARM/DISARM, neutrály, nové názvy režimů, režim
+v telemetrii FM i v DISARM, skript fcstat.lua na RadioMaster Pocket).
+Pokračujeme úkolem 2c v HANDOFF.md - skutečné chování režimů v 1.3.x
+(zatím jsou jen přejmenované):
+1) priorita pilota (k = 1 - |výchylka od neutrálu| / P, výchozí 50 %)
+   a plynulý návrat k vodorovné poloze (výchozí 3 s) v obou
+   pilotovaných režimech, sklon jen tlumení poryvů a meze;
+2) Vyrovnání + směr: držení směru z integrace gyra (kompas ne),
+   oprava směrovkou + malým náklonem, washout;
+3) Záchrana (CH8): ignoruje kniply (vlastní neutrály), motor vždy
+   vypnutý, plné gainy, drží náklon i sklon;
+4) Monitor: živě k a korekce.
+Nejdřív navrhni rozdělení do verzí 1.3.x a nové parametry (uložení
+nastavení rozšiřovat za `magic` jako v 1.3.2, aby se nic neresetovalo)
+a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
+(FW přes USB jen na pokyn). Ve wiki nové chování označit Netestováno.
 ```
 
 ## Stav projektu (stručně)
 
+- **FW 1.3.0–1.3.4** (6. session, na HW ověřeno na stole s vysílačem,
+  viz [README-status.md](README-status.md)):
+  - 1.3.0: ARM/DISARM (CH5), vlastní neutrály v kalibraci gimbalů,
+    kontrola neutrálů v selfchecku, stav do telemetrie FM, motor ve
+    failsafe vždy vypnutý (oprava chyby 1.2.0), gainy min. 10 %;
+  - 1.3.1: samostatné uložení / ověření středů; 1.3.2: kalibrace
+    gimbalů rovnou ověří středy, PWA se spustí i bez modulu (SW cachuje
+    postupně kvůli 2 TLS), srozumitelné stažení / nahrání FW z GitHubu,
+    nastavení proudového senzoru a kapacity baterie Mateku (pole
+    uložená ZA `magic`, kratší blob FCS3 se načte bez resetu);
+  - 1.3.3: přejmenování režimů (Vypnuto / Vyrovnání / Vyrovnání + směr /
+    Záchrana, FM `ARM MAN/STAB/HDG/RESCUE`), chování beze změny;
+  - 1.3.4: FM nese režim i v DISARM (`DIS MAN/STAB/HDG/RESCUE`).
+- **Skript ve vysílači** `transmitter/SCRIPTS/TELEMETRY/fcstat.lua`
+  (RadioMaster Pocket, EdgeTX 2.10.5, otestováno): ARM/DISARM, režim
+  z FM (sedí s mapováním CH7 v modulu), baterie, RSSI, LQ. ELRS *Telem
+  Ratio* 1:16 zkrátí zpoždění z ~2 s pod 1 s (ve wiki Displej ve
+  vysílači). Na SD kartě uživatele je aktuální verze; jeho cizí skript
+  `gplusl.lua` byl opraven (chyba getValue(nil)).
 - **Běží na stole** (bez letu): modul a senzory, výstup na Matek, HTTPS
   web UI na `https://192.168.4.1`, aplikace v telefonu (PWA), OTA ze
   souboru i z GitHubu. FW 1.0.0 test na HW dopadl dobře. Podrobně
@@ -81,104 +96,17 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
 
 ## Na čem se pracuje / další krok
 
-1. **Test FW 1.1.0 / 1.2.0 na HW** (uživatel, teď odloženo – jde se do
-   vývoje): aktualizace z GitHubu, posuvníky gainů v %, chování při
-   vypnutém vysílači (kniply na střed, stabilizace i v režimu Vypnuto),
-   `gmax`/`adev` v `[diag]` na zemi pro prahy detekce dosednutí.
-2. **Přepracování failsafe → FW 1.2.0** (HOTOVO, commit `56385ea`,
-   vydáno; níže původní zadání a návrh pro kontext).
-   Zjištění v kódu: bez aktivního failsafe se při ztrátě signálu
-   nestabilizuje (jen plyn −100, [failsafe.cpp:8](../firmware/failsafe.cpp),
-   [stabilizer.cpp:177](../firmware/stabilizer.cpp)); i se zapnutým
-   failsafe se v CH7 = OFF neuplatní pitch −3° ani stabilizace křidélek
-   (mix podle režimu, [stabilizer.cpp:132-145](../firmware/stabilizer.cpp));
-   korekce se přičítají k posledním polohám kniplů a drží se poslední CH8;
-   „ukončení při přistání“ v docs/wiki ve FW není.
-   - **A. Základní stabilizace při ztrátě signálu** – vždy, nevypínatelná,
-     nezávislá na CH7 i nastavení failsafe: kniply pilota na střed,
-     vynucený MODE_FULL (i z ALT_BANK, včetně rudderu), CH8 ignorovat
-     (běžné gainy), **motor hned vypnout**. Reference: selfcheck, bez něj
-     kalibrace akcelerometru (ref 0°); bez IMU serva na střed.
-   - **B. Rozšířený failsafe** (dnešní, vypínatelný, vyžaduje selfcheck):
-     staví na A + řízení letu (pitch −3°, rudder 20 % kroužení, plyn
-     ≤ 40 %, po 10 s vypnout). V UI přejmenovat (např. „Failsafe – řízený
-     sestup“).
-   - **C. Stavy:** odlišit „bez signálu – stabilizace“ (A) od FAILSAFE (B)
-     v telemetrii (0x21), web UI, LED, `[diag]`.
-   - **D. Detekce dosednutí** (při A i B), viz návrh níže.
-   - **E. Docs/wiki:** Failsafe-a-vyskovy-strop.md, functional-spec.md
-     (Failsafe), algorithm.md (stavový automat), parameters.md; mock
-     simulátoru, přegenerovat snímky, wiki publikovat; vydat 1.2.0.
-
-   **Návrh detekce dosednutí** (kombinace všech vstupů, kompas se
-   nepoužívá – je jen telemetrie):
-   - Podmínky současně po dobu T (např. 5 s), nejdřív pár sekund po
-     ztrátě signálu: gyro všech os pod prahem šumu, |a| ≈ 1 g s malým
-     rozptylem, roll/pitch se nemění, baro: výška se nemění a
-     stoupavost ≈ 0 (absolutní výška se nepoužívá).
-   - Plus aspoň jeden „důkaz země“: (a) korekce stabilizace je velká /
-     v saturaci a poloha se přesto nemění (model je opřený, řízení nemá
-     účinek – typicky křídlo na zemi), (b) těsně před klidem náraz
-     (špička akcelerace), (c) v režimu B je rudder 20 % a model se
-     netočí (ve vzduchu musí kroužit). Bez důkazu jen po mnohem delším
-     klidu (např. 30 s).
-   - Riziko „větroň visí ve větru“: v B ho vyloučí (c) – kroužení nejde
-     viset; v A (vodorovně, bez kroužení) ho kryje požadavek na důkaz /
-     dlouhý klid a turbulence, která rychle překročí práh gyra.
-   - Akce po dosednutí: stabilizace přestane zasahovat, serva na střed
-     (ne trápit serva opřená o zem), motor zamčený.
-   - **Vratné:** jakýkoliv pohyb nad práh (gyro, akcelerace) → okamžitě
-     zpět stabilizace (motor zůstává vypnutý). Falešná detekce ve vzduchu
-     = jen serva na střed u vyváženého větroně, než ho pohne vzduch.
-   - **Pojistka motoru:** po detekovaném dosednutí se motor po návratu
-     signálu rozběhne až po stažení plynu na minimum (aby se neroztočil
-     v ruce). Při obnově signálu ve vzduchu dostane pilot plyn hned.
-   - Prahy změřit na HW (šum gyra/akcelerace na zemi a v letu). Nejdřív
-     **stínový režim**: detekce jen hlásí (stav, telemetrie, `[diag]`),
-     nic neovládá; akce zapnout až po ověření v letu. Ve wiki
-     „Netestováno“.
-2b. **FW 1.3.0 – ARM, vlastní neutrály, stav do vysílače** (rozhodnuto
-   2026-12-08, nezačato, **další na řadě** – test 1.2.0 odložen):
-   - **CHYBA z 1.2.0 (opravit v 1.3.0):** řízený sestup (failsafe)
-     nechává motor až 40 % plynu po dobu až 10 s – nebezpečné a
-     v rozporu s předpisy. Oprava: při ztrátě signálu i Záchraně motor
-     **vždy hned vypnout**; odstranit `failsafe_thr_cap`,
-     `failsafe_thr_to` (FW, web UI, mock, docs, wiki). Záchranná
-     stabilizace musí stačit, rychlost chvíli vydrží: buď se obnoví
-     spojení, nebo model padne. Motor pro záchranu až s aktivní GPS
-     navigací (zatím odloženo). V poznámkách k vydání uvést jako opravu
-     chyby.
-   - **Neutrály (trimy) v kalibraci gimbalů:** průvodce zaznamená
-     min / **střed s trimem** / max každé osy (křidélko L, P, výškovka,
-     směrovka). Výchylka kniplu se pak počítá od vlastního neutrálu,
-     zvlášť do + a − (asymetrické rozsahy). Kalibrační blob rozšířit
-     s migrací (stávající kalibrace se nesmí ztratit).
-   - **Selfcheck kontroluje neutrály:** živé hodnoty kniplů (v klidu)
-     musí sedět s uloženými neutrály (tolerance ~±5 %), jinak selfcheck
-     neplatný (a hláška proč). Stabilizace do selfchecku nezasahuje
-     (už dnes MODE_OFF).
-   - **Při ztrátě signálu** serva na vlastní neutrály místo středu.
-   - **Selfcheck po každém zapnutí** jen jako volitelné nastavení
-     (výchozí vypnuto).
-   - **ARM v modulu – povinné pro všechny**, kanál nastavitelný,
-     výchozí CH5 (ELRS AUX1 = ARM, ověřeno: expresslrs.org Switch
-     Configs). ARM jen při: platná kalibrace akcelerometru + platný
-     selfcheck + signál OK + plyn na minimu + žádný průvodce kalibrace +
-     hrana přepínače DISARM→ARM (nahoře po zapnutí = zůstává DISARM).
-     DISARM = plyn −100 do Mateku i na GP4, serva a stabilizace běží.
-     Ztráta signálu stav ARM drží (ve vzduchu plyn hned po návratu).
-     Selfcheck jen v DISARM.
-   - **Telemetrie FM (0x21):** `NO SC` (nejde ARM – chybí selfcheck /
-     kalibrace), `DISARM`, `ARM MAN`, `ARM STAB`, `ARM A+B`, `FAILSAFE`,
-     `ALT LIMIT`, `SELFCHECK`; totéž web UI a LED.
-   - **Gainy:** minimum > 0 (např. 10 %, pilot stabilizaci vypíná
-     režimem, ne gainem). Při ztrátě signálu spodní mez gainů 30 %
-     (vypínatelné), podmínkou je kalibrace akcelerometru.
-   - Opravit wiki „CH5 záměrně volný“ – doplnit zdroj ELRS (otevřený
-     bod tím vyřešen).
+1. **Test na HW:** 1.3.x ověřeno na stole (ARM, gimbaly, ztráta
+   signálu, OTA z GitHubu, telemetrie). Zbývá: nastavení proudového
+   senzoru Mateku (1.3.2), prahy detekce dosednutí (`gmax`/`adev`
+   v `[diag]`), automatické vypnutí WiFi.
+2. **Failsafe 1.2.0 a FW 1.3.0** (ARM, neutrály, telemetrie stavu,
+   oprava motoru): HOTOVO, podrobné zadání v historii gitu
+   (HANDOFF před commitem `85c70df`).
 2c. **FW 1.3.x – nové režimy a adaptivní stabilizace** (rozhodnuto
-   2026-12-08, nezačato, po 1.3.0; ladění stabilizace v řadě 1.3.x).
-   **Názvy už jsou ve FW 1.3.3 (jen přejmenování, chování zatím staré):**
+   2026-12-08, **další na řadě**; ladění stabilizace v řadě 1.3.x).
+   **Názvy už jsou ve FW 1.3.3 (jen přejmenování, chování zatím staré;
+   od 1.3.4 v DISARM `DIS …`):**
    Vypnuto (MODE_OFF, `ARM MAN`), Vyrovnání (MODE_ALT_BANK, `ARM STAB`),
    Vyrovnání + směr (MODE_FULL, `ARM HDG`, zatím jen tlumení vybočení),
    CH8 Záchrana (`ARM RESCUE`, FLIGHT_MODE_RESCUE jen pro zobrazení,
@@ -239,13 +167,13 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
 
 ## Otevřené body (čekají na uživatele / HW)
 
-- CH5 = ARM v ELRS: **ověřeno** (expresslrs.org Switch Configs: AUX1
-  je ARM, 2polohový, v každém paketu; v ELRS 4.x už není povinný).
-  Ve wiki doplnit zdroj (úkol 2b).
-- Zpětná vazba k 1.2.0 až po testu na HW: prahy detekce dosednutí,
-  chování stabilizace bez signálu.
+- Zpětná vazba: prahy detekce dosednutí (stínový režim) až po měření
+  na HW.
+- Proudový senzor / kapacita Mateku (1.3.2) – uživatel zatím
+  nepotvrdil.
 - Zapojení bez Mateku (přímé PWM + DShot) netestováno na HW.
-- Test telemetrie s vysílačem (EdgeTX → Telemetrie → Objevit senzory).
+- Telemetrie: FM, RxBt, 1RSS, RQly ověřeny; ostatní senzory (náklon,
+  výška, kurz) ve vysílači nekontrolovány.
 - Matek hlásí ~5,5 V, nejspíš napájení z BEC. Ověřit zapojení VBAT
   Mateku.
 - Neověřené automatické vypnutí WiFi po 5 min nečinnosti.
@@ -265,7 +193,7 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
   Hotový je jen **zobrazovací telemetrický skript pro Pocket**
   (`transmitter/SCRIPTS/TELEMETRY/fcstat.lua`, otestováno 2026-12-07
-  na EdgeTX 2.10.5). **Příště (na pokyn): stejný přehled jako widget
+  na EdgeTX 2.10.5, od FW 1.3.4 režim z FM). **Příště (na pokyn): stejný přehled jako widget
   pro TX16S** (barevný 480×272, bez dotyku, verzi EdgeTX zjistit).
 - **Konfigurace Mateku** z web UI i z vysílače.
 - **10kanálový Matek**: projekt na něj není připravený.
@@ -278,6 +206,12 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-07 (6.):** FW 1.3.0–1.3.4 (ARM/DISARM, neutrály, PWA bez
+  modulu, proudový senzor Mateku, přejmenování režimů, režim v FM
+  i v DISARM), test na stole s vysílačem a OTA z GitHubu OK; skript
+  `fcstat.lua` pro RadioMaster Pocket; tip ELRS Telem Ratio 1:16;
+  pravidlo: každý hotový build = commit + push + release + wiki.
 
 - **2026-12-07/08 (5.):** FW 1.2.0 (stabilizace vždy při ztrátě
   signálu, failsafe jako řízený sestup, detekce dosednutí ve stínovém
