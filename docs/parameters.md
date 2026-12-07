@@ -74,7 +74,26 @@ chování, dokud si to uživatel nezapne.
 
 CH8 (Záchrana) dočasně nastaví Gain_elevator,
 Gain_aileron i Gain_rudder na 100 % a ignoruje Max. korekci – nemá
-vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění.
+vlastní samostatný parametr. Kd a gain_roll_to_rudder nemění. Od FW
+1.3.5 drží sklon na referenci + `failsafe_pitch` (motor je vypnutý).
+
+## Pilotované režimy (od FW 1.3.5) – viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu)
+
+Platí pro Vyrovnání a Vyrovnání + směr, ne pro Záchranu a ztrátu
+signálu. Ukládají se za `magic` (rozšíření bloku), takže se po
+aktualizaci z 1.3.x nastavení nemaže.
+
+| Parametr (klíč API) | Popis | Výchozí | Min | Max | Jednotka |
+|---|---|---|---|---|---|
+| pilot_priority | priorita pilota P: při výchylce kniplu P od neutrálu je korekce na dané ose 0, v polovině poloviční | 50 % | 10 % | 100 % | % výchylky |
+| return_time | po puštění kniplu se cílový náklon vrátí k vodorovné poloze za tuto dobu | 3 | 0,5 | 10 | s |
+| pitch_limit | mez sklonu od reference; výškovka úhel nedrží, jen tlumí (Kd) a za mezí vrací | 30 | 10 | 60 | ° |
+| hdg_max_bank | Vyrovnání + směr: největší náklon pro opravu směru, 0 = jen směrovka | 10 | 0 | 15 | ° |
+
+Pevné konstanty (`stabilizer.cpp`): knipl „puštěný“ pod 5 %, držení
+směru se zapne po 0,5 s v neutrálu a náklonu do 5°, plná směrovka při
+odchylce směru 15° / Gain_rudder, náklon od odchylky 5° po 0,5°/°,
+washout směrovky τ 1,5 s.
 
 ## Výškový strop – měkký limit – viz [algorithm.md](algorithm.md)
 

@@ -8,6 +8,7 @@
 #include "mag_cal.h"
 #include "landing.h"
 #include <string.h>
+#include <math.h>
 
 StabilizerDebug stabDebug;
 
@@ -19,6 +20,18 @@ StabilizerDebug stabDebug;
 #define RATE_FULL_DEFLECTION_DPS     250.0f  // gyro rate (aileron/elevator D clen) pri Kd=100 % -> 100%
 #define EMERGENCY_GAIN                1.0f  // CH8 - nejtvrdsi stabilizace (100 %), plna autorita
 #define LINK_LOST_GAIN_FLOOR          0.3f  // spodni mez gainu pri ztrate signalu (Settings::linkLostGainFloor)
+
+// --- Pilotovane rezimy (FW 1.3.5), viz docs/algorithm.md ---
+#define STICK_DEADBAND_PCT             5.0f  // knipl blize neutralu = "pusteny" (navrat, drzeni smeru)
+#define LEVEL_TOL_DEG                  5.0f  // model "srovnany" pro zapnuti drzeni smeru
+#define HDG_ENGAGE_MS                  500   // tak dlouho pusteno a srovnano, nez se zapne drzeni smeru
+#define HDG_FULL_ERR_DEG              15.0f  // odchylka smeru, ktera pri gainu rudder 100 % da 100% smerovky
+#define HDG_BANK_START_DEG             5.0f  // od teto odchylky smeru pomaha i naklon (kridelka)
+#define HDG_BANK_PER_DEG               0.5f  // ° naklonu na 1° odchylky nad HDG_BANK_START_DEG
+#define YAW_WASHOUT_TAU_S              1.5f  // tlumic smerovky "zapomene" ustalene zataceni za ~tolik s
+
+#define RAD2DEG 57.29577951308232f
+#define DEG2RAD 0.017453292519943295f
 
 // Vlastni neutral osy v procentech (kalibrace gimbalu), bez platneho stred.
 static int16_t neutralPercent(const Settings &s, uint8_t axis) {
@@ -32,10 +45,22 @@ static float clampCorrection(float v, float maxPct) {
     return v;
 }
 
+static float clampf(float v, float lo, float hi) {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
 static int16_t clampPercent(int32_t v) {
     if (v > 100) return 100;
     if (v < -100) return -100;
     return (int16_t)v;
+}
+
+static float wrap180(float d) {
+    while (d > 180.0f) d -= 360.0f;
+    while (d < -180.0f) d += 360.0f;
+    return d;
 }
 
 static FlightMode resolveMode(const uint16_t chIn[CRSF_NUM_CHANNELS], const Settings &s, bool &emergency) {
@@ -59,6 +84,62 @@ static uint16_t clampToEndpoint(int16_t correctedPercent, const Settings &s, uin
     return v;
 }
 
+// Priorita pilota: k = 1 - |vychylka od neutralu| / P, oriznuto na 0..1.
+static float pilotK(float devPct, float priority) {
+    float p = priority * 100.0f;
+    if (p < 1.0f) p = 1.0f;
+    return clampf(1.0f - devPct / p, 0.0f, 1.0f);
+}
+
+// --- Stav pilotovanych rezimu (mezi volanimi) ---
+// Plynuly navrat cile naklonu: pri drzeni kniplu cil sleduje model, po
+// pusteni se linearne vrati k referenci za returnTimeS.
+static bool rollStickWasHeld = false;
+static bool rollReturning = false;
+static float rollReturnStartDeg = 0.0f;
+static uint32_t rollReturnStartMs = 0;
+// Drzeni smeru (Vyrovnani + smer): smer z integrace gyra (kompas ne).
+static float headingIntDeg = 0.0f;
+static bool hdgHold = false;
+static float hdgTargetDeg = 0.0f;
+static uint32_t hdgCalmSinceMs = 0;
+static bool hdgCalm = false;
+// Washout tlumice smerovky (dolni propust yaw rate; tlumi se jen zmena)
+static float yawRateLowPassDps = 0.0f;
+// Predchozi rezim - pri zmene se stav vynuluje
+static int8_t lastPilotMode = -1;
+
+static void resetPilotState(float yawRateDps) {
+    rollStickWasHeld = false;
+    rollReturning = false;
+    hdgHold = false;
+    hdgCalm = false;
+    yawRateLowPassDps = yawRateDps;
+}
+
+static float rollTargetFollow(float refDeg, float rollDeg, bool stickHeld, float returnS, uint32_t nowMs) {
+    if (stickHeld) {
+        rollStickWasHeld = true;
+        rollReturning = false;
+        return rollDeg;
+    }
+    if (rollStickWasHeld) {
+        rollStickWasHeld = false;
+        rollReturning = true;
+        rollReturnStartDeg = rollDeg;
+        rollReturnStartMs = nowMs;
+    }
+    if (rollReturning) {
+        float t = (float)(nowMs - rollReturnStartMs) / (returnS * 1000.0f);
+        if (t >= 1.0f) {
+            rollReturning = false;
+        } else {
+            return refDeg + (rollReturnStartDeg - refDeg) * (1.0f - t);
+        }
+    }
+    return refDeg;
+}
+
 void stabilizerCompute(uint32_t nowMs, float dtS,
                         const uint16_t chIn[CRSF_NUM_CHANNELS],
                         uint16_t chOut[CRSF_NUM_CHANNELS],
@@ -77,19 +158,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     int16_t pilotElevator  = crsfToPercent(chIn[s.map.elevator - 1]);
     int16_t pilotRudder    = crsfToPercent(chIn[s.map.rudder - 1]);
 
-    // --- Ztrata signalu: zakladni stabilizace (vzdy, nelze vypnout) ---
-    // Posledni polohy kniplu ani posledni CH7/CH8 se nepouzivaji: pilot
-    // mohl v okamziku ztraty drzet plnou vychylku nebo mit stabilizaci
-    // vypnutou. Kniply na vlastni neutraly (stred s trimem z kalibrace
-    // gimbalu, bez ni stred), vynucena plna stabilizace (MODE_FULL, i z
-    // ALT_BANK), gainy aspon LINK_LOST_GAIN_FLOOR. Motor se vypina nize.
     const bool linkLost = !linkOk;
-    if (linkLost) {
-        pilotAileronL = neutralPercent(s, AXIS_AILERON_L);
-        pilotAileronR = neutralPercent(s, AXIS_AILERON_R);
-        pilotElevator = neutralPercent(s, AXIS_ELEVATOR);
-        pilotRudder = neutralPercent(s, AXIS_RUDDER);
-    }
 #if LAND_DETECT_ACT
     const bool landedAct = linkLost && landingDetector.landed();
 #else
@@ -111,10 +180,26 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // normalni rozsah) nesmi stabilizace zasahovat do rizeni.
     if (scActive || accelCalWizard.active() || magCalWizard.active() || gimbalCalWizard.active()) mode = MODE_OFF;
 
-    // CH8 Záchrana se hlásí zvlášť (jen zobrazení, mixer jede MODE_FULL)
-    flightModeOut = (emergency && mode == MODE_FULL) ? FLIGHT_MODE_RESCUE : (uint8_t)mode;
+    // --- Ztrata signalu a Zachrana (CH8): kniply na vlastni neutraly ---
+    // Pri ztrate signalu se posledni polohy kniplu nepouzivaji (pilot mohl
+    // drzet plnou vychylku). Zachrana ignoruje vsechny povely pilota krome
+    // CH8 (od FW 1.3.5). Motor se v obou pripadech vypina nize.
+    const bool rescue = emergency && mode == MODE_FULL;
+    if (linkLost || rescue) {
+        pilotAileronL = neutralPercent(s, AXIS_AILERON_L);
+        pilotAileronR = neutralPercent(s, AXIS_AILERON_R);
+        pilotElevator = neutralPercent(s, AXIS_ELEVATOR);
+        pilotRudder = neutralPercent(s, AXIS_RUDDER);
+    }
+    // Automaticka stabilizace (bez pilota): drzi naklon i sklon, bez
+    // priority pilota. Jinak pilotovane rezimy (Vyrovnani, Vyrovnani + smer).
+    const bool autoStab = linkLost || rescue;
+    const bool stabOn = (mode == MODE_FULL || mode == MODE_ALT_BANK);
 
-    // --- AHRS korekce (pocitaji se vzdy, pouziji se jen pokud je rezim pouzije) ---
+    // CH8 Záchrana se hlásí zvlášť (jen zobrazení, mixer jede MODE_FULL)
+    flightModeOut = rescue ? FLIGHT_MODE_RESCUE : (uint8_t)mode;
+
+    // --- gainy a autorita ---
     float gainAil = emergency ? EMERGENCY_GAIN : s.gainAileron;
     float gainElev = emergency ? EMERGENCY_GAIN : s.gainElevator;
     float gainRud = emergency ? EMERGENCY_GAIN : s.gainRudder;
@@ -125,15 +210,90 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         if (gainElev < LINK_LOST_GAIN_FLOOR) gainElev = LINK_LOST_GAIN_FLOOR;
         if (gainRud < LINK_LOST_GAIN_FLOOR) gainRud = LINK_LOST_GAIN_FLOOR;
     }
-    // Max. korekce (autorita stabilizace) v % vychylky; CH8 ji ignoruje.
+    // Max. korekce (autorita stabilizace) v % vychylky; Zachrana ji ignoruje.
     float maxCorrPct = emergency ? 100.0f : s.maxCorrection * 100.0f;
 
-    float rollError = s.cal.refRollDeg - ahrsState.rollDeg;
-    float rollCorrection = gainAil * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
-                          - s.kdAngle * (ahrsState.rollRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    // --- vychylky kniplu od vlastnich neutralu (priorita pilota) ---
+    float devAil = fmaxf(fabsf((float)(pilotAileronL - neutralPercent(s, AXIS_AILERON_L))),
+                         fabsf((float)(pilotAileronR - neutralPercent(s, AXIS_AILERON_R))));
+    float devEle = fabsf((float)(pilotElevator - neutralPercent(s, AXIS_ELEVATOR)));
+    float devRud = fabsf((float)(pilotRudder - neutralPercent(s, AXIS_RUDDER)));
+    // Naklon ovlada pilot kridelky, model bez kridelek smerovkou
+    float devRoll = s.hasAilerons ? devAil : devRud;
+    float kRoll = 1.0f, kPitch = 1.0f, kYaw = 1.0f;
+    if (!autoStab) {
+        kRoll = pilotK(devRoll, s.pilotPriority);
+        kPitch = pilotK(devEle, s.pilotPriority);
+        kYaw = pilotK(devRud, s.pilotPriority);
+    }
+
+    // --- stav pilotovanych rezimu: reset pri zmene rezimu ---
+    int8_t pilotModeNow = (stabOn && !autoStab) ? (int8_t)mode : -1;
+    if (pilotModeNow != lastPilotMode) {
+        resetPilotState(ahrsState.yawRateDps);
+        lastPilotMode = pilotModeNow;
+    }
+
+    // Smer z integrace gyra (rychlost zmeny kurzu z rotaci tela; kompas se
+    // nepouziva). Nula gyra je ze selfchecku (applyGyroBias). Drift se
+    // neresi - drzi se natoceni, ne trat.
+    {
+        float phi = ahrsState.rollDeg * DEG2RAD;
+        float theta = ahrsState.pitchDeg * DEG2RAD;
+        float ct = cosf(theta);
+        if (ct < 0.2f) ct = 0.2f; // svisly let - nepresne, jen nesmi pretect
+        float psiDot = (ahrsState.pitchRateDps * sinf(phi) + ahrsState.yawRateDps * cosf(phi)) / ct;
+        headingIntDeg = wrap180(headingIntDeg + psiDot * dtS);
+    }
+
+    const bool hdgMode = !autoStab && mode == MODE_FULL;
+
+    // --- Drzeni smeru (jen Vyrovnani + smer) ---
+    float hdgErr = 0.0f;
+    float hdgBankDeg = 0.0f;
+    if (hdgMode) {
+        bool sticksFree = devRud < STICK_DEADBAND_PCT && (!s.hasAilerons || devAil < STICK_DEADBAND_PCT);
+        if (!sticksFree) {
+            hdgHold = false;
+            hdgCalm = false;
+        } else if (!hdgHold) {
+            bool level = fabsf(ahrsState.rollDeg - s.cal.refRollDeg) < LEVEL_TOL_DEG && !rollReturning;
+            if (!level) {
+                hdgCalm = false;
+            } else if (!hdgCalm) {
+                hdgCalm = true;
+                hdgCalmSinceMs = nowMs;
+            } else if (nowMs - hdgCalmSinceMs >= HDG_ENGAGE_MS) {
+                hdgHold = true;
+                hdgTargetDeg = headingIntDeg;
+            }
+        }
+        if (hdgHold) {
+            hdgErr = wrap180(hdgTargetDeg - headingIntDeg);
+            if (s.hasAilerons && s.hdgMaxBankDeg > 0.0f) {
+                float b = clampf((fabsf(hdgErr) - HDG_BANK_START_DEG) * HDG_BANK_PER_DEG, 0.0f, s.hdgMaxBankDeg);
+                hdgBankDeg = hdgErr > 0 ? b : -b;
+            }
+        }
+    } else {
+        hdgHold = false;
+        hdgCalm = false;
+    }
+
+    // --- Naklon (kridelka) ---
+    float rollTargetDeg = s.cal.refRollDeg;
+    if (!autoStab && stabOn) {
+        rollTargetDeg = rollTargetFollow(s.cal.refRollDeg, ahrsState.rollDeg,
+                                         devRoll >= STICK_DEADBAND_PCT, s.returnTimeS, nowMs)
+                        + hdgBankDeg;
+    }
+    float rollError = rollTargetDeg - ahrsState.rollDeg;
+    float rollCorrection = kRoll * (gainAil * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
+                          - s.kdAngle * (ahrsState.rollRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f);
     rollCorrection = clampCorrection(rollCorrection, maxCorrPct);
 
-    float pitchTargetOffsetDeg = 0.0f; // pricte se k pitchError nize (failsafe / vyskovy strop)
+    // --- Sklon (vyskovka) ---
+    float pitchTargetOffsetDeg = 0.0f; // pricte se k referenci (failsafe / vyskovy strop)
 
     // Failsafe se aktualizuje zde (ma vsechna potrebna data). Vyskovy strop
     // (altitudeLimitController) se aktualizuje jiz drive v firmware.ino,
@@ -145,14 +305,46 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     if (failsafeController.active()) {
         if (failsafeController.pitchTargetDeg() < pitchTargetOffsetDeg) pitchTargetOffsetDeg = failsafeController.pitchTargetDeg();
     }
+    // Zachrana: motor je vypnuty, model musi klouzat - pric mirne dolu jako
+    // pri rizenem sestupu (failsafe_pitch, vychozi -3°)
+    if (rescue && s.failsafePitchTargetDeg < pitchTargetOffsetDeg) pitchTargetOffsetDeg = s.failsafePitchTargetDeg;
     if (altitudeLimitController.pitchTargetDeg() < pitchTargetOffsetDeg) pitchTargetOffsetDeg = altitudeLimitController.pitchTargetDeg();
 
-    float pitchError = (s.cal.refPitchDeg + pitchTargetOffsetDeg) - ahrsState.pitchDeg;
-    float pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
-                           - s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    float pitchError;
+    float pitchCorrection;
+    if (autoStab) {
+        // Zachrana a ztrata signalu: drzi uhel sklonu
+        pitchError = (s.cal.refPitchDeg + pitchTargetOffsetDeg) - ahrsState.pitchDeg;
+        pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
+                        - s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    } else {
+        // Pilotovane rezimy: uhel se nedrzi (nebojovat s trimem rychlosti
+        // vetrone), jen tlumeni (Kd, s prioritou pilota) a meze sklonu.
+        // Meze a vyskovy strop prioritou pilota oslabene nejsou.
+        float upper = s.cal.refPitchDeg + s.pitchLimitDeg;
+        float lower = s.cal.refPitchDeg - s.pitchLimitDeg;
+        if (pitchTargetOffsetDeg < 0.0f) {
+            float altCap = s.cal.refPitchDeg + pitchTargetOffsetDeg;
+            if (altCap < upper) upper = altCap;
+        }
+        if (ahrsState.pitchDeg > upper) pitchError = upper - ahrsState.pitchDeg;
+        else if (ahrsState.pitchDeg < lower) pitchError = lower - ahrsState.pitchDeg;
+        else pitchError = 0.0f;
+        pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
+                        - kPitch * s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
+    }
     pitchCorrection = clampCorrection(pitchCorrection, maxCorrPct);
 
-    float rudderRateCorrection = -gainRud * (ahrsState.yawRateDps / GAIN_FULL_YAW_RATE_DPS) * 100.0f;
+    // --- Smerovka ---
+    float yawRateForDamping = ahrsState.yawRateDps;
+    if (hdgMode) {
+        // washout: tlumi se jen zmena rychlosti otaceni, ustalene zataceni ne
+        float a = dtS / (YAW_WASHOUT_TAU_S + dtS);
+        yawRateLowPassDps += (ahrsState.yawRateDps - yawRateLowPassDps) * a;
+        yawRateForDamping = ahrsState.yawRateDps - yawRateLowPassDps;
+    }
+    float rudderRateCorrection = -kYaw * gainRud * (yawRateForDamping / GAIN_FULL_YAW_RATE_DPS) * 100.0f;
+    float rudderHdgCorrection = hdgHold ? gainRud * (hdgErr / HDG_FULL_ERR_DEG) * 100.0f : 0.0f;
 
     // Model bez aileronu (viz settings.h hasAilerons) - cast roll korekce
     // (jen proporcionalni slozka, ne rate/D clen) se primicha do rudder
@@ -160,9 +352,9 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // pro tenhle typ draku) rudder sam vyvolava naklon, takze tohle
     // castecne nahrazuje funkci aileronu. Gain=0 (vychozi) = bez vlivu.
     float rollToRudderCorrection = (!s.hasAilerons)
-        ? s.gainRollToRudder * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
+        ? kRoll * s.gainRollToRudder * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
         : 0.0f;
-    float rudderCorrection = clampCorrection(rudderRateCorrection + rollToRudderCorrection, maxCorrPct);
+    float rudderCorrection = clampCorrection(rudderRateCorrection + rudderHdgCorrection + rollToRudderCorrection, maxCorrPct);
 
     // --- Mixovani dle rezimu ---
     int16_t outAileronL = pilotAileronL;
@@ -170,18 +362,26 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     int16_t outElevator = pilotElevator;
     int16_t outRudder = pilotRudder;
 
-    if (s.hasAilerons && (mode == MODE_FULL || mode == MODE_ALT_BANK)) {
+    if (s.hasAilerons && stabOn) {
         float ailL = rollCorrection * (s.reverse[AXIS_AILERON_L] ? -1.0f : 1.0f);
         float ailR = rollCorrection * (s.reverse[AXIS_AILERON_R] ? -1.0f : 1.0f);
         outAileronL = clampPercent((int32_t)(pilotAileronL + ailL));
         outAileronR = clampPercent((int32_t)(pilotAileronR + ailR));
     }
-    if (mode == MODE_FULL || mode == MODE_ALT_BANK) {
+    if (stabOn) {
         float elev = pitchCorrection * (s.reverse[AXIS_ELEVATOR] ? -1.0f : 1.0f);
         outElevator = clampPercent((int32_t)(pilotElevator + elev));
     }
+    float rudderApplied = 0.0f;
     if (mode == MODE_FULL) {
-        float rud = rudderCorrection * (s.reverse[AXIS_RUDDER] ? -1.0f : 1.0f);
+        rudderApplied = rudderCorrection;
+    } else if (mode == MODE_ALT_BANK && !s.hasAilerons) {
+        // Vyrovnani u modelu bez kridelek srovnava smerovkou (jinak je
+        // smerovka pilotova)
+        rudderApplied = clampCorrection(rollToRudderCorrection, maxCorrPct);
+    }
+    if (rudderApplied != 0.0f) {
+        float rud = rudderApplied * (s.reverse[AXIS_RUDDER] ? -1.0f : 1.0f);
         outRudder = clampPercent((int32_t)(pilotRudder + rud));
     }
 
@@ -210,13 +410,14 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     chOut[s.map.elevator - 1] = clampToEndpoint(outElevator, s, AXIS_ELEVATOR);
     chOut[s.map.rudder - 1]   = clampToEndpoint(outRudder, s, AXIS_RUDDER);
 
-    // --- Throttle: selfcheck > DISARM / ztrata signalu / vyskovy strop (motor vypnut) > pilot ---
+    // --- Throttle: selfcheck > DISARM / ztrata signalu / Zachrana / vyskovy strop (motor vypnut) > pilot ---
     int16_t outThrottle = pilotThrottle;
-    // Ztrata spojeni (s failsafe i bez) -> motor VZDY vypnout, i za cenu
-    // ztraty modelu (nesmi letet dal mezi lidi, do zastavby, nad letiste).
-    // Spoleh na failsafe Matek prevodniku nefunguje (ESP32 mu posila ramce
-    // dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
+    // Ztrata spojeni (s failsafe i bez) a Zachrana -> motor VZDY vypnout,
+    // i za cenu ztraty modelu (nesmi letet dal mezi lidi, do zastavby, nad
+    // letiste). Spoleh na failsafe Matek prevodniku nefunguje (ESP32 mu
+    // posila ramce dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
     if (!linkOk) outThrottle = -100;
+    if (emergency) outThrottle = -100;
     // DISARM (arming.h) - plyn -100 do Mateku i na GP4
     if (!armed) outThrottle = -100;
     if (altitudeLimitController.aggressiveActive() && -100 < outThrottle) outThrottle = -100;
@@ -241,5 +442,14 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     stabDebug.pitchErrDeg = pitchError;
     stabDebug.rollCorrPct = rollCorrection;
     stabDebug.pitchCorrPct = pitchCorrection;
-    stabDebug.rollPitchActive = (mode == MODE_FULL || mode == MODE_ALT_BANK);
+    stabDebug.rollPitchActive = stabOn;
+    // Monitor (web UI): co stabilizace prave dela
+    stabDebug.active = stabOn;
+    stabDebug.kRoll = kRoll;
+    stabDebug.kPitch = kPitch;
+    stabDebug.kYaw = kYaw;
+    stabDebug.rudCorrPct = rudderApplied;
+    stabDebug.rollTargetDeg = rollTargetDeg;
+    stabDebug.hdgHold = hdgHold;
+    stabDebug.hdgErrDeg = hdgErr;
 }

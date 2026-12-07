@@ -79,16 +79,26 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
 - **CH7 (3-poloha, -100/0/+100)** – režim letu, přiřazení pozice→režim
   konfigurovatelné ve web UI:
   - **Vypnuto** – čistý passthrough, žádná korekce
-  - **Vyrovnání + směr** (do FW 1.3.2 „Plná stabilizace“) – aileron
-    + elevator + rudder korekce; zatím jen tlumení vybočení
-    směrovkou, držení směru přijde v řadě 1.3.x
-  - **Vyrovnání** (do FW 1.3.2 „Výška a náklon“) – jen aileron +
-    elevator (úhlové srovnání pitch+roll), rudder beze změny
-    (passthrough)
+  - **Vyrovnání + směr** (do FW 1.3.2 „Plná stabilizace“) – jako
+    Vyrovnání a navíc drží směr: když jsou kniply v neutrálu a model se
+    srovnal, drží natočení (z integrace gyra, kompas ne); oprava
+    směrovkou, větší odchylka i mírným náklonem (`hdg_max_bank`).
+    Směrovka tlumí vybočení s washoutem (ustálené zatáčení nebrzdí).
+  - **Vyrovnání** (do FW 1.3.2 „Výška a náklon“) – křidélka srovnávají
+    náklon, výškovka jen tlumí poryvy a hlídá meze sklonu
+    (`pitch_limit`), směrovka je pilotova (model bez křidélek: náklon
+    srovnává směrovka).
+  - V obou pilotovaných režimech (od FW 1.3.5, netestováno v letu):
+    **priorita pilota** – korekce × k, k = 1 − |výchylka od neutrálu|
+    / `pilot_priority`; **plynulý návrat** – při držení kniplu cílový
+    náklon sleduje model, po puštění se za `return_time` vrátí
+    k vodorovné poloze. Podrobně [algorithm.md](algorithm.md).
 - **CH8 (2-poloha, -100/+100)** – **Záchrana** (do FW 1.3.2 „nouzová
-  stabilizace“): zatím stabilizace s maximální účinností (např.
-  záchrana z vývrtky), kniply pilota dál fungují. Při aktivaci přepíše aktuální
-  CH7 režim, po deaktivaci návrat k CH7.
+  stabilizace“), od FW 1.3.5: ignoruje všechny povely pilota kromě CH8
+  (kniply na vlastní neutrály), **motor vždy vypnutý**, plné gainy
+  a autorita, bez priority pilota, drží náklon i sklon (příď dolů
+  o `failsafe_pitch`, model klouže). Při aktivaci přepíše aktuální
+  CH7 režim, po deaktivaci návrat k CH7 (motor podle plynu pilota).
 - **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
   pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.
 - **CH5 (2-poloha) – ARM / DISARM** (od FW 1.3.0, kanál nastavitelný,

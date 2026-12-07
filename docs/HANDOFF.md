@@ -103,8 +103,13 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 2. **Failsafe 1.2.0 a FW 1.3.0** (ARM, neutrály, telemetrie stavu,
    oprava motoru): HOTOVO, podrobné zadání v historii gitu
    (HANDOFF před commitem `85c70df`).
-2c. **FW 1.3.x – nové režimy a adaptivní stabilizace** (rozhodnuto
-   2026-12-08, **další na řadě**; ladění stabilizace v řadě 1.3.x).
+2c. **FW 1.3.5 – nové režimy: HOTOVO a vydáno 2026-12-08, čeká na test
+   na zemi** (vše v jedné verzi na pokyn uživatele; Záchrana drží sklon
+   na `failsafe_pitch` -3° – uživatel na tuto otázku zatím neodpověděl,
+   ověřit). Nová nastavení `pilot_priority`, `return_time`,
+   `pitch_limit`, `hdg_max_bank` za `magic`, `settingsLoad` přijme
+   jakoukoli kratší délku od FCS3. Kontrola směru korekce ve wiki je
+   teď s CH8 Záchranou (Vyrovnání úhel sklonu nedrží). Původní zadání:
    **Názvy už jsou ve FW 1.3.3 (jen přejmenování, chování zatím staré;
    od 1.3.4 v DISARM `DIS …`):**
    Vypnuto (MODE_OFF, `ARM MAN`), Vyrovnání (MODE_ALT_BANK, `ARM STAB`),
@@ -169,18 +174,24 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 
 - Zpětná vazba: prahy detekce dosednutí (stínový režim) až po měření
   na HW.
-- Proudový senzor / kapacita Mateku (1.3.2) – uživatel zatím
-  nepotvrdil.
+- Ověřeno uživatelem 2026-12-07 (7. session): vypnutí proudového
+  senzoru Mateku OK; WiFi se po 5 min nečinnosti vypne; Matek hlásí
+  skutečné napětí baterie (11,7 V z 3S). `<title>` a název PWA zůstávají.
+- Vysílač RadioMaster Pocket aktualizován na **EdgeTX 2.12.6**, skript
+  `fcstat.lua` na něm uživatel ověřil (OK).
+- **Záloha `certs/private/ca.key` – NEVYŘEŠENO**, vrátit se k tomu
+  (uživatel chce řešit později; návrh: kopie na flashku / do správce
+  hesel, ne do cloudu).
+- **Prahy detekce dosednutí – budoucí úkol** (uživatel), držet postup:
+  1) na zemi s telefonem: vypnout vysílač, Failsafe → „Stav“ má ukázat
+  „Klid … s“ a do 30 s „Dosednuto“, model v ruce nesmí dosednout;
+  2) do FW stínová detekce i v letu se signálem (nic neovládá, jen do RAM
+  zapíše falešné dosednutí a nejdelší klid), po přistání vidět v aplikaci.
 - Zapojení bez Mateku (přímé PWM + DShot) netestováno na HW.
 - Telemetrie: FM, RxBt, 1RSS, RQly ověřeny; ostatní senzory (náklon,
   výška, kurz) ve vysílači nekontrolovány.
-- Matek hlásí ~5,5 V, nejspíš napájení z BEC. Ověřit zapojení VBAT
-  Mateku.
-- Neověřené automatické vypnutí WiFi po 5 min nečinnosti.
-- Záloha `certs/private/ca.key` (uživatel). Certifikát serveru platí do
-  9. 3. 2029.
-- Otázka k UI: přejmenovat i `<title>` a název PWA na „Flight
-  Controler“? (zatím jen horní lišta).
+- Záloha `certs/private/ca.key` (uživatel, postup vysvětlen v 7. session).
+  Certifikát serveru platí do 9. 3. 2029.
 - Vědomá rizika:
   - privátní klíč serveru je fakticky veřejný (je v .bin ve veřejném
     repu);

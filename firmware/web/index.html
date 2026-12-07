@@ -114,6 +114,10 @@
   body.offline section .card:not(.keep) select{pointer-events:none;opacity:.4;}
   body.offline .save-bar{display:none;}
   .appstate{font-size:13px;margin:6px 0;}
+  .stabt{width:100%;border-collapse:collapse;margin:4px 0 8px;font-size:14px;}
+  .stabt th{color:var(--muted);font-weight:normal;text-align:right;padding:4px;}
+  .stabt td{text-align:right;padding:6px 4px;border-top:1px solid var(--border);font-variant-numeric:tabular-nums;}
+  .stabt td:first-child,.stabt th:first-child{text-align:left;padding-left:0;}
 </style>
 </head>
 <body>
@@ -203,10 +207,18 @@
     <div id="mon-channels"></div>
     <div class="hint">Surové hodnoty přijaté od RX (-100..100), PŘED úpravou stabilizací. Popisky odpovídají aktuálnímu mapování kanálů (záložka Konfigurace). Obnovuje se 5x/s.</div>
   </div>
+  <div class="card">
+    <h2>Stabilizace živě</h2>
+    <div id="mon-stab">-</div>
+    <div class="hint">Priorita pilota: 100 % = knipl v neutrálu, stabilizace koriguje naplno; 0 % = knipl vychýlený, stabilizace pilotovi neodporuje. Korekce = o kolik % výchylky stabilizace právě posouvá kormidlo (náklon křidélky, sklon výškovkou, směr směrovkou). Pro test na zemi (Netestováno v letu).</div>
+  </div>
 </section>
 
 <section id="gains">
   <div class="card fold open"><h2>Stabilizace</h2><div id="gains-list"></div></div>
+  <div class="card fold"><h2>Chování režimů</h2><div id="modes-list"></div>
+    <div class="hint">Netestováno v letu. Platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují, motor vypnou a drží náklon i sklon.</div>
+  </div>
   <div class="card fold"><h2>Reakce kanálů</h2><div id="rev-list"></div></div>
 </section>
 
@@ -216,7 +228,7 @@
 
 <section id="failsafe">
   <div class="card"><h2>Ztráta signálu</h2>
-    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na vlastní neutrály (střed s trimem z kalibrace gimbalů), stabilizace jako Vyrovnání + směr (bez ohledu na CH7 a CH8), <b>motor vypnutý</b>. Toto nejde vypnout. Stav ARM se drží - po návratu signálu má pilot plyn hned.</div>
+    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na vlastní neutrály (střed s trimem z kalibrace gimbalů), stabilizace drží náklon i sklon jako Záchrana (bez ohledu na CH7 a CH8, s vašimi gainy), <b>motor vypnutý</b>. Toto nejde vypnout. Stav ARM se drží - po návratu signálu má pilot plyn hned.</div>
     <div id="fs-floor"></div>
     <div class="hint">Gainy se při ztrátě signálu zvednou aspoň na 30 %, aby měkce nastavená stabilizace model udržela. Jen s platnou kalibrací akcelerometru.</div>
   </div>
@@ -562,12 +574,22 @@ function hintYawGain(g){
 }
 function hintKd(k){
   if(!(k>0)) return 'Vypnuto.';
-  return 'Při rotaci 100 °/s přibrzdí kormidlem o '+fmtNum(k*40)+' % výchylky (tlumí rychlé pohyby a kmitání).';
+  return 'Při rotaci 100 °/s přibrzdí kormidlem o '+fmtNum(k*40)+' % výchylky (tlumí rychlé pohyby a kmitání). Ve Vyrovnání je to jediné, čím výškovka tlumí poryvy.';
 }
 function hintMaxCorr(m){
   if(!(m>0)) return 'Stabilizace kormidly nehýbe.';
   if(m>=1) return 'Bez omezení - stabilizace smí použít celou výchylku.';
   return 'Stabilizace smí posunout kormidlo nejvýš o '+fmtNum(m*100)+' % výchylky. Záchrana (CH8) omezení ignoruje.';
+}
+function hintPriority(p){
+  const x=p*100;
+  return 'Při výchylce kniplu o '+fmtNum(x)+' % od neutrálu stabilizace na dané ose nezasahuje, při '+fmtNum(x/2)+' % koriguje polovičně.';
+}
+function hintReturn(t){ return 'Po puštění kniplu se model srovná do vodorovné polohy za '+fmtNum(t)+' s.'; }
+function hintPitchLimit(d){ return 'Výškovka úhel sklonu nedrží (nebojuje s trimem), jen tlumí poryvy. Za '+fmtNum(d)+'° nahoru nebo dolů model vrací.'; }
+function hintHdgBank(d){
+  if(!(d>0)) return 'Směr opravuje jen směrovka.';
+  return 'Větší odchylku směru opravuje i náklonem, nejvýš '+fmtNum(d)+'°.';
 }
 function toggleRow(key,label){
   const v=settings[key];
@@ -667,6 +689,11 @@ function renderGains(){
     sliderRow('gain_roll_to_rudder','Gain roll→rudder (jen bez aileronů)',1,' %',{scale:100,hint:hintAngleGain})+
     sliderRow('kd_angle','Kd (tlumení)',1,' %',{scale:100,hint:hintKd})+
     sliderRow('max_correction','Max. korekce',1,' %',{scale:100,hint:hintMaxCorr});
+  $('#modes-list').innerHTML =
+    sliderRow('pilot_priority','Priorita pilota',1,' %',{scale:100,hint:hintPriority})+
+    sliderRow('return_time','Návrat do vodorovné polohy',0.5,' s',{hint:hintReturn})+
+    sliderRow('pitch_limit','Mez sklonu',1,' °',{hint:hintPitchLimit})+
+    sliderRow('hdg_max_bank','Vyrovnání + směr: max. náklon',1,' °',{hint:hintHdgBank});
   $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+
@@ -812,6 +839,20 @@ function ntResultText(t){
   }
   return '';
 }
+function renderMonStab(t){
+  const st=t.stab;
+  if(!st){ $('#mon-stab').textContent='-'; return; }
+  if(!st.active){ $('#mon-stab').innerHTML='<div class="row"><label>Stav</label><span class="val">Nestabilizuje ('+fmtMode(t.flightMode)+')</span></div>'; return; }
+  const pc=k=>Math.round(k*100)+' %';
+  const cr=v=>(v>0?'+':'')+Math.round(v)+' %';
+  const row=(l,v)=>'<div class="row"><label>'+l+'</label><span class="val">'+v+'</span></div>';
+  let h='<table class="stabt"><tr><th></th><th>Náklon</th><th>Sklon</th><th>Směr</th></tr>'+
+    '<tr><td>Priorita pilota</td><td>'+pc(st.kRoll)+'</td><td>'+pc(st.kPitch)+'</td><td>'+pc(st.kYaw)+'</td></tr>'+
+    '<tr><td>Korekce</td><td>'+cr(st.corrRoll)+'</td><td>'+cr(st.corrPitch)+'</td><td>'+cr(st.corrRud)+'</td></tr></table>'+
+    row('Cílový náklon',fmtNum(st.rollTarget)+'°');
+  if(t.flightMode===1) h+=row('Držení směru',st.hdgHold?('drží, odchylka '+fmtNum(st.hdgErr)+'°'):'nedrží (kniply nebo náklon)');
+  $('#mon-stab').innerHTML=h;
+}
 function fmtLand(t){
   if(t.crsfLinkOk) return 'Neaktivní (signál OK)';
   if(t.landDetected) return 'Dosednuto';
@@ -834,6 +875,7 @@ function pollStatus(){
     $('#st-arm').innerHTML=fmtArm(t);
     $('#st-armwhy').textContent=armWhy(t);
     $('#fs-land').textContent=fmtLand(t);
+    renderMonStab(t);
     $('#st-alt').textContent=t.altitudeM.toFixed(1)+' m';
     // přepínač WiFi: chvíli po kliknutí ho stav z modulu nepřepisuje (než dorazí odpověď)
     if(Date.now()>wifiKeepHoldUntil) $('#wifikeep').checked=!!t.wifiKeepOn;

@@ -712,6 +712,16 @@ static void rtTaskFunc(void *) {
         snap.landDetected = landingDetector.landed();
         snap.landStillMs = landingDetector.stillMs();
         snap.landProof = landingDetector.proofMask();
+        snap.stabActive = stabDebug.active;
+        snap.stabKRoll = stabDebug.kRoll;
+        snap.stabKPitch = stabDebug.kPitch;
+        snap.stabKYaw = stabDebug.kYaw;
+        snap.stabCorrRoll = stabDebug.rollCorrPct;
+        snap.stabCorrPitch = stabDebug.pitchCorrPct;
+        snap.stabCorrRud = stabDebug.rudCorrPct;
+        snap.stabRollTargetDeg = stabDebug.rollTargetDeg;
+        snap.stabHdgHold = stabDebug.hdgHold;
+        snap.stabHdgErrDeg = stabDebug.hdgErrDeg;
         snap.loopCount = loopCount;
         snap.lastLoopDurationUs = micros() - loopStartUs;
         snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();

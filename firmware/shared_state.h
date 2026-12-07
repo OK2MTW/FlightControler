@@ -39,6 +39,13 @@ struct TelemetrySnapshot {
     bool landDetected = false;    // detekce dosednuti pri ztrate signalu (landing.h)
     uint32_t landStillMs = 0;     // jak dlouho trva klid (kandidat na dosednuti)
     uint8_t landProof = 0;        // viz landing.h LandProof
+    // Monitor stabilizace (od FW 1.3.5) - viz stabilizer.h StabilizerDebug
+    bool stabActive = false;
+    float stabKRoll = 1, stabKPitch = 1, stabKYaw = 1;
+    float stabCorrRoll = 0, stabCorrPitch = 0, stabCorrRud = 0;
+    float stabRollTargetDeg = 0;
+    bool stabHdgHold = false;
+    float stabHdgErrDeg = 0;
     uint32_t loopCount = 0;
     uint32_t lastLoopDurationUs = 0;
     uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase

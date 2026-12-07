@@ -6,20 +6,20 @@
 // ---------------------------------------------------------------------
 // Režimy letu (CH7) - viz docs/functional-spec.md
 // ---------------------------------------------------------------------
-// Názvy pro pilota (od FW 1.3.3, chování beze změny):
+// Názvy pro pilota (od FW 1.3.3), chování od FW 1.3.5 (stabilizer.cpp):
 //   MODE_OFF      "Vypnuto"           telemetrie ARM MAN
-//   MODE_FULL     "Vyrovnání + směr"  ARM HDG  (zatím jen tlumení vybočení
-//                                      směrovkou, držení směru až v 1.3.x)
-//   MODE_ALT_BANK "Vyrovnání"         ARM STAB
-//   CH8           "Záchrana"          ARM RESCUE (zatím MODE_FULL s plnými
-//                                      gainy, kniply pilota fungují)
+//   MODE_FULL     "Vyrovnání + směr"  ARM HDG  (navíc drží směr z gyra)
+//   MODE_ALT_BANK "Vyrovnání"         ARM STAB (priorita pilota, návrat,
+//                                      sklon jen tlumení a meze)
+//   CH8           "Záchrana"          ARM RESCUE (MODE_FULL s plnými gainy,
+//                                      kniply na neutrály, motor vypnutý)
 enum FlightMode : uint8_t {
     MODE_OFF      = 0,   // Vypnuto - čistý passthrough
     MODE_FULL     = 1,   // Vyrovnání + směr (aileron+elevator+rudder)
     MODE_ALT_BANK = 2,   // Vyrovnání (aileron+elevator), rudder passthrough
 };
 // Jen pro zobrazení (telemetrie, LED, web UI): aktivní CH8 Záchrana.
-// Mixer se v ní chová jako MODE_FULL s plnými gainy.
+// Mixer v ní jede automatickou stabilizaci (viz stabilizer.cpp).
 #define FLIGHT_MODE_RESCUE 3
 
 // Vstupní protokol od přijímače - viz docs/functional-spec.md
@@ -219,6 +219,21 @@ struct Settings {
     // Kapacita baterie [mAh], 0 = nezadaná. Se senzorem proudu z ní modul
     // počítá zbývající % (100 - spotřeba/kapacita) místo hodnoty z Mateku.
     uint16_t battCapacityMah = 0;
+
+    // --- od FW 1.3.5: pilotované režimy (Vyrovnání, Vyrovnání + směr) ---
+    // Priorita pilota: korekce × k, k = 1 - |výchylka kniplu od neutrálu| / P
+    // (0..1). Podíl 0,1..1 (web UI 10-100 %); při výchylce P je k = 0.
+    float pilotPriority = 0.5f;
+    // Plynulý návrat: po puštění kniplu se cílový náklon vrátí k vodorovné
+    // poloze (reference ze selfchecku) za tuto dobu [s].
+    float returnTimeS = 3.0f;
+    // Mez sklonu [°] od reference: výškovka v pilotovaných režimech jen
+    // tlumí a za touto mezí vrací (úhel sklonu se drží jen v Záchraně
+    // a při ztrátě signálu).
+    float pitchLimitDeg = 30.0f;
+    // Vyrovnání + směr: největší náklon pro opravu směru [°], 0 = jen
+    // směrovkou.
+    float hdgMaxBankDeg = 10.0f;
 };
 
 // Délka bloku nastavení FW 1.3.0-1.3.1 (konec = pole magic).

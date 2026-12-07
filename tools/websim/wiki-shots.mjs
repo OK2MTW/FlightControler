@@ -52,6 +52,8 @@ const SHOTS = [
       await r.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
     } },
   { name: 'stabilizace-reakce',   page: 'gains',    run: p => onlyFold(p, '#rev-list') },
+  { name: 'stabilizace-rezimy',   page: 'gains',    run: p => onlyFold(p, '#modes-list') },
+  { name: 'monitor-stabilizace',  page: 'monitor',  clip: '[data-shot]', run: p => markCard(p, '#mon-stab') },
   { name: 'rizeni-vysky',         page: 'altlimit' },
   { name: 'rizeni-vysky-aktivni', page: 'status',   scenario: 'altlimit' },
   { name: 'failsafe',             page: 'failsafe' },

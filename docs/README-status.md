@@ -5,7 +5,7 @@ status: v2.5 - běží na reálném HW na stole (bez letu); HTTPS web UI, aplika
 
 # Stav prototypu
 
-## Aktuální stav (7. 12. 2026, FW 1.3.4)
+## Aktuální stav (8. 12. 2026, FW 1.3.5)
 
 Modul **Waveshare ESP32-C3-Zero + GY-86** běží na stole s Matek
 CRSF→PWM převodníkem a ESC (BLHeli 14, jen PWM). S vysílačem
@@ -39,8 +39,10 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   - ztráta signálu: motor vypnutý, stabilizace zapnutá a serva reagují
     i při režimu Vypnuto (chování podle návrhu);
   - aktualizace z GitHubu přes aplikaci (1.3.3 → 1.3.4);
+  - vypnutí proudového senzoru Mateku (1.3.2), Matek hlásí skutečné
+    napětí baterie (11,7 V z 3S), automatické vypnutí WiFi po 5 min;
   - telemetrie ve vysílači a skript `fcstat.lua` na RadioMaster Pocket
-    (EdgeTX 2.10.5): stav ARM/DISARM, režim z FM podle mapování CH7
+    (EdgeTX 2.10.5 i 2.12.6): stav ARM/DISARM, režim z FM podle mapování CH7
     v modulu, baterie, RSSI, LQ; s ELRS *Telem Ratio* 1:16 se změna
     ukáže do 1 s (se *Std* ~2 s).
 
@@ -50,7 +52,6 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   výška, baterie z GP0, režim) + přeposílání z Mateku bez kolizí
   ([functional-spec.md](functional-spec.md#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
   Ostatní senzory (náklon, výška…) zatím nekontrolovány.
-- Automatické vypnutí WiFi 5 min po poslední aktivitě ve web UI.
 - FW 1.1.0 (gainy v procentech, max. korekce) a FW 1.2.0 (stabilizace
   vždy při ztrátě signálu, failsafe jako řízený sestup, detekce
   dosednutí ve stínovém režimu) – vydány na GitHub, na HW netestovány.
@@ -60,8 +61,14 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   gimbalů a jejich kontrola v selfchecku, stav v telemetrii FM, minimum
   gainů 10 %, spodní mez 30 % bez signálu, motor ve failsafe vždy
   vypnutý) – na HW ověřeno ARM, gimbaly, ztráta signálu (viz výše).
-- FW 1.3.2 nastavení proudového senzoru a kapacity baterie Mateku
-  (bez senzoru se proud/kapacita/% nulují) – na HW zatím nepotvrzeno.
+- FW 1.3.2 kapacita baterie Mateku se senzorem proudu (zbývající %) –
+  bez senzoru ověřeno, se senzorem ne.
+- **FW 1.3.5 – nové chování režimů** (8. 12. 2026, netestováno):
+  Záchrana CH8 ignoruje kniply, vypne motor a drží náklon i sklon
+  (příď o `failsafe_pitch` dolů); priorita pilota a plynulý návrat
+  náklonu ve Vyrovnání i Vyrovnání + směr; výškovka v nich jen tlumí
+  a hlídá mez sklonu; Vyrovnání + směr drží směr z integrace gyra;
+  Monitor *Stabilizace živě*. Viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu).
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit

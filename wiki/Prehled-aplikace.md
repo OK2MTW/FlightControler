@@ -49,14 +49,16 @@ zablokuje, aby nešlo uložit nastavení „naslepo“:
 ## Monitor
 
 Živé hodnoty všech kanálů z přijímače (před úpravou stabilizací),
-s popisky podle mapování. Hodí se ke kontrole, že kanály sedí.
+s popisky podle mapování. Hodí se ke kontrole, že kanály sedí. Pod nimi
+blok *Stabilizace živě* (od FW 1.3.5): priorita pilota, korekce
+a držení směru.
 
 <img src="img/monitor.png" alt="Monitor" width="260">
 
 ## Stabilizace
 
-Gainy, Záchrana, max. korekce a směr korekce (reverz) pro
-každé servo. Podrobně v [Stabilizace a režimy](Stabilizace-a-rezimy).
+Gainy, max. korekce, chování režimů (priorita pilota, návrat, mez
+sklonu, držení směru) a směr korekce (reverz) pro každé servo. Podrobně v [Stabilizace a režimy](Stabilizace-a-rezimy).
 
 | Gainy | Neuložená změna | Reakce kanálů (reverz) |
 |---|---|---|

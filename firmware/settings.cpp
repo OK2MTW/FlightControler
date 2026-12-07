@@ -82,6 +82,10 @@ const ParamDesc PARAM_TABLE[] = {
     {"kd_angle",         &Settings::kdAngle,                  0.0f,   1.0f},
     {"gain_roll_to_rudder", &Settings::gainRollToRudder,      0.0f,   1.0f},
     {"max_correction",   &Settings::maxCorrection,            0.0f,   1.0f},
+    {"pilot_priority",   &Settings::pilotPriority,            0.1f,   1.0f},
+    {"return_time",      &Settings::returnTimeS,              0.5f,   10.0f},
+    {"pitch_limit",      &Settings::pitchLimitDeg,            10.0f,  60.0f},
+    {"hdg_max_bank",     &Settings::hdgMaxBankDeg,            0.0f,   15.0f},
     {"max_altitude_m",   &Settings::maxAltitudeM,             0.0f,   600.0f},
     {"k_alt",            &Settings::kAlt,                     0.1f,   2.0f},
     {"alt_climb_thresh", &Settings::altLimitClimbThresholdMs, 1.0f,   15.0f},
@@ -211,10 +215,11 @@ void settingsLoad(Settings &s) {
     bool mainLoaded = false;
     if (prefs.begin(NVS_NAMESPACE, true)) {
         size_t len = prefs.getBytesLength(NVS_KEY_BLOB);
-        // Plná délka, nebo kratší blob z FW 1.3.0-1.3.1 (bez rozšíření za
-        // magic) - ten se načte do začátku struktury, nová pole zůstanou
-        // výchozí (Settings tmp je inicializovaná výchozími hodnotami).
-        if (len == sizeof(Settings) || len == SETTINGS_LEN_FCS3) {
+        // Plná délka, nebo kratší blob ze starší verze (FW 1.3.0-1.3.1 bez
+        // rozšíření za magic, 1.3.2-1.3.4 s částí rozšíření) - ten se načte
+        // do začátku struktury, nová pole zůstanou výchozí (Settings tmp je
+        // inicializovaná výchozími hodnotami).
+        if (len >= SETTINGS_LEN_FCS3 && len <= sizeof(Settings)) {
             Settings tmp;
             prefs.getBytes(NVS_KEY_BLOB, &tmp, len);
             if (tmp.magic == Settings::MAGIC) {

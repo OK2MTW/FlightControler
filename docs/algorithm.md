@@ -84,17 +84,66 @@ correction = ořez na ±max_correction
 output = pilot_input + correction   (ořez na ±100 % a naučené koncové hodnoty)
 ```
 
+Vzorce výše platí beze změny pro **automatickou stabilizaci** (Záchrana
+CH8 a ztráta signálu). Pilotované režimy je od FW 1.3.5 upravují, viz
+níže.
+
+## Pilotované režimy (od FW 1.3.5, netestováno v letu)
+
+Vyrovnání a Vyrovnání + směr (`stabilizer.cpp`, konstanty nahoře v souboru):
+
+```
+priorita pilota (zvlášť pro náklon, sklon, směr):
+  k = 1 - |výchylka kniplu od vlastního neutrálu| / pilot_priority   (ořez 0..1)
+  náklon bere křidélka (max. z L a R), model bez křidélek směrovku
+
+náklon (křidélka):
+  knipl vychýlený (≥ 5 %):  cíl = aktuální náklon (stabilizace s pilotem nebojuje)
+  po puštění:               cíl se lineárně vrací k referenci za return_time
+  correction = k * (Gain * (cíl - roll) / 15° - Kd * roll_rate / 250 °/s) * 100 %
+
+sklon (výškovka) - úhel se nedrží (nebojovat s trimem rychlosti větroně):
+  meze = reference ± pitch_limit (horní mez navíc nejvýš reference + offset
+         výškového stropu)
+  chyba = vzdálenost za mezí (uvnitř mezí 0)
+  correction = Gain * chyba / 15° * 100 %  -  k * Kd * pitch_rate / 250 °/s * 100 %
+  (meze a výškový strop prioritou pilota oslabené nejsou)
+
+směrovka:
+  Vyrovnání: pilot (model bez křidélek: + k * gain_roll_to_rudder * chyba náklonu)
+  Vyrovnání + směr:
+    tlumení s washoutem: yaw_rate - dolní propust(yaw_rate, τ 1,5 s)
+      -> ustálené zatáčení se nebrzdí, jen změny
+    correction = -k * Gain_rudder * tlumené_yaw_rate / 50 °/s * 100 %
+    + držení směru (viz níže): Gain_rudder * odchylka / 15° * 100 %
+```
+
+**Držení směru** (Vyrovnání + směr): směr je integrál rychlosti změny
+kurzu z gyra, `ψ' = (q·sin φ + r·cos φ) / cos θ`, s nulou gyra ze
+selfchecku. Kompas se nepoužívá (je jen telemetrie). Drží se natočení,
+ne trať (vítr model unáší) a drift gyra se neopravuje. Držení se zapne,
+když jsou křidélka i směrovka 0,5 s v neutrálu (< 5 %), náklon je do 5°
+od reference a doběhl návrat; cílem je směr v tom okamžiku. Pohyb
+kniplu ho vypne (cíl se posouvá s modelem). Oprava je kombinovaná:
+směrovka úměrně odchylce, od odchylky 5° navíc náklon 0,5° na každý
+další stupeň, nejvýš `hdg_max_bank` (0 = jen směrovka; model bez
+křidélek jen směrovkou).
+
 ## Mixování podle režimu
 
-| CH7 režim | Aileron/Elevator korekce | Rudder korekce |
-|---|---|---|
-| Vypnuto | 0 | 0 |
-| Vyrovnání + směr (dřív Plná stabilizace) | ano | ano |
-| Vyrovnání (dřív Výška a náklon) | ano | 0 (passthrough) |
+| Režim | Aileron korekce | Elevator korekce | Rudder korekce |
+|---|---|---|---|
+| Vypnuto | 0 | 0 | 0 (passthrough) |
+| Vyrovnání + směr | náklon s prioritou pilota a návratem, + náklon pro opravu směru | tlumení a meze | tlumení s washoutem + držení směru |
+| Vyrovnání | náklon s prioritou pilota a návratem | tlumení a meze | 0 (bez křidélek: srovnání náklonu směrovkou) |
+| Záchrana (CH8) | drží referenci | drží referenci + `failsafe_pitch` | tlumení vybočení |
 
-**CH8 (Záchrana, dřív nouzová stabilizace)**: dočasně Gain 100 % na všech osách
-(aileron, elevator, rudder) bez omezení Max. korekcí, přepíše aktuální
-CH7 režim po dobu aktivace.
+**CH8 (Záchrana)**, od FW 1.3.5: ignoruje všechny povely pilota kromě
+CH8 – kniply na vlastní neutrály, **plyn −100 (motor vypnutý)**, Gain
+100 % na všech osách bez omezení Max. korekcí, bez priority pilota.
+Drží náklon na referenci a sklon na referenci + `failsafe_pitch`
+(výchozí −3°), aby model s vypnutým motorem klouzal. Přepíše aktuální
+CH7 režim po dobu aktivace. Do FW 1.3.4 kniply pilota i motor fungovaly.
 
 ## Ztráta signálu a failsafe stavový automat
 
@@ -102,7 +151,8 @@ CH7 režim po dobu aktivace.
 NORMAL --(ztráta rámců přijímače [CRSF nebo SBUS] > timeout)--> NO_LINK_STAB
 NO_LINK_STAB (vždy):
   kniply pilota = vlastní neutrály (kalibrace gimbalů, bez nich 0 %)
-  CH7/CH8 ignorovány, režim = MODE_FULL
+  CH7/CH8 ignorovány, režim = MODE_FULL jako automatická stabilizace
+  (drží náklon i sklon, bez priority pilota a bez držení směru)
   gain = max(gain, 30 %)  [fs_gain_floor a kalibrace akcelerometru]
   throttle = -100 (motor vypnut), stav ARM se drží
   [failsafe zapnutý a selfcheck platný] --> FAILSAFE_GLIDE

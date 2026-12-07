@@ -280,6 +280,19 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["landDetected"] = t.landDetected;
     doc["landStillMs"] = t.landStillMs;
     doc["landProof"] = t.landProof;
+    {
+        JsonObject st = doc["stab"].to<JsonObject>();
+        st["active"] = t.stabActive;
+        st["kRoll"] = t.stabKRoll;
+        st["kPitch"] = t.stabKPitch;
+        st["kYaw"] = t.stabKYaw;
+        st["corrRoll"] = t.stabCorrRoll;
+        st["corrPitch"] = t.stabCorrPitch;
+        st["corrRud"] = t.stabCorrRud;
+        st["rollTarget"] = t.stabRollTargetDeg;
+        st["hdgHold"] = t.stabHdgHold;
+        st["hdgErr"] = t.stabHdgErrDeg;
+    }
     doc["selfcheckPhase"] = t.selfcheckPhase;
     doc["selfcheckValid"] = t.selfcheckValid;
     doc["selfcheckErr"] = t.selfcheckErr;

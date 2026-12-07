@@ -5,7 +5,7 @@
 | Kanál | Funkce |
 |---|---|
 | **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Vyrovnání + směr*, +100 *Vyrovnání* (lze přeřadit v Konfiguraci; do FW 1.3.2 se jmenovaly *Plná stabilizace* a *Výška a náklon*) |
-| **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7 nejtvrdší stabilizací, např. z vývrtky (zatím kniply pilota fungují dál) |
+| **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7: kniply ignoruje, **motor vypne**, nejtvrdší stabilizací srovná model a nechá ho klouzat (od FW 1.3.5) |
 | **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu, v DISARM) |
 | **CH5** (2 polohy) | **ARM / DISARM** motoru (od FW 1.3.0, kanál lze změnit v Konfiguraci) |
 
@@ -34,15 +34,63 @@ Telemetrie FM ve vysílači: `NO SC` (chybí kalibrace, nejde ARM),
 v DISARM stejně s `DIS` místo `ARM` (`DIS STAB` …, od FW 1.3.4, dřív jen `DISARM`), dále
 `NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`.
 
-| Režim | Křidélka + výškovka | Směrovka |
-|---|---|---|
-| Vypnuto | pilot (beze změny) | pilot |
-| Vyrovnání + směr | pilot + korekce | pilot + tlumení vybočení (držení směru zatím ne) |
-| Vyrovnání | pilot + korekce | pilot |
+## Co dělají režimy (od FW 1.3.5)
 
-Korekce se **přičítá** k povelu pilota. Pilot ji výchylkou páky
-přetlačí, ale při velké korekci mu nemusí zbýt rozsah (proto existuje
-*Max. korekce*). Výsledek je omezený naučenými koncovými výchylkami.
+**Netestováno v letu** – chování režimů z FW 1.3.5 je zatím ověřené
+jen na zemi.
+
+| Režim | Křidélka | Výškovka | Směrovka | Motor |
+|---|---|---|---|---|
+| Vypnuto | pilot | pilot | pilot | pilot |
+| Vyrovnání | pilot + srovnání náklonu | pilot + tlumení poryvů, hlídá mez sklonu | pilot | pilot |
+| Vyrovnání + směr | jako Vyrovnání + mírný náklon pro opravu směru | jako Vyrovnání | pilot + tlumení vybočení + držení směru | pilot |
+| Záchrana (CH8) | drží vodorovnou polohu | drží příď mírně dolů (klouzání) | tlumení vybočení | **vypnutý** |
+
+Korekce se **přičítá** k povelu pilota a výsledek je omezený naučenými
+koncovými výchylkami.
+
+### Vyrovnání a Vyrovnání + směr
+
+- **Priorita pilota** – čím víc pohnete kniplem, tím méně stabilizace
+  na dané ose zasahuje. Ve výchozím nastavení (50 %) při výchylce
+  o polovinu rozsahu stabilizace nezasahuje vůbec, při čtvrtině
+  polovičně. Pilot tak se stabilizací nebojuje.
+- **Plynulý návrat** – dokud držíte křidélka, stabilizace nechá model
+  v náklonu, do kterého jste ho dali. Po puštění kniplu ho plynule
+  srovná do vodorovné polohy (výchozí za 3 s).
+- **Výškovka úhel sklonu nedrží**, aby nebojovala s trimem rychlosti
+  (hlavně u větroně). Jen tlumí poryvy (parametr *Kd*) a když model
+  přejde mez sklonu (výchozí ±30°), vrací ho zpět. Mez platí i při
+  vychýleném kniplu.
+- Model bez křidélek srovnává náklon ve Vyrovnání směrovkou.
+
+### Vyrovnání + směr: držení směru
+
+Když jsou křidélka i směrovka v neutrálu a model se srovnal, modul si
+zapamatuje směr a drží ho. Malou odchylku opravuje směrovkou, větší
+i mírným náklonem (výchozí nejvýš 10°). Když zatáčíte, cíl se posouvá
+s modelem. Směr se počítá z gyra (kompas ne), drží se **natočení
+modelu, ne trať** – vítr model unáší a za delší dobu se směr může
+mírně posunout. Směrovka tlumí jen změny otáčení, ustálenou zatáčku
+nebrzdí.
+
+### Záchrana (CH8)
+
+Pro situaci, kdy pilot ztratí kontrolu nad modelem (orientace, vývrtka).
+Záchrana ignoruje kniply (bere vlastní neutrály z kalibrace gimbalů),
+**vždy vypne motor**, stabilizuje naplno a drží model vodorovně s přídí
+mírně dolů, aby klouzal (stejný úhel jako řízený sestup ve failsafe,
+výchozí −3°). Po přepnutí CH8 zpět dostane pilot řízení i plyn hned.
+
+Motor se v Záchraně vypíná záměrně, i za cenu ztráty modelu: model
+s motorem nesmí sám letět dál mezi lidi, do zástavby nebo nad letiště.
+
+<img src="img/stabilizace-rezimy.png" alt="Chování režimů" width="260">
+
+Na záložce **Monitor** v bloku *Stabilizace živě* je vidět prioritu
+pilota, korekce a jestli se drží směr – hodí se pro kontrolu na zemi.
+
+<img src="img/monitor-stabilizace.png" alt="Stabilizace živě" width="260">
 
 ## Co znamenají gainy
 
@@ -72,6 +120,8 @@ není, srovnání je jen orientační.
 - **Max. korekce** – o kolik nejvýš smí stabilizace posunout kormidlo
   proti kniplu (výchozí 100 % = bez omezení). Záchrana CH8 omezení
   ignoruje.
+- **Chování režimů** (blok na stejné záložce) – priorita pilota, doba
+  návratu, mez sklonu a největší náklon pro opravu směru, viz výše.
 - **Model má ailerony** – vypnout u modelů jen se směrovkou a výškovkou.
   Náklon se pak vyrovnává směrovkou přes *Gain roll→rudder*.
 
@@ -80,7 +130,9 @@ není, srovnání je jen orientační.
 V bloku **Reakce kanálů** se pro každé servo nastavuje inverze korekce.
 Špatný směr znamená, že stabilizace náklon místo vyrovnání zhorší.
 
-Kontrola na zemi (režim *Vyrovnání + směr*, bez vrtule):
+Kontrola na zemi (bez vrtule, přepínač **CH8 Záchrana nahoře** – drží
+náklon i sklon naplno; ve Vyrovnání výškovka úhel sklonu nedrží, takže
+by se zvednutí přídě skoro neprojevilo):
 
 1. Nakloňte model doprava (pravé křídlo dolů) → pravé křidélko musí jít
    **dolů**, levé **nahoru** (vyrovnávají náklon).
@@ -95,7 +147,7 @@ Když jde výchylka opačně, zapněte inverzi pro dané servo a uložte.
 ## Ladění v letu
 
 1. Začněte s výchozími 40 % a ve vzduchu přepínejte mezi *Vypnuto*
-   a *Vyrovnání + směr*.
+   a *Vyrovnání*, *Vyrovnání + směr* zkoušejte až potom.
 2. Když model po vyrušení kmitá (rychlé houpání), gain snižte. Když je
    líný a nevyrovnává, zvyšte.
 3. Postupujte po malých krocích (5–10 %) a změny dělejte na zemi.
