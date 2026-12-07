@@ -100,13 +100,13 @@ function draw(v) {
     USE.forEach((u, i) => headerRow(chY(i), `CH${i + 1} ${u}`, i === 4));
     txt(338, 470, 'S + −', { fill: '#cfe0ff', size: 11, anchor: 'middle' });
     add(`<rect x="380" y="520" width="60" height="60" rx="4" fill="#111"/>`);
-    const mPad = { '4V5': [485, 330], 'G': [485, 360], 'Tx1': [485, 480], 'Rx1': [485, 510], 'Vbat': [485, 600] };
+    const mPad = { '5V': [485, 330], 'G': [485, 360], 'Tx1': [485, 480], 'Rx1': [485, 510], 'Vbat': [485, 600] };
     Object.entries(mPad).forEach(([n, [x, y]]) => { pad(x, y); txt(x - 12, y + 4, n, { anchor: 'end', fill: '#fff', size: 12 }); leftPads.push([x, y]); });
     [0, 1, 3, 5].forEach(i => servo(chY(i)));
     cable([[165, chY(2)], [312, chY(2)]], ESCW);
     [0, 1, 2, 3, 5].forEach(i => connector(chY(i)));
 
-    wire([mPad['4V5'], espPin('5V')], C.v5);
+    wire([mPad['5V'], espPin('5V')], C.v5);
     wire([mPad.G, espPin('GND')], C.gnd);
     wire([mPad.Tx1, espPin('GP2')], C.inp);
     wire([espPin('GP3'), mPad.Rx1], C.out);
@@ -224,7 +224,7 @@ const VARIANTS = [
     title: 'Schéma zapojení – výchozí režim s převodníkem Matek CRSF-PWM-6',
     espUsed: ['5V', 'GND', '3V3', 'GP2', 'GP3', 'GP4', 'GP21', 'GP20', 'GP9', 'GP8'],
     notes: [
-      'Napájení: BEC regulátoru (ESC) dává 5 V do Mateku přes konektor CH3. Ploška 4V5 (= 5V − 0,3 V) napájí modul a z něj přijímač.',
+      'Napájení: 5 V z BEC regulátoru (ESC) přes konektor CH3. Pin 5V je vyvedený ze středních pinů (+) servo konektorů, kam vede kabel z ESC. Ploška 4V5 se nepoužívá (malý proud).',
       'GY-86 se napájí z výstupu 3V3 modulu do pinu 3.3V desky (VCC_IN je volný). FSYNC, INTA a DRDY zůstávají nezapojené.',
       'Výstupy Mateku jako u autora, CH5 záměrně volný. Se SBUS přijímačem se zapojuje jen jeho signál na GP20 (bez telemetrie).',
       'Čárkovaně: ESC s digitálním vstupem (DShot300/600) přímo na GP4 místo CH3 Mateku. Ne obojí najednou. Netestováno.',
