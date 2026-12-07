@@ -30,9 +30,12 @@ const onlyFold = async (p, sel) => {
   }, sel);
   await p.waitForTimeout(400); // doběhne animace šipky u nadpisu bloku
 };
+// Označí blok s prvkem sel pro výřez (clip: '[data-shot]')
+const markCard = (p, sel) => p.evaluate(s => document.querySelector(s).closest('.card').setAttribute('data-shot', ''), sel);
 const openDetails = p => p.evaluate(() => document.querySelectorAll('section#ota details').forEach(d => d.open = true));
 
-// name = soubor, page = stránka UI, scenario = stav modulu (mock.mjs), full = celá délka
+// name = soubor, page = stránka UI, scenario = stav modulu (mock.mjs), clip = výřez prvku.
+// Snímky jsou nejvýš na jednu obrazovku telefonu (ve wiki se nesmí přetékat), delší obsah = výřez.
 const SHOTS = [
   // přehled stránek
   { name: 'stav',                 page: 'status' },
@@ -40,18 +43,18 @@ const SHOTS = [
   { name: 'stav-nekalibrovano',   page: 'status',   scenario: 'uncal' },
   { name: 'stav-chyba-senzoru',   page: 'status',   scenario: 'sensors' },
   { name: 'stav-offline',         page: 'status',   scenario: 'offline' },
-  { name: 'konfigurace',          page: 'channels', full: true, run: p => openFolds(p, 'all') },
-  { name: 'monitor',              page: 'monitor',  full: true },
-  { name: 'stabilizace',          page: 'gains',    full: true },
+  { name: 'konfigurace',          page: 'channels' },
+  { name: 'monitor',              page: 'monitor' },
+  { name: 'stabilizace',          page: 'gains' },
   { name: 'stabilizace-neulozeno', page: 'gains', run: async p => {
       const r = p.locator('input[type=range]').first();
       await r.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
     } },
   { name: 'stabilizace-reakce',   page: 'gains',    run: p => onlyFold(p, '#rev-list') },
-  { name: 'rizeni-vysky',         page: 'altlimit', full: true },
+  { name: 'rizeni-vysky',         page: 'altlimit' },
   { name: 'rizeni-vysky-aktivni', page: 'status',   scenario: 'altlimit' },
-  { name: 'failsafe',             page: 'failsafe', full: true },
-  { name: 'orientace',            page: 'orient',   full: true },
+  { name: 'failsafe',             page: 'failsafe' },
+  { name: 'orientace',            page: 'orient' },
   { name: 'test-serv',            page: 'servotest' },
   // kalibrace - postupy
   { name: 'kalibrace',            page: 'calib' },
@@ -69,8 +72,8 @@ const SHOTS = [
   { name: 'fcinfo-novy-fw',       page: 'ota', scenario: 'fwnew' },
   { name: 'fcinfo-offline',       page: 'ota', scenario: 'offline' },
   { name: 'fcinfo-soubor',        page: 'ota', run: p => onlyFold(p, '#ota-file') },
-  { name: 'fcinfo-https',         page: 'ota', full: true, run: async p => { await onlyFold(p, '#sec-state'); await openDetails(p); } },
-  { name: 'fcinfo-aplikace',      page: 'ota', full: true, run: async p => { await onlyFold(p, '#app-state'); await openDetails(p); } },
+  { name: 'fcinfo-https',         page: 'ota', clip: '[data-shot]', run: async p => { await onlyFold(p, '#sec-state'); await openDetails(p); await markCard(p, '#sec-state'); } },
+  { name: 'fcinfo-aplikace',      page: 'ota', clip: '[data-shot]', run: async p => { await onlyFold(p, '#app-state'); await openDetails(p); await markCard(p, '#app-state'); } },
 ];
 
 const filter = process.argv.slice(2);
@@ -81,7 +84,7 @@ const base = 'http://localhost:' + server.address().port;
 try {
   for (const s of list) {
     const file = path.join(OUT, s.name + '.png');
-    await takeShot({ device: 'a55', dpr: 2, page: s.page, scenario: s.scenario || 'normal', full: !!s.full, run: s.run, file, reset: true }, base);
+    await takeShot({ device: 'a55', dpr: 2, page: s.page, scenario: s.scenario || 'normal', clip: s.clip, run: s.run, file, reset: true }, base);
     console.log(path.relative(process.cwd(), file));
   }
 } finally {

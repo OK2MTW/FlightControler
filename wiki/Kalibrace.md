@@ -10,7 +10,7 @@ ostatního nastavení a přežijí i aktualizaci firmware.
 | Akcelerometr (6 poloh) | jednou, s modulem zabudovaným v modelu | úhly jsou méně přesné, nejde záložka Orientace |
 | Kompas | jednou, volitelně | kurz v telemetrii se neposílá (stabilizace kompas nepoužívá) |
 
-![Kalibrace](img/kalibrace.png)
+<img src="img/kalibrace.png" alt="Kalibrace" width="260">
 
 ## Selfcheck (vyrovnání nulových referencí)
 
@@ -24,7 +24,7 @@ výšku pro výškový strop.
 5. ESC na GP4 s DShotem třikrát pípne, jinak výsledek ukáže LED
    a aplikace.
 
-![Selfcheck běží](img/kalibrace-selfcheck-bezi.png)
+<img src="img/kalibrace-selfcheck-bezi.png" alt="Selfcheck běží" width="260">
 
 ## Kalibrace koncových výchylek gimbalů
 
@@ -40,7 +40,7 @@ pak nikdy nepřekročí výchylku, kterou dáváte sami.
 Během průvodce modul nic neposílá na serva ani ESC, takže pohyb plynové
 páky při kalibraci směrovky nevadí.
 
-![Kalibrace gimbalů](img/kalibrace-gimbal.png)
+<img src="img/kalibrace-gimbal.png" alt="Kalibrace gimbalů" width="260">
 
 ## 6bodová kalibrace akcelerometru
 
@@ -60,7 +60,7 @@ neodpovídá poloze z obrázku.
 
 | Začátek | Krok 3 – příď nahoru |
 |---|---|
-| ![kalibrace accel start](img/kalibrace-accel-start.png) | ![kalibrace accel krok3](img/kalibrace-accel-krok3.png) |
+| <img src="img/kalibrace-accel-start.png" alt="kalibrace accel start" width="260"> | <img src="img/kalibrace-accel-krok3.png" alt="kalibrace accel krok3" width="260"> |
 
 ## Kompas
 
@@ -72,7 +72,7 @@ nepoužívá, je citlivý na rušení od motoru.
 2. Když se neotočí dost, kalibrace se neuloží.
 3. Směr kompasu vůči senzoru zkontrolujte v záložce Orientace.
 
-![Kalibrace kompasu](img/kalibrace-kompas.png)
+<img src="img/kalibrace-kompas.png" alt="Kalibrace kompasu" width="260">
 
 ## Nulování výšky
 
@@ -80,4 +80,4 @@ Zobrazená výška se nuluje při každém zapnutí. Tlačítko ji vynuluje
 kdykoli ručně. Na výškový strop to nemá vliv, ten počítá od reference
 ze selfchecku.
 
-![Nulování výšky](img/kalibrace-vyska.png)
+<img src="img/kalibrace-vyska.png" alt="Nulování výšky" width="260">

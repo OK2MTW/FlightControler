@@ -14,7 +14,7 @@ z mobilu přes WiFi.
 
 | Stav modulu | Nastavení stabilizace | Kalibrace s průvodcem |
 |---|---|---|
-| ![Stav](wiki/img/stav.png) | ![Stabilizace](wiki/img/stabilizace-neulozeno.png) | ![Kalibrace](wiki/img/kalibrace-accel-krok3.png) |
+| <img src="wiki/img/stav.png" alt="Stav" width="260"> | <img src="wiki/img/stabilizace-neulozeno.png" alt="Stabilizace" width="260"> | <img src="wiki/img/kalibrace-accel-krok3.png" alt="Kalibrace" width="260"> |
 
 ## Proč tenhle projekt vznikl
 
@@ -87,6 +87,8 @@ pravidla pro provoz bezpilotních letadel ve své zemi.
 © MyFPV Store ([zdroj](https://www.myfpvstore.com/radios/happymodel-expresslrs-nano-2-4ghz-ep1-rx)),
 © Matek Systems ([zdroj](https://www.mateksys.com/?portfolio=crsf-pwm)),
 zobrazeno přímo z webů výrobců a obchodů.*
+
+<img src="wiki/img/zapojeni.png" alt="Schéma zapojení" width="800">
 
 Zapojení: [wiki – Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni)
 a [docs/pinout.md](docs/pinout.md).

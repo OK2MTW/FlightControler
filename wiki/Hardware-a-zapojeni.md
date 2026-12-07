@@ -20,7 +20,7 @@ a RESET a RGB LED WS2812 na GP10.
 
 <img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-1db1b760eb92cc4cd09a0cb796a246e9.webp" alt="Waveshare ESP32-C3-Zero" width="320">
 
-![Pinout ESP32-C3-Zero](https://docs.waveshare.com/assets/images/ESP32-C3-Zero-Pinout-c3426b401a37b8255c56fe67d09708d6.webp)
+<img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-Pinout-c3426b401a37b8255c56fe67d09708d6.webp" alt="Pinout ESP32-C3-Zero" width="600">
 
 *Foto a pinout: © Waveshare, zobrazeno přímo z
 [dokumentace výrobce](https://docs.waveshare.com/ESP32-C3-Zero).*
@@ -30,7 +30,7 @@ a RESET a RGB LED WS2812 na GP10.
 Převodník CRSF → 6× PWM (25 × 16 mm, 1,3 g). Kromě serv umí měřit
 napětí baterie a posílá ho telemetrií zpět.
 
-![Matek CRSF-PWM-6](https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg)
+<img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" width="320">
 
 *Foto: © Matek Systems, zobrazeno přímo ze
 [stránky výrobce](https://www.mateksys.com/?portfolio=crsf-pwm).*
@@ -59,7 +59,7 @@ používá. Má 4 pájecí plošky: GND, 5V (VCC), TX a RX.
 
 <img src="https://www.myfpvstore.com/wp-content/uploads/2021/12/ep1_rx-connected.jpg" alt="Happymodel EP1 s anténou" width="300">
 
-![Zapojení přijímače Happymodel EP](https://www.expresslrs.org/assets/images/EPWiring.png)
+<img src="https://www.expresslrs.org/assets/images/EPWiring.png" alt="Zapojení přijímače Happymodel EP" width="500">
 
 *Foto: © MyFPV Store ([zdroj](https://www.myfpvstore.com/radios/happymodel-expresslrs-nano-2-4ghz-ep1-rx)),
 schéma: © ExpressLRS ([zdroj](https://www.expresslrs.org/quick-start/receivers/hmep2400/)),
@@ -76,13 +76,11 @@ Zapojení k modulu (TX a RX se kříží):
 
 ## Schéma
 
-```
-RC přijímač  ⇄  UART (CRSF nebo SBUS)  ⇄  ESP32-C3  ⇄  UART (CRSF)  →  Matek CRSF-PWM-6 → serva, ESC
-                                              │
-                                              ├─ I2C → GY-86 (gyro, akcelerometr, kompas, barometr)
-                                              ├─ WiFi → web UI v telefonu (jen na zemi)
-                                              └─ RGB LED → stavová signalizace
-```
+<img src="img/zapojeni.png" alt="Schéma zapojení modulu, přijímače, senzoru GY-86 a převodníku Matek" width="800">
+
+Kreslené schéma výchozího zapojení s převodníkem Matek. Podrobnosti
+k pinům jsou v tabulkách níže. WiFi slouží pro web UI v telefonu (jen na
+zemi) a vestavěná RGB LED ukazuje stav.
 
 ## Piny modulu
 
@@ -107,7 +105,7 @@ RC přijímač  ⇄  UART (CRSF nebo SBUS)  ⇄  ESP32-C3  ⇄  UART (CRSF)  →
 
 | GY-86 | Modul |
 |---|---|
-| VCC | 3V3 |
+| VCC_IN | 3V3 |
 | GND | GND |
 | SDA | GP8 |
 | SCL | GP9 |

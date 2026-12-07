@@ -70,6 +70,21 @@ node tools\websim\wiki-shots.mjs kalibrace ota   # jen snímky, jejichž jméno 
   ([build.md](build.md#wiki)).
 - Spouštět přímo přes `node` nebo `& .\tools\websim.ps1` – přes
   `powershell -File` se pole `-ShotArgs` předá špatně.
+- **Velikost ve wiki:** snímek je nejvýš jedna obrazovka telefonu
+  (768 × 1664 px). Delší obsah se nesnímá celý, ale jako výřez bloku
+  (`clip` v `SHOTS`, např. návod na certifikát). Ve stránkách se vkládá
+  `<img src="img/x.png" alt="…" width="260">`, aby obrázek nezabral
+  víc než asi 80 % výšky obrazovky.
+
+### Schéma zapojení
+
+```powershell
+node tools\websim\zapojeni.mjs   # wiki/img/zapojeni.svg + .png
+```
+
+Vlastní kresba modulů a vodičů (ne fotky výrobců, proto je pod licencí
+projektu). Rozmístění a trasy vodičů jsou v souřadnicích přímo ve
+skriptu.
 
 ## Údržba
 

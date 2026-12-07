@@ -20,7 +20,7 @@ Aplikace nabízí jen verzi **novější** než ta v modulu.
 
 | Nový FW připravený v telefonu | Bez spojení s modulem |
 |---|---|
-| ![fcinfo novy fw](img/fcinfo-novy-fw.png) | ![fcinfo offline](img/fcinfo-offline.png) |
+| <img src="img/fcinfo-novy-fw.png" alt="fcinfo novy fw" width="260"> | <img src="img/fcinfo-offline.png" alt="fcinfo offline" width="260"> |
 
 Vydané verze: <https://github.com/OK2MTW/FlightControler-firmware/releases>.
 
@@ -30,7 +30,7 @@ FC Info → *Aktualizace firmware ze souboru* → vybrat
 `FlightControler-<verze>.bin` → *Nahrát a flashnout*. Soubor
 `.merged.bin` je jen pro USB, modul ho odmítne.
 
-![Aktualizace ze souboru](img/fcinfo-soubor.png)
+<img src="img/fcinfo-soubor.png" alt="Aktualizace ze souboru" width="260">
 
 Když nahrávání odmítne kvůli paměti (méně než 30 kB volné RAM), zavřete
 ostatní okna s aplikací (každé HTTPS spojení zabírá paměť).

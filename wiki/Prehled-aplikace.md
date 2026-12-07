@@ -16,14 +16,14 @@ vypněte.
 
 | Normální stav | Ztráta signálu (failsafe) | Nekalibrovaný modul |
 |---|---|---|
-| ![stav](img/stav.png) | ![stav failsafe](img/stav-failsafe.png) | ![stav nekalibrovano](img/stav-nekalibrovano.png) |
+| <img src="img/stav.png" alt="stav" width="260"> | <img src="img/stav-failsafe.png" alt="stav failsafe" width="260"> | <img src="img/stav-nekalibrovano.png" alt="stav nekalibrovano" width="260"> |
 
 Když telefon ztratí spojení s modulem, záhlaví zčervená a ovládání se
 zablokuje, aby nešlo uložit nastavení „naslepo“:
 
 | Chyba senzorů | Modul nedostupný |
 |---|---|
-| ![stav chyba senzoru](img/stav-chyba-senzoru.png) | ![stav offline](img/stav-offline.png) |
+| <img src="img/stav-chyba-senzoru.png" alt="stav chyba senzoru" width="260"> | <img src="img/stav-offline.png" alt="stav offline" width="260"> |
 
 ## Konfigurace
 
@@ -38,14 +38,14 @@ zablokuje, aby nešlo uložit nastavení „naslepo“:
 - **Režim CH7:** který režim je na které poloze přepínače.
 - **Koncové výchylky** (vyplní kalibrace gimbalů) a **měření baterie**.
 
-![Konfigurace](img/konfigurace.png)
+<img src="img/konfigurace.png" alt="Konfigurace" width="260">
 
 ## Monitor
 
 Živé hodnoty všech kanálů z přijímače (před úpravou stabilizací),
 s popisky podle mapování. Hodí se ke kontrole, že kanály sedí.
 
-![Monitor](img/monitor.png)
+<img src="img/monitor.png" alt="Monitor" width="260">
 
 ## Stabilizace
 
@@ -54,7 +54,7 @@ každé servo. Podrobně v [Stabilizace a režimy](Stabilizace-a-rezimy).
 
 | Gainy | Neuložená změna | Reakce kanálů (reverz) |
 |---|---|---|
-| ![stabilizace](img/stabilizace.png) | ![stabilizace neulozeno](img/stabilizace-neulozeno.png) | ![stabilizace reakce](img/stabilizace-reakce.png) |
+| <img src="img/stabilizace.png" alt="stabilizace" width="260"> | <img src="img/stabilizace-neulozeno.png" alt="stabilizace neulozeno" width="260"> | <img src="img/stabilizace-reakce.png" alt="stabilizace reakce" width="260"> |
 
 Po změně se dole objeví lišta **Uložit**. Do uložení se nic nemění.
 
@@ -74,7 +74,7 @@ viz [Kalibrace](Kalibrace).
 v aplikaci naklání stejně jako ve skutečnosti, a k nastavení natočení
 kompasu vůči akcelerometru. Zobrazí se až po kalibraci akcelerometru.
 
-![Orientace](img/orientace.png)
+<img src="img/orientace.png" alt="Orientace" width="260">
 
 ## Test serv
 
@@ -82,7 +82,7 @@ Jen na zemi. Po zapnutí přepínače **Aktivní** posuvníky přímo ovládají
 křidélka, výškovku a směrovku (obchází vysílač i stabilizaci). Plynu se
 test nikdy nedotkne. Odchodem ze záložky se test sám vypne.
 
-![Test serv](img/test-serv.png)
+<img src="img/test-serv.png" alt="Test serv" width="260">
 
 ## FC Info
 
@@ -90,4 +90,4 @@ Aktualizace firmware (z GitHubu a ze souboru), certifikát pro HTTPS
 a instalace aplikace. Viz [Aktualizace firmware](Aktualizace-firmware)
 a [První spuštění](Prvni-spusteni).
 
-![FC Info](img/fcinfo.png)
+<img src="img/fcinfo.png" alt="FC Info" width="260">

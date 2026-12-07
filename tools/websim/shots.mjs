@@ -56,7 +56,8 @@ function fileName(o) {
   return path.join(OUT, o.device, parts.join('-') + '.png');
 }
 
-// Jeden snímek. o = {device, page, scenario, landscape, https, full, state, run, file?, dpr?}
+// Jeden snímek. o = {device, page, scenario, landscape, https, full, state, run, file?, dpr?, clip?}
+// clip = selektor prvku, snímek jen jeho výřezu
 // file = vlastní cesta výstupu (wiki-shots.mjs), dpr = jiný poměr pixelů (menší soubory)
 export async function takeShot(o, baseUrl) {
   const d = DEVICES[o.device];
@@ -79,7 +80,11 @@ export async function takeShot(o, baseUrl) {
     if (o.run) await o.run(page);
     const file = o.file || fileName(o);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    await page.screenshot({ path: file, fullPage: !!o.full });
+    if (o.clip) {
+      // výřez jednoho prvku (souřadnice celé stránky, lepivá lišta zůstane nahoře)
+      const r = await page.evaluate(sel => { const b = document.querySelector(sel).getBoundingClientRect(); return { x: 0, y: b.top + scrollY - 6, width: innerWidth, height: b.height + 12 }; }, o.clip);
+      await page.screenshot({ path: file, fullPage: true, clip: r });
+    } else await page.screenshot({ path: file, fullPage: !!o.full });
     return file;
   } finally {
     await ctx.close();

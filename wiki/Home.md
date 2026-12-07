@@ -4,7 +4,7 @@ Vlastní stabilizátor letu pro RC letadla z levných modulů (ESP32-C3 +
 GY-86), napsaný vibecodingem s pomocí AI. Tahle wiki provede stavbou,
 nastavením a ovládáním.
 
-![Stav modulu v aplikaci](img/stav.png)
+<img src="img/stav.png" alt="Stav modulu v aplikaci" width="260">
 
 > **Zatím nelétalo.** Všechno je ověřené na stole se skutečným
 > hardwarem, ale ne ve vzduchu. Před prvním letem projděte stránku

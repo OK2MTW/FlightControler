@@ -7,7 +7,7 @@
 #
 # Zdroj wiki je v hlavnim repozitari (wiki/), GitHub wiki je samostatne
 # git repo (<repo>.wiki.git). Obrazky zustavaji v hlavnim repu
-# (wiki/img/), odkazy img/x.png se pri kopirovani prepisou na plnou
+# (wiki/img/), odkazy img/x.png (i <img src="img/...">) se pri kopirovani prepisou na plnou
 # adresu souboru v hlavnim repu - funguje jen u verejneho repozitare.
 #
 # Wiki repo vznikne az po zapnuti wiki v nastaveni repozitare a vytvoreni
@@ -36,6 +36,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 foreach ($f in Get-ChildItem $src -Filter *.md) {
     $text = [IO.File]::ReadAllText($f.FullName, $utf8)
     $text = $text.Replace("](img/", "](" + $imgBase)
+    $text = $text.Replace('src="img/', 'src="' + $imgBase)
     [IO.File]::WriteAllText((Join-Path $work $f.Name), $text, $utf8)
 }
 

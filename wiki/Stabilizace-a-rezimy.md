@@ -31,7 +31,7 @@ stabilizace použije, ale **při jak velké odchylce dá plnou výchylku**:
 
 Pod každým posuvníkem aplikace píše, co aktuální hodnota znamená.
 
-![Stabilizace](img/stabilizace.png)
+<img src="img/stabilizace.png" alt="Stabilizace" width="260">
 
 Škála odpovídá zvyklostem stabilizačních přijímačů: například u FrSky
 S8R je 100 % tvrdá stabilizace pro záchranu a pro běžné létání se
@@ -63,7 +63,7 @@ Kontrola na zemi (režim *Plná stabilizace*, bez vrtule):
 
 Když jde výchylka opačně, zapněte inverzi pro dané servo a uložte.
 
-![Reakce kanálů](img/stabilizace-reakce.png)
+<img src="img/stabilizace-reakce.png" alt="Reakce kanálů" width="260">
 
 ## Ladění v letu
 

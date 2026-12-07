@@ -20,7 +20,7 @@ převodníku se spoléhat nedá – modul mu posílá rámce dál.
 
 | Nastavení | Stav při failsafe |
 |---|---|
-| ![failsafe](img/failsafe.png) | ![stav failsafe](img/stav-failsafe.png) |
+| <img src="img/failsafe.png" alt="failsafe" width="260"> | <img src="img/stav-failsafe.png" alt="stav failsafe" width="260"> |
 
 Modul pozná ztrátu signálu podle toho, že přestanou chodit rámce
 (CRSF), nebo podle příznaku failsafe v rámci (SBUS). **Ověřte to na
@@ -43,7 +43,7 @@ měřená barometrem od reference ze selfchecku.
 
 | Nastavení | Stav při aktivním stropu |
 |---|---|
-| ![rizeni vysky](img/rizeni-vysky.png) | ![rizeni vysky aktivni](img/rizeni-vysky-aktivni.png) |
+| <img src="img/rizeni-vysky.png" alt="rizeni vysky" width="260"> | <img src="img/rizeni-vysky-aktivni.png" alt="rizeni vysky aktivni" width="260"> |
 
 Poloměr kroužení (~40 m) je jen orientační – bez GPS ho modul neumí
 změřit, záleží na rychlosti a modelu. Ověřte ho v letu.
