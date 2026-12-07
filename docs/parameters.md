@@ -81,7 +81,7 @@ tabulka níže.
 ## Pilotované režimy (od FW 1.3.5) – viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu)
 
 První čtyři platí pro Vyrovnání a Vyrovnání + směr, ne pro Záchranu
-a ztrátu signálu; `rescue_pitch` jen pro Záchranu. Ukládají se za `magic` (rozšíření bloku), takže se po
+a ztrátu signálu; `rescue_pitch` a `rescue_throttle` jen pro Záchranu. Ukládají se za `magic` (rozšíření bloku), takže se po
 aktualizaci z 1.3.x nastavení nemaže.
 
 | Parametr (klíč API) | Popis | Výchozí | Min | Max | Jednotka |
@@ -90,7 +90,8 @@ aktualizaci z 1.3.x nastavení nemaže.
 | return_time | po puštění kniplu se cílový náklon vrátí k vodorovné poloze za tuto dobu | 3 | 0,5 | 10 | s |
 | pitch_limit | mez sklonu od reference; výškovka úhel nedrží, jen tlumí (Kd) a za mezí vrací | 30 | 10 | 60 | ° |
 | hdg_max_bank | Vyrovnání + směr: největší náklon pro opravu směru, 0 = jen směrovka | 10 | 0 | 15 | ° |
-| rescue_pitch | Záchrana (CH8): cílový sklon přídě od reference, motor je vypnutý a model klouže (od FW 1.3.6) | −3 | −15 | 0 | ° |
+| rescue_pitch | Záchrana (CH8): cílový sklon přídě od reference, model klouže (od FW 1.3.6) | −3 | −15 | 0 | ° |
+| rescue_throttle | Záchrana (CH8): nejvyšší výkon motoru po srovnání modelu (do srovnání vypnutý), plyn určuje pilot; 0 = vždy vypnutý (od FW 1.3.7) | 40 | 0 | 100 | % výkonu |
 
 Pevné konstanty (`stabilizer.cpp`): knipl „puštěný“ pod 5 %, držení
 směru se zapne po 0,5 s v neutrálu a náklonu do 5°, plná směrovka při

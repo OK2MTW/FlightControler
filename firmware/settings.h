@@ -12,7 +12,8 @@
 //   MODE_ALT_BANK "Vyrovnání"         ARM STAB (priorita pilota, návrat,
 //                                      sklon jen tlumení a meze)
 //   CH8           "Záchrana"          ARM RESCUE (MODE_FULL s plnými gainy,
-//                                      kniply na neutrály, motor vypnutý)
+//                                      kniply na neutrály, motor vypnutý do
+//                                      srovnání, pak do rescue_throttle)
 enum FlightMode : uint8_t {
     MODE_OFF      = 0,   // Vypnuto - čistý passthrough
     MODE_FULL     = 1,   // Vyrovnání + směr (aileron+elevator+rudder)
@@ -239,6 +240,13 @@ struct Settings {
     // Záchrana (CH8): cílový sklon přídě [°] od reference. Motor je vypnutý,
     // model musí klouzat - mírně dolů, aby neztratil rychlost a vztlak.
     float rescuePitchDeg = -3.0f;
+
+    // --- od FW 1.3.7 ---
+    // Záchrana (CH8, spojení funguje): nejvyšší výkon motoru [% výkonu
+    // 0..100]. Dokud se model srovnává, motor je vypnutý; po srovnání jede
+    // podle plynu pilota, nejvýš do této meze. 0 = motor vypnutý celou dobu.
+    // Při ztrátě signálu je motor vypnutý vždy (nezávisle na této mezi).
+    float rescueThrottleMaxPct = 40.0f;
 };
 
 // Délka bloku nastavení FW 1.3.0-1.3.1 (konec = pole magic).

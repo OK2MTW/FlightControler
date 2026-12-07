@@ -722,6 +722,7 @@ static void rtTaskFunc(void *) {
         snap.stabRollTargetDeg = stabDebug.rollTargetDeg;
         snap.stabHdgHold = stabDebug.hdgHold;
         snap.stabHdgErrDeg = stabDebug.hdgErrDeg;
+        snap.stabRescueMotorOn = stabDebug.rescueMotorOn;
         snap.loopCount = loopCount;
         snap.lastLoopDurationUs = micros() - loopStartUs;
         snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();

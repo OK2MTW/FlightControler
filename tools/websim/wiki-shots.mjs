@@ -32,6 +32,16 @@ const onlyFold = async (p, sel) => {
 };
 // Označí blok s prvkem sel pro výřez (clip: '[data-shot]')
 const markCard = (p, sel) => p.evaluate(s => document.querySelector(s).closest('.card').setAttribute('data-shot', ''), sel);
+// Blok Chování režimů: nechá vidět jen vybrané posuvníky (indexy .srow) a případně závěrečnou nápovědu
+const modesPart = async (p, keep, hint) => {
+  await onlyFold(p, '#modes-list');
+  await p.evaluate(([k, h]) => {
+    const card = document.querySelector('#modes-list').closest('.card');
+    document.querySelectorAll('#modes-list .srow').forEach((r, i) => { r.style.display = k.includes(i) ? '' : 'none'; });
+    card.querySelector(':scope > .hint').style.display = h ? '' : 'none';
+    card.setAttribute('data-shot', '');
+  }, [keep, hint]);
+};
 const openDetails = p => p.evaluate(() => document.querySelectorAll('section#ota details').forEach(d => d.open = true));
 
 // name = soubor, page = stránka UI, scenario = stav modulu (mock.mjs), clip = výřez prvku.
@@ -52,7 +62,9 @@ const SHOTS = [
       await r.focus(); for (let i = 0; i < 5; i++) await p.keyboard.press('ArrowRight'); await p.waitForTimeout(300);
     } },
   { name: 'stabilizace-reakce',   page: 'gains',    run: p => onlyFold(p, '#rev-list') },
-  { name: 'stabilizace-rezimy',   page: 'gains',    run: p => onlyFold(p, '#modes-list') },
+  // blok Chování režimů je delší než obrazovka - dva výřezy (pilotované režimy / Záchrana)
+  { name: 'stabilizace-rezimy',   page: 'gains', clip: '[data-shot]', run: p => modesPart(p, [0, 1, 2, 3], false) },
+  { name: 'stabilizace-zachrana', page: 'gains', clip: '[data-shot]', run: p => modesPart(p, [4, 5], true) },
   { name: 'monitor-stabilizace',  page: 'monitor',  clip: '[data-shot]', run: p => markCard(p, '#mon-stab') },
   { name: 'rizeni-vysky',         page: 'altlimit' },
   { name: 'rizeni-vysky-aktivni', page: 'status',   scenario: 'altlimit' },

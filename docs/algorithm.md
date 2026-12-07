@@ -139,13 +139,31 @@ křidélek jen směrovkou).
 | Záchrana (CH8) | drží referenci | drží referenci + `rescue_pitch` | tlumení vybočení |
 
 **CH8 (Záchrana)**, od FW 1.3.5: ignoruje všechny povely pilota kromě
-CH8 – kniply na vlastní neutrály, **plyn −100 (motor vypnutý)**, Gain
+CH8 a plynu – kniply na vlastní neutrály, motor viz níže, Gain
 100 % na všech osách bez omezení Max. korekcí, bez priority pilota.
 Drží náklon na referenci a sklon na referenci + `rescue_pitch`
 (výchozí −3°, od FW 1.3.6 samostatné nastavení; v 1.3.5 se bral
 `failsafe_pitch`), aby model s vypnutým motorem klouzal a neztratil
 rychlost a vztlak. Přepíše aktuální
 CH7 režim po dobu aktivace. Do FW 1.3.4 kniply pilota i motor fungovaly.
+
+**Motor v Záchraně** (od FW 1.3.7; v 1.3.5–1.3.6 vždy vypnutý). Záchrana
+předpokládá funkční spojení – pilot ji může kdykoli ukončit (při ztrátě
+signálu je motor vypnutý vždy). Modul plyn nikdy nepřidává, jen omezuje:
+
+```
+při zapnutí Záchrany: motor vypnutý (plyn -100)
+model se vymkl (kdykoli):  |roll - ref| > 30°  nebo  |pitch - ref| > pitch_limit
+                           nebo rotace kterékoli osy > 60 °/s  nebo  IMU chyba
+  -> motor vypnutý (jako volnoběh při vybírání vývrtky, nezrychlovat
+     ve střemhlavém letu)
+srovnáno 1 s:  |roll - ref| < 10°, |pitch - cíl Záchrany| < 15°, rotace < 20 °/s
+  -> plyn = min(plyn pilota, rescue_throttle)   (rescue_throttle 0 = vždy vypnutý)
+```
+
+Zdroje k volnoběhu při vybírání vývrtky (postup PARE):
+[Boldmethod](https://www.boldmethod.com/learn-to-fly/maneuvers/four-steps-spin-recovery/),
+[SKYbrary](https://skybrary.aero/articles/spin-recovery).
 
 ## Ztráta signálu a failsafe stavový automat
 

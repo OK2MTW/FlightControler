@@ -217,7 +217,7 @@
 <section id="gains">
   <div class="card fold open"><h2>Stabilizace</h2><div id="gains-list"></div></div>
   <div class="card fold"><h2>Chování režimů</h2><div id="modes-list"></div>
-    <div class="hint">Netestováno v letu. Priorita, návrat, mez sklonu a držení směru platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují, motor vypnou a drží náklon i sklon.</div>
+    <div class="hint">Netestováno v letu. Priorita, návrat, mez sklonu a držení směru platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují a drží náklon i sklon. Při ztrátě signálu je motor vždy vypnutý, v Záchraně do srovnání modelu.</div>
   </div>
   <div class="card fold"><h2>Reakce kanálů</h2><div id="rev-list"></div></div>
 </section>
@@ -588,8 +588,12 @@ function hintPriority(p){
 function hintReturn(t){ return 'Po puštění kniplu se model srovná do vodorovné polohy za '+fmtNum(t)+' s.'; }
 function hintPitchLimit(d){ return 'Výškovka úhel sklonu nedrží (nebojuje s trimem), jen tlumí poryvy. Za '+fmtNum(d)+'° nahoru nebo dolů model vrací.'; }
 function hintRescuePitch(d){
-  if(!(d<0)) return 'Záchrana drží model vodorovně. S vypnutým motorem hrozí ztráta rychlosti a vztlaku!';
-  return 'Záchrana (motor vypnutý) drží příď '+fmtNum(-d)+'° dolů, aby model klouzal a neztratil rychlost.';
+  if(!(d<0)) return 'Záchrana drží model vodorovně. Bez motoru (při srovnávání vypnutý) hrozí ztráta rychlosti a vztlaku!';
+  return 'Záchrana drží příď '+fmtNum(-d)+'° dolů, aby model klouzal a neztratil rychlost a vztlak.';
+}
+function hintRescueThr(p){
+  if(!(p>0)) return 'Motor je v Záchraně vypnutý celou dobu.';
+  return 'Dokud se model srovnává, motor je vypnutý. Po srovnání jede podle plynu pilota, nejvýš na '+fmtNum(p)+' % výkonu. Při ztrátě signálu je motor vždy vypnutý.';
 }
 function hintHdgBank(d){
   if(!(d>0)) return 'Směr opravuje jen směrovka.';
@@ -698,7 +702,8 @@ function renderGains(){
     sliderRow('return_time','Návrat do vodorovné polohy',0.5,' s',{hint:hintReturn})+
     sliderRow('pitch_limit','Mez sklonu',1,' °',{hint:hintPitchLimit})+
     sliderRow('hdg_max_bank','Vyrovnání + směr: max. náklon',1,' °',{hint:hintHdgBank})+
-    sliderRow('rescue_pitch','Záchrana: sklon přídě',0.5,' °',{hint:hintRescuePitch});
+    sliderRow('rescue_pitch','Záchrana: sklon přídě',0.5,' °',{hint:hintRescuePitch})+
+    sliderRow('rescue_throttle','Záchrana: max. výkon motoru',5,' %',{hint:hintRescueThr});
   $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+
@@ -855,6 +860,7 @@ function renderMonStab(t){
     '<tr><td>Priorita pilota</td><td>'+pc(st.kRoll)+'</td><td>'+pc(st.kPitch)+'</td><td>'+pc(st.kYaw)+'</td></tr>'+
     '<tr><td>Korekce</td><td>'+cr(st.corrRoll)+'</td><td>'+cr(st.corrPitch)+'</td><td>'+cr(st.corrRud)+'</td></tr></table>'+
     row('Cílový náklon',fmtNum(st.rollTarget)+'°');
+  if(t.flightMode===3) h+=row('Záchrana: motor',st.rescueMotor?('podle plynu, nejvýš '+fmtNum(settings.rescue_throttle||0)+' %'):'vypnutý (model se srovnává)');
   if(t.flightMode===1) h+=row('Držení směru',st.hdgHold?('drží, odchylka '+fmtNum(st.hdgErr)+'°'):'nedrží (kniply nebo náklon)');
   $('#mon-stab').innerHTML=h;
 }

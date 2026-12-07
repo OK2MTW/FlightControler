@@ -64,11 +64,14 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
 - FW 1.3.2 kapacita baterie Mateku se senzorem proudu (zbývající %) –
   bez senzoru ověřeno, se senzorem ne.
 - **FW 1.3.5 – nové chování režimů** (8. 12. 2026, netestováno):
-  Záchrana CH8 ignoruje kniply, vypne motor a drží náklon i sklon
+  Záchrana CH8 ignoruje kniply, motor vypnutý (od 1.3.7 jen do srovnání,
+  pak plyn pilota do 40 %) a drží náklon i sklon
   (příď o `rescue_pitch` dolů, od 1.3.6 samostatné nastavení); priorita pilota a plynulý návrat
   náklonu ve Vyrovnání i Vyrovnání + směr; výškovka v nich jen tlumí
   a hlídá mez sklonu; Vyrovnání + směr drží směr z integrace gyra;
-  Monitor *Stabilizace živě*. Viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu).
+  Monitor *Stabilizace živě*. Na HW (1.3.6) zatím ověřeno: nastavení
+  se aktualizací nesmazalo, nový blok v aplikaci, motor se při ztrátě
+  signálu vypne. Viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu).
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit

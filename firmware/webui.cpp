@@ -292,6 +292,7 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
         st["rollTarget"] = t.stabRollTargetDeg;
         st["hdgHold"] = t.stabHdgHold;
         st["hdgErr"] = t.stabHdgErrDeg;
+        st["rescueMotor"] = t.stabRescueMotorOn;
     }
     doc["selfcheckPhase"] = t.selfcheckPhase;
     doc["selfcheckValid"] = t.selfcheckValid;

@@ -30,6 +30,17 @@ StabilizerDebug stabDebug;
 #define HDG_BANK_PER_DEG               0.5f  // ° naklonu na 1° odchylky nad HDG_BANK_START_DEG
 #define YAW_WASHOUT_TAU_S              1.5f  // tlumic smerovky "zapomene" ustalene zataceni za ~tolik s
 
+// --- Motor v Zachrane (FW 1.3.7) ---
+// Model se "srovnava" (motor vypnuty, jako volnobeh pri vybirani vyvrtky):
+#define RESCUE_UPSET_ROLL_DEG         30.0f  // naklon od reference nad timto
+#define RESCUE_UPSET_RATE_DPS         60.0f  // nebo rotace kterekoli osy nad timto
+//   ... nebo sklon za mezi sklonu (pitch_limit).
+// Srovnano (motor smi podle plynu pilota, do rescue_throttle):
+#define RESCUE_LEVEL_ROLL_DEG         10.0f  // naklon do tohoto
+#define RESCUE_LEVEL_PITCH_DEG        15.0f  // sklon do tohoto od cile Zachrany
+#define RESCUE_LEVEL_RATE_DPS         20.0f  // rotace vsech os pod timto
+#define RESCUE_LEVEL_HOLD_MS          1000   // tak dlouho srovnano, nez se motor povoli
+
 #define RAD2DEG 57.29577951308232f
 #define DEG2RAD 0.017453292519943295f
 
@@ -108,6 +119,11 @@ static bool hdgCalm = false;
 static float yawRateLowPassDps = 0.0f;
 // Predchozi rezim - pri zmene se stav vynuluje
 static int8_t lastPilotMode = -1;
+// Zachrana: motor povolen az po srovnani (zacina se vzdy s vypnutym)
+static bool rescueWasActive = false;
+static bool rescueMotorAllowed = false;
+static bool rescueLevelCalm = false;
+static uint32_t rescueLevelSinceMs = 0;
 
 static void resetPilotState(float yawRateDps) {
     rollStickWasHeld = false;
@@ -410,14 +426,53 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     chOut[s.map.elevator - 1] = clampToEndpoint(outElevator, s, AXIS_ELEVATOR);
     chOut[s.map.rudder - 1]   = clampToEndpoint(outRudder, s, AXIS_RUDDER);
 
-    // --- Throttle: selfcheck > DISARM / ztrata signalu / Zachrana / vyskovy strop (motor vypnut) > pilot ---
+    // --- Throttle: selfcheck > DISARM / ztrata signalu / vyskovy strop (motor vypnut) > Zachrana (omezeni) > pilot ---
     int16_t outThrottle = pilotThrottle;
-    // Ztrata spojeni (s failsafe i bez) a Zachrana -> motor VZDY vypnout,
+    // Ztrata spojeni (s failsafe i bez) -> motor VZDY vypnout,
     // i za cenu ztraty modelu (nesmi letet dal mezi lidi, do zastavby, nad
     // letiste). Spoleh na failsafe Matek prevodniku nefunguje (ESP32 mu
     // posila ramce dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
     if (!linkOk) outThrottle = -100;
-    if (emergency) outThrottle = -100;
+    // Zachrana (CH8, spojeni funguje - pilot ji muze kdykoli ukoncit):
+    // dokud se model srovnava, motor vypnuty (volnobeh jako pri vybirani
+    // vyvrtky, nezrychlovat ve strmhlavem letu). Po srovnani plyn pilota,
+    // nejvys rescue_throttle. Modul plyn nikdy neprida, jen omezi.
+    bool rescueMotorOn = false;
+    if (emergency) {
+        if (!rescueWasActive) {
+            rescueMotorAllowed = false;
+            rescueLevelCalm = false;
+        }
+        float rollDev = fabsf(ahrsState.rollDeg - s.cal.refRollDeg);
+        float pitchDev = fabsf(ahrsState.pitchDeg - (s.cal.refPitchDeg + s.rescuePitchDeg));
+        float maxRate = fmaxf(fabsf(ahrsState.rollRateDps),
+                        fmaxf(fabsf(ahrsState.pitchRateDps), fabsf(ahrsState.yawRateDps)));
+        bool upset = rollDev > RESCUE_UPSET_ROLL_DEG || maxRate > RESCUE_UPSET_RATE_DPS
+                  || fabsf(ahrsState.pitchDeg - s.cal.refPitchDeg) > s.pitchLimitDeg || !imuOk;
+        bool level = rollDev < RESCUE_LEVEL_ROLL_DEG && pitchDev < RESCUE_LEVEL_PITCH_DEG
+                  && maxRate < RESCUE_LEVEL_RATE_DPS;
+        if (upset) {
+            rescueMotorAllowed = false;
+            rescueLevelCalm = false;
+        } else if (!rescueMotorAllowed) {
+            if (!level) {
+                rescueLevelCalm = false;
+            } else if (!rescueLevelCalm) {
+                rescueLevelCalm = true;
+                rescueLevelSinceMs = nowMs;
+            } else if (nowMs - rescueLevelSinceMs >= RESCUE_LEVEL_HOLD_MS) {
+                rescueMotorAllowed = true;
+            }
+        }
+        rescueMotorOn = rescueMotorAllowed && s.rescueThrottleMaxPct > 0.0f;
+        if (!rescueMotorOn) {
+            outThrottle = -100;
+        } else {
+            int16_t cap = enginePercentToStickPercent(s.rescueThrottleMaxPct);
+            if (outThrottle > cap) outThrottle = cap;
+        }
+    }
+    rescueWasActive = emergency;
     // DISARM (arming.h) - plyn -100 do Mateku i na GP4
     if (!armed) outThrottle = -100;
     if (altitudeLimitController.aggressiveActive() && -100 < outThrottle) outThrottle = -100;
@@ -452,4 +507,5 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     stabDebug.rollTargetDeg = rollTargetDeg;
     stabDebug.hdgHold = hdgHold;
     stabDebug.hdgErrDeg = hdgErr;
+    stabDebug.rescueMotorOn = rescueMotorOn;
 }

@@ -11,8 +11,9 @@
 // Priorita (nejvic konzervativni / bezpecny vyhrava, viz docs/algorithm.md):
 //   1. pilotovane rezimy (OFF/FULL/ALT_BANK): priorita pilota, plynuly
 //      navrat naklonu, sklon jen tlumeni a meze, FULL navic drzi smer
-//   1a. CH8 Zachrana: kniply na vlastni neutraly, motor vypnut, plne
-//      gainy, drzi naklon i sklon (pric dolu o rescue_pitch)
+//   1a. CH8 Zachrana: kniply na vlastni neutraly, plne gainy, drzi naklon
+//      i sklon (pric dolu o rescue_pitch); motor vypnuty, dokud se model
+//      srovnava, pak plyn pilota nejvys rescue_throttle (od FW 1.3.7)
 //   1b. ztrata signalu (vzdy, nezavisle na CH7 a nastaveni failsafe):
 //      kniply pilota na vlastni neutraly (kalibrace gimbalu), vynucena
 //      plna stabilizace (MODE_FULL), CH8 se ignoruje, gainy aspon
@@ -47,5 +48,6 @@ struct StabilizerDebug {
     float rollTargetDeg = 0;      // cilovy naklon (navrat, oprava smeru)
     bool hdgHold = false;         // Vyrovnani + smer drzi smer
     float hdgErrDeg = 0;          // odchylka od drzeneho smeru
+    bool rescueMotorOn = false;   // Zachrana: model srovnany, motor smi (do rescue_throttle)
 };
 extern StabilizerDebug stabDebug;

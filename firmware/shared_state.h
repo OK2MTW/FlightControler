@@ -46,6 +46,7 @@ struct TelemetrySnapshot {
     float stabRollTargetDeg = 0;
     bool stabHdgHold = false;
     float stabHdgErrDeg = 0;
+    bool stabRescueMotorOn = false;
     uint32_t loopCount = 0;
     uint32_t lastLoopDurationUs = 0;
     uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase

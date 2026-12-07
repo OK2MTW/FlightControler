@@ -12,8 +12,10 @@ Všechno dělejte **bez vrtule**.
 - [ ] V záložce **Orientace** se destička naklání stejně jako model.
 - [ ] S přepínačem CH8 (Záchrana) nahoře: **směr korekce** na všech
       plochách (návod v [Stabilizace a režimy](Stabilizace-a-rezimy#směr-korekce--zkontrolovat-před-letem)).
-- [ ] Záchrana (CH8) v ARM: **motor se vypne** a kniply nemají vliv;
-      po přepnutí zpět řízení i plyn fungují.
+- [ ] Záchrana (CH8) v ARM s plynem nahoře: model nakloněný → **motor
+      vypnutý**; model vodorovně v klidu → po 1 s motor jen do 40 %
+      výkonu (Monitor → *Stabilizace živě*). Kniply nemají vliv; po
+      přepnutí zpět řízení i plyn fungují.
 - [ ] Režim *Vyrovnání*: s puštěnými kniply srovnává náklon, s plně
       vychýleným kniplem křidélek stabilizace nezasahuje (Monitor →
       *Stabilizace živě*).

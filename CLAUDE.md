@@ -79,10 +79,13 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
   vlastní DNS server. Web UI je jen na `https://192.168.4.1`.
 - **Kompas:** jen telemetrie a informace, stabilizace ani rudder ho
   nepoužívají.
-- **Motor při záchraně a ztrátě signálu vždy vypnout**, i za cenu
-  ztráty modelu (nesmí letět dál mezi lidi, do zástavby, nad letiště;
-  předpisy). Žádný automatický režim nesmí držet plyn. Motor pro
-  záchranu až s GPS navigací (odloženo).
+- **Motor při ztrátě signálu vždy vypnout**, i za cenu ztráty modelu
+  (nesmí letět dál mezi lidi, do zástavby, nad letiště; předpisy).
+  Žádný automatický režim nesmí držet ani přidávat plyn. **Záchrana CH8**
+  (spojení funguje, pilot ji kdykoli ukončí; od FW 1.3.7, rozhodnuto
+  2026-12-08): motor vypnutý, dokud se model srovnává, pak jen plyn
+  pilota omezený `rescue_throttle` (výchozí 40 %, 0 = vždy vypnutý).
+  Motor pro záchranu bez pilota až s GPS navigací (odloženo).
 - **ESC (BLHeli 14):** autorův ESC jede jen PWM. DShot300/600 na GP4
   zůstává ve FW jako netestovaná alternativa pro ESC s DShot (wiki
   „Zapojení bez Mateku“), neodstraňovat.

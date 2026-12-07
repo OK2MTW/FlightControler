@@ -94,10 +94,14 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
     náklon sleduje model, po puštění se za `return_time` vrátí
     k vodorovné poloze. Podrobně [algorithm.md](algorithm.md).
 - **CH8 (2-poloha, -100/+100)** – **Záchrana** (do FW 1.3.2 „nouzová
-  stabilizace“), od FW 1.3.5: ignoruje všechny povely pilota kromě CH8
-  (kniply na vlastní neutrály), **motor vždy vypnutý**, plné gainy
+  stabilizace“), od FW 1.3.5: ignoruje kniply pilota (vlastní
+  neutrály), plné gainy
   a autorita, bez priority pilota, drží náklon i sklon (příď dolů
-  o `rescue_pitch`, výchozí −3°, model klouže a neztratí vztlak). Při aktivaci přepíše aktuální
+  o `rescue_pitch`, výchozí −3°, model klouže a neztratí vztlak).
+  Motor (od FW 1.3.7): vypnutý, dokud se model srovnává, po srovnání
+  podle plynu pilota nejvýš `rescue_throttle` (výchozí 40 %, 0 = vždy
+  vypnutý); spojení funguje, pilot Záchranu kdykoli ukončí. Při ztrátě
+  signálu je motor vypnutý vždy. Při aktivaci přepíše aktuální
   CH7 režim, po deaktivaci návrat k CH7 (motor podle plynu pilota).
 - **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
   pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.

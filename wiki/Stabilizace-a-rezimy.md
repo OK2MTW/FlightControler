@@ -5,7 +5,7 @@
 | Kanál | Funkce |
 |---|---|
 | **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Vyrovnání + směr*, +100 *Vyrovnání* (lze přeřadit v Konfiguraci; do FW 1.3.2 se jmenovaly *Plná stabilizace* a *Výška a náklon*) |
-| **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7: kniply ignoruje, **motor vypne**, nejtvrdší stabilizací srovná model a nechá ho klouzat (od FW 1.3.5) |
+| **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7: kniply ignoruje, nejtvrdší stabilizací srovná model; motor vypnutý, dokud se model srovnává, pak omezený (od FW 1.3.7) |
 | **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu, v DISARM) |
 | **CH5** (2 polohy) | **ARM / DISARM** motoru (od FW 1.3.0, kanál lze změnit v Konfiguraci) |
 
@@ -44,7 +44,7 @@ jen na zemi.
 | Vypnuto | pilot | pilot | pilot | pilot |
 | Vyrovnání | pilot + srovnání náklonu | pilot + tlumení poryvů, hlídá mez sklonu | pilot | pilot |
 | Vyrovnání + směr | jako Vyrovnání + mírný náklon pro opravu směru | jako Vyrovnání | pilot + tlumení vybočení + držení směru | pilot |
-| Záchrana (CH8) | drží vodorovnou polohu | drží příď mírně dolů (klouzání) | tlumení vybočení | **vypnutý** |
+| Záchrana (CH8) | drží vodorovnou polohu | drží příď mírně dolů (klouzání) | tlumení vybočení | **vypnutý**, po srovnání pilot nejvýš 40 % |
 
 Korekce se **přičítá** k povelu pilota a výsledek je omezený naučenými
 koncovými výchylkami.
@@ -78,12 +78,25 @@ nebrzdí.
 
 Pro situaci, kdy pilot ztratí kontrolu nad modelem (orientace, vývrtka).
 Záchrana ignoruje kniply (bere vlastní neutrály z kalibrace gimbalů),
-**vždy vypne motor**, stabilizuje naplno a drží model vodorovně s přídí
-mírně dolů, aby klouzal a neztratil rychlost a vztlak (nastavení
-*Záchrana: sklon přídě*, výchozí −3°). Po přepnutí CH8 zpět dostane pilot řízení i plyn hned.
+stabilizuje naplno a drží model vodorovně s přídí mírně dolů, aby
+klouzal a neztratil rychlost a vztlak (nastavení *Záchrana: sklon
+přídě*, výchozí −3°). Po přepnutí CH8 zpět dostane pilot řízení i plyn
+hned.
 
-Motor se v Záchraně vypíná záměrně, i za cenu ztráty modelu: model
-s motorem nesmí sám letět dál mezi lidi, do zástavby nebo nad letiště.
+**Motor v Záchraně** (od FW 1.3.7):
+
+- Dokud se model srovnává (velký náklon, příď za mezí sklonu, rychlé
+  otáčení), je motor **vypnutý** – jako volnoběh při vybírání vývrtky;
+  motor by zvedal příď a ve střemhlavém letu zbytečně zrychloval.
+- Když je model 1 s srovnaný, jede motor **podle plynu pilota, nejvýš
+  na 40 % výkonu** (nastavení *Záchrana: max. výkon motoru*, 0 % = motor
+  vypnutý celou dobu). Modul plyn nikdy nepřidá, jen ho omezí.
+- Když se model znovu vymkne, motor se zase vypne.
+- Záchrana počítá s funkčním spojením – pilot ji kdykoli ukončí. **Při
+  ztrátě signálu je motor vypnutý vždy**: model s motorem nesmí sám letět
+  dál mezi lidi, do zástavby nebo nad letiště.
+
+<img src="img/stabilizace-zachrana.png" alt="Nastavení Záchrany" width="260">
 
 <img src="img/stabilizace-rezimy.png" alt="Chování režimů" width="260">
 

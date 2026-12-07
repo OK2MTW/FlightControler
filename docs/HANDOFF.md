@@ -106,7 +106,17 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
 2c. **FW 1.3.5 – nové režimy: HOTOVO a vydáno 2026-12-08, čeká na test
    na zemi** (vše v jedné verzi na pokyn uživatele). **FW 1.3.6:** sklon přídě
    v Záchraně je samostatné nastavení `rescue_pitch` (výchozí −3°,
-   −15..0°, přání uživatele – mírné klesání kvůli vztlaku). Nová nastavení `pilot_priority`, `return_time`,
+   −15..0°, přání uživatele – mírné klesání kvůli vztlaku).
+   **Ověřeno uživatelem (FW 1.3.6, 2026-12-08):** nastavení po aktualizaci
+   zůstalo, blok „Chování režimů“ v aplikaci je, při přerušení spojení
+   s vysílačem se motor vypne. Zbývá: CH8 Záchrana v ARM (motor, kniply,
+   výškovka), priorita pilota a držení směru na Monitoru. CH8 v 1.3.6
+   ověřeno (motor vypne, po ukončení zapne).
+   **FW 1.3.7 (rozhodnutí uživatele 2026-12-08, mění pevné pravidlo
+   v CLAUDE.md):** Záchrana CH8 – motor vypnutý, dokud se model
+   srovnává (náklon > 30°, sklon za mezí, rotace > 60 °/s), po 1 s
+   srovnání plyn pilota omezený `rescue_throttle` (výchozí 40 %, 0 =
+   vždy vypnutý). Ztráta signálu: motor vždy vypnutý (beze změny). Nová nastavení `pilot_priority`, `return_time`,
    `pitch_limit`, `hdg_max_bank` za `magic`, `settingsLoad` přijme
    jakoukoli kratší délku od FCS3. Kontrola směru korekce ve wiki je
    teď s CH8 Záchranou (Vyrovnání úhel sklonu nedrží). Původní zadání:
