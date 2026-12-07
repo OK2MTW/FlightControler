@@ -104,9 +104,9 @@ a zeptej se. Každý hotový build = commit, push, release.ps1, wiki
    oprava motoru): HOTOVO, podrobné zadání v historii gitu
    (HANDOFF před commitem `85c70df`).
 2c. **FW 1.3.5 – nové režimy: HOTOVO a vydáno 2026-12-08, čeká na test
-   na zemi** (vše v jedné verzi na pokyn uživatele; Záchrana drží sklon
-   na `failsafe_pitch` -3° – uživatel na tuto otázku zatím neodpověděl,
-   ověřit). Nová nastavení `pilot_priority`, `return_time`,
+   na zemi** (vše v jedné verzi na pokyn uživatele). **FW 1.3.6:** sklon přídě
+   v Záchraně je samostatné nastavení `rescue_pitch` (výchozí −3°,
+   −15..0°, přání uživatele – mírné klesání kvůli vztlaku). Nová nastavení `pilot_priority`, `return_time`,
    `pitch_limit`, `hdg_max_bank` za `magic`, `settingsLoad` přijme
    jakoukoli kratší délku od FCS3. Kontrola směru korekce ve wiki je
    teď s CH8 Záchranou (Vyrovnání úhel sklonu nedrží). Původní zadání:

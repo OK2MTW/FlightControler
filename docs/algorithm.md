@@ -136,13 +136,15 @@ křidélek jen směrovkou).
 | Vypnuto | 0 | 0 | 0 (passthrough) |
 | Vyrovnání + směr | náklon s prioritou pilota a návratem, + náklon pro opravu směru | tlumení a meze | tlumení s washoutem + držení směru |
 | Vyrovnání | náklon s prioritou pilota a návratem | tlumení a meze | 0 (bez křidélek: srovnání náklonu směrovkou) |
-| Záchrana (CH8) | drží referenci | drží referenci + `failsafe_pitch` | tlumení vybočení |
+| Záchrana (CH8) | drží referenci | drží referenci + `rescue_pitch` | tlumení vybočení |
 
 **CH8 (Záchrana)**, od FW 1.3.5: ignoruje všechny povely pilota kromě
 CH8 – kniply na vlastní neutrály, **plyn −100 (motor vypnutý)**, Gain
 100 % na všech osách bez omezení Max. korekcí, bez priority pilota.
-Drží náklon na referenci a sklon na referenci + `failsafe_pitch`
-(výchozí −3°), aby model s vypnutým motorem klouzal. Přepíše aktuální
+Drží náklon na referenci a sklon na referenci + `rescue_pitch`
+(výchozí −3°, od FW 1.3.6 samostatné nastavení; v 1.3.5 se bral
+`failsafe_pitch`), aby model s vypnutým motorem klouzal a neztratil
+rychlost a vztlak. Přepíše aktuální
 CH7 režim po dobu aktivace. Do FW 1.3.4 kniply pilota i motor fungovaly.
 
 ## Ztráta signálu a failsafe stavový automat

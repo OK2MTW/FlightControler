@@ -86,6 +86,7 @@ const ParamDesc PARAM_TABLE[] = {
     {"return_time",      &Settings::returnTimeS,              0.5f,   10.0f},
     {"pitch_limit",      &Settings::pitchLimitDeg,            10.0f,  60.0f},
     {"hdg_max_bank",     &Settings::hdgMaxBankDeg,            0.0f,   15.0f},
+    {"rescue_pitch",     &Settings::rescuePitchDeg,           -15.0f, 0.0f},
     {"max_altitude_m",   &Settings::maxAltitudeM,             0.0f,   600.0f},
     {"k_alt",            &Settings::kAlt,                     0.1f,   2.0f},
     {"alt_climb_thresh", &Settings::altLimitClimbThresholdMs, 1.0f,   15.0f},

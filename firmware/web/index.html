@@ -217,7 +217,7 @@
 <section id="gains">
   <div class="card fold open"><h2>Stabilizace</h2><div id="gains-list"></div></div>
   <div class="card fold"><h2>Chování režimů</h2><div id="modes-list"></div>
-    <div class="hint">Netestováno v letu. Platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují, motor vypnou a drží náklon i sklon.</div>
+    <div class="hint">Netestováno v letu. Priorita, návrat, mez sklonu a držení směru platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují, motor vypnou a drží náklon i sklon.</div>
   </div>
   <div class="card fold"><h2>Reakce kanálů</h2><div id="rev-list"></div></div>
 </section>
@@ -587,6 +587,10 @@ function hintPriority(p){
 }
 function hintReturn(t){ return 'Po puštění kniplu se model srovná do vodorovné polohy za '+fmtNum(t)+' s.'; }
 function hintPitchLimit(d){ return 'Výškovka úhel sklonu nedrží (nebojuje s trimem), jen tlumí poryvy. Za '+fmtNum(d)+'° nahoru nebo dolů model vrací.'; }
+function hintRescuePitch(d){
+  if(!(d<0)) return 'Záchrana drží model vodorovně. S vypnutým motorem hrozí ztráta rychlosti a vztlaku!';
+  return 'Záchrana (motor vypnutý) drží příď '+fmtNum(-d)+'° dolů, aby model klouzal a neztratil rychlost.';
+}
 function hintHdgBank(d){
   if(!(d>0)) return 'Směr opravuje jen směrovka.';
   return 'Větší odchylku směru opravuje i náklonem, nejvýš '+fmtNum(d)+'°.';
@@ -693,7 +697,8 @@ function renderGains(){
     sliderRow('pilot_priority','Priorita pilota',1,' %',{scale:100,hint:hintPriority})+
     sliderRow('return_time','Návrat do vodorovné polohy',0.5,' s',{hint:hintReturn})+
     sliderRow('pitch_limit','Mez sklonu',1,' °',{hint:hintPitchLimit})+
-    sliderRow('hdg_max_bank','Vyrovnání + směr: max. náklon',1,' °',{hint:hintHdgBank});
+    sliderRow('hdg_max_bank','Vyrovnání + směr: max. náklon',1,' °',{hint:hintHdgBank})+
+    sliderRow('rescue_pitch','Záchrana: sklon přídě',0.5,' °',{hint:hintRescuePitch});
   $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+

@@ -97,7 +97,7 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
   stabilizace“), od FW 1.3.5: ignoruje všechny povely pilota kromě CH8
   (kniply na vlastní neutrály), **motor vždy vypnutý**, plné gainy
   a autorita, bez priority pilota, drží náklon i sklon (příď dolů
-  o `failsafe_pitch`, model klouže). Při aktivaci přepíše aktuální
+  o `rescue_pitch`, výchozí −3°, model klouže a neztratí vztlak). Při aktivaci přepíše aktuální
   CH7 režim, po deaktivaci návrat k CH7 (motor podle plynu pilota).
 - **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
   pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.

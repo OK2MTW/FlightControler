@@ -12,7 +12,7 @@
 //   1. pilotovane rezimy (OFF/FULL/ALT_BANK): priorita pilota, plynuly
 //      navrat naklonu, sklon jen tlumeni a meze, FULL navic drzi smer
 //   1a. CH8 Zachrana: kniply na vlastni neutraly, motor vypnut, plne
-//      gainy, drzi naklon i sklon (pric dolu o failsafe_pitch)
+//      gainy, drzi naklon i sklon (pric dolu o rescue_pitch)
 //   1b. ztrata signalu (vzdy, nezavisle na CH7 a nastaveni failsafe):
 //      kniply pilota na vlastni neutraly (kalibrace gimbalu), vynucena
 //      plna stabilizace (MODE_FULL), CH8 se ignoruje, gainy aspon

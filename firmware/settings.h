@@ -234,6 +234,11 @@ struct Settings {
     // Vyrovnání + směr: největší náklon pro opravu směru [°], 0 = jen
     // směrovkou.
     float hdgMaxBankDeg = 10.0f;
+
+    // --- od FW 1.3.6 ---
+    // Záchrana (CH8): cílový sklon přídě [°] od reference. Motor je vypnutý,
+    // model musí klouzat - mírně dolů, aby neztratil rychlost a vztlak.
+    float rescuePitchDeg = -3.0f;
 };
 
 // Délka bloku nastavení FW 1.3.0-1.3.1 (konec = pole magic).

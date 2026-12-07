@@ -65,7 +65,7 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   bez senzoru ověřeno, se senzorem ne.
 - **FW 1.3.5 – nové chování režimů** (8. 12. 2026, netestováno):
   Záchrana CH8 ignoruje kniply, vypne motor a drží náklon i sklon
-  (příď o `failsafe_pitch` dolů); priorita pilota a plynulý návrat
+  (příď o `rescue_pitch` dolů, od 1.3.6 samostatné nastavení); priorita pilota a plynulý návrat
   náklonu ve Vyrovnání i Vyrovnání + směr; výškovka v nich jen tlumí
   a hlídá mez sklonu; Vyrovnání + směr drží směr z integrace gyra;
   Monitor *Stabilizace živě*. Viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu).

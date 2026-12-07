@@ -79,8 +79,8 @@ nebrzdí.
 Pro situaci, kdy pilot ztratí kontrolu nad modelem (orientace, vývrtka).
 Záchrana ignoruje kniply (bere vlastní neutrály z kalibrace gimbalů),
 **vždy vypne motor**, stabilizuje naplno a drží model vodorovně s přídí
-mírně dolů, aby klouzal (stejný úhel jako řízený sestup ve failsafe,
-výchozí −3°). Po přepnutí CH8 zpět dostane pilot řízení i plyn hned.
+mírně dolů, aby klouzal a neztratil rychlost a vztlak (nastavení
+*Záchrana: sklon přídě*, výchozí −3°). Po přepnutí CH8 zpět dostane pilot řízení i plyn hned.
 
 Motor se v Záchraně vypíná záměrně, i za cenu ztráty modelu: model
 s motorem nesmí sám letět dál mezi lidi, do zástavby nebo nad letiště.
@@ -121,7 +121,8 @@ není, srovnání je jen orientační.
   proti kniplu (výchozí 100 % = bez omezení). Záchrana CH8 omezení
   ignoruje.
 - **Chování režimů** (blok na stejné záložce) – priorita pilota, doba
-  návratu, mez sklonu a největší náklon pro opravu směru, viz výše.
+  návratu, mez sklonu, největší náklon pro opravu směru a sklon přídě
+  v Záchraně, viz výše.
 - **Model má ailerony** – vypnout u modelů jen se směrovkou a výškovkou.
   Náklon se pak vyrovnává směrovkou přes *Gain roll→rudder*.
 

@@ -305,9 +305,9 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     if (failsafeController.active()) {
         if (failsafeController.pitchTargetDeg() < pitchTargetOffsetDeg) pitchTargetOffsetDeg = failsafeController.pitchTargetDeg();
     }
-    // Zachrana: motor je vypnuty, model musi klouzat - pric mirne dolu jako
-    // pri rizenem sestupu (failsafe_pitch, vychozi -3°)
-    if (rescue && s.failsafePitchTargetDeg < pitchTargetOffsetDeg) pitchTargetOffsetDeg = s.failsafePitchTargetDeg;
+    // Zachrana: motor je vypnuty, model musi klouzat - pric mirne dolu
+    // (rescue_pitch, vychozi -3°), aby neztratil rychlost a vztlak
+    if (rescue && s.rescuePitchDeg < pitchTargetOffsetDeg) pitchTargetOffsetDeg = s.rescuePitchDeg;
     if (altitudeLimitController.pitchTargetDeg() < pitchTargetOffsetDeg) pitchTargetOffsetDeg = altitudeLimitController.pitchTargetDeg();
 
     float pitchError;

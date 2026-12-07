@@ -10,14 +10,14 @@ export const LIMITS = {
   alt_climb_thresh: [1, 15], alt_time_budget: [5, 30], kp_descent: [0.05, 1],
   rudder_alt_limit: [20, 100], alt_hysteresis: [1, 20], failsafe_pitch: [-15, 0],
   rudder_failsafe: [5, 20],
-  pilot_priority: [0.1, 1], return_time: [0.5, 10], pitch_limit: [10, 60], hdg_max_bank: [0, 15],
+  pilot_priority: [0.1, 1], return_time: [0.5, 10], pitch_limit: [10, 60], hdg_max_bank: [0, 15], rescue_pitch: [-15, 0],
   batt_r1: [0, 1000], batt_r2: [0.1, 1000],
 };
 
 // VĂ˝chozĂ­ hodnoty = firmware/settings.h
 const DEFAULT_SETTINGS = {
   gain_rudder: 0.4, gain_elevator: 0.4, gain_aileron: 0.4, kd_angle: 0.1, gain_roll_to_rudder: 0,
-  max_correction: 1, pilot_priority: 0.5, return_time: 3, pitch_limit: 30, hdg_max_bank: 10,
+  max_correction: 1, pilot_priority: 0.5, return_time: 3, pitch_limit: 30, hdg_max_bank: 10, rescue_pitch: -3,
   max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
   rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
   batt_r1: 10, batt_r2: 1,
@@ -33,7 +33,7 @@ const DEFAULT_SETTINGS = {
   nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrĂˇly gimbalĹŻ (jen ke ÄŤtenĂ­, null = nekalibrovĂˇno)
 };
 
-export const MODULE_VERSION = '1.3.5';
+export const MODULE_VERSION = '1.3.6';
 export const NEWER_VERSION = '1.3.0';
 
 // FaleĹˇnĂ˝ "firmware" pro simulovanĂ© staĹľenĂ­ z GitHubu (ovÄ›Ĺ™uje se SHA-256)
