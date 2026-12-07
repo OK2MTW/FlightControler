@@ -86,14 +86,39 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
   účinností (např. záchrana z vývrtky). Při aktivaci přepíše aktuální
   CH7 režim, po deaktivaci návrat k CH7.
 - **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
-  pouze pokud throttle == -100 (motor vypnutý).
+  pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.
+- **CH5 (2-poloha) – ARM / DISARM** (od FW 1.3.0, kanál nastavitelný,
+  výchozí CH5 = ELRS AUX1, který ELRS posílá v každém paketu a bere jako
+  ARM – [expresslrs.org, Switch Configs](https://www.expresslrs.org/software/switch-config/)),
+  viz [ARM / DISARM](#arm--disarm-od-fw-130).
+
+## ARM / DISARM (od FW 1.3.0)
+
+Povinné pro všechny modely, motor bez ARM neběží.
+
+- **ARM** jen na hraně přepínače DISARM → ARM (> +50 %) a jen když
+  současně platí: platná kalibrace akcelerometru, platný selfcheck
+  s ověřenými neutrály gimbalů (při nastavení „Selfcheck po každém
+  zapnutí“ i selfcheck v tomto běhu modulu), signál OK, plyn na minimu
+  (≤ −95 %), neběží žádný průvodce kalibrace ani selfcheck.
+- Přepínač nahoře už při zapnutí (nebo hrana při nesplněné podmínce) =
+  zůstává DISARM, pilot musí přepnout dolů a znovu nahoru.
+- **DISARM** = plyn −100 do Mateku i na GP4, serva a stabilizace běží
+  normálně.
+- **Ztráta signálu stav ARM drží** – ve vzduchu má pilot po návratu
+  signálu plyn hned. Bez signálu je motor vypnutý i v ARM.
+- V ARM se odmítnou akce z web UI: spuštění kalibrací (akcelerometr,
+  kompas, gimbaly) a obnovení výchozího nastavení. Selfcheck jen v DISARM.
+- Důvod, proč nejde ARM, ukazuje web UI (záložka Stav, blok Motor) a
+  `[diag]` (`arm=`, `blk=`, viz `ArmBlock` v `arming.h`).
 
 ## Stabilizační signály
 
 4 modifikované signály: **Rudder, Elevator, Aileron L, Aileron R**.
 
 - **Gain**: samostatný pro Rudder a Elevator, společný pro Aileron
-  (L i R sdílí jednu hodnotu). Web UI 0–100 %, 100 % = nejtvrdší
+  (L i R sdílí jednu hodnotu). Web UI 10–100 % (od FW 1.3.0 minimum
+  10 % – stabilizace se vypíná režimem CH7, ne gainem), 100 % = nejtvrdší
   (= nouzový režim CH8), výchozí 40 %; pod sliderem je fyzikální
   význam („plná výchylka při 37,5°“), viz [parameters.md](parameters.md)
 - **Max. korekce**: společný limit autority stabilizace 0–100 % výchylky
@@ -122,8 +147,22 @@ rudder sám vyvolává náklon a ailerony nejsou potřeba):
 ## Selfcheck (vyrovnání nulových referencí)
 
 Spouští se CH9 = +100 při throttle = -100, **nebo tlačítkem ve web UI**
-(stejná podmínka throttle = -100 platí i pro ruční spuštění). Model
-musí stát vodorovně, v klidu, na zemi po celou dobu.
+(stejná podmínka throttle = -100 platí i pro ruční spuštění), jen
+v DISARM. Model musí stát vodorovně, v klidu, na zemi po celou dobu,
+kniply puštěné.
+
+**Kontrola neutrálů (od FW 1.3.0):** při startu i po celou referenční
+fázi musí kniply (křidélko L, P, výškovka, směrovka; bez aileronů jen
+výškovka a směrovka) sedět s vlastními neutrály z kalibrace gimbalů
+s tolerancí ±41 CRSF jednotek (~5 % výchylky). Jinak selfcheck
+neprojde, příznak „neutrály ověřené“ se smaže a nejde ARM; web UI
+ukáže důvod (chybí neutrály / která osa není v neutrálu / plyn opustil
+minimum / modul je ARM). Reference senzorů z posledního úspěšného
+selfchecku přitom zůstává platná (drift gyra, vodorovná poloha).
+Typická příčina: pilot změnil trim – pak znovu kalibrace gimbalů.
+
+**Selfcheck po každém zapnutí** (volitelné, výchozí vypnuto): ARM jde
+až po úspěšném selfchecku v tomto běhu modulu.
 
 1. **Referenční fáze (~5 s)** – průměruje se orientace ze senzoru
    (referenční vodorovná poloha, zeroing gyra) a nulová výška z MS5611
@@ -139,7 +178,7 @@ Selfcheck **neobsahuje** kalibraci koncových výchylek gimbalů – ta je
 od něj oddělená, viz níže. Bezpečnostní pojistka: kdykoli během
 selfcheck throttle stick opustí -100, sekvence se okamžitě přeruší.
 
-## Kalibrace koncových výchylek gimbalů
+## Kalibrace koncových výchylek gimbalů a neutrálů
 
 Samostatný web UI průvodce (**ne** CH9, jen tlačítko ve web UI), oddělený
 od selfcheck – spouští se, jen když throttle = -100. Na rozdíl od
@@ -150,11 +189,23 @@ druhém, bez časového limitu**:
 1. Pořadí kroků: Aileron L → Aileron R → Elevator → Rudder
 2. V každém kroku pilot vychýlí JEN příslušný gimbal do obou krajních
    poloh (libovolně dlouho, web UI průběžně zobrazuje zaznamenané
-   min/max), pak ve web UI potvrdí ("Uložit a další osa")
+   min/max), pak knipl **pustí** (střed s trimem) a ve web UI potvrdí
+   ("Uložit a další osa"). Hodnota v okamžiku potvrzení je **vlastní
+   neutrál** osy (od FW 1.3.0). Krok se neuloží a průvodce zůstane na
+   stejné ose, když je rozsah malý (≤ 100 jednotek) nebo neutrál leží
+   blíž než ~5 % ke kraji (knipl nebyl puštěný).
 3. Potvrzený krok se uloží NEZÁVISLE (samostatný zápis do NVS za každou
    osu) – i kdyby byl průvodce pak zrušen, dřív potvrzené osy zůstávají
    uložené
 4. Po posledním kroku (Rudder) se průvodce ukončí
+5. Nové neutrály ještě neověřil selfcheck → po kalibraci gimbalů je
+   potřeba selfcheck, jinak nejde ARM.
+
+Neutrály se ukládají v kalibračním bloku `CAL2`. Kalibrace z FW ≤ 1.2.x
+(`CAL1`) se při aktualizaci převezme (akcelerometr, kompas, selfcheck,
+koncové výchylky), neutrály jsou ale neplatné – do nové kalibrace
+gimbalů a selfchecku nejde ARM. Výchylka od vlastního neutrálu
+(asymetricky do + a −) se využije v FW 1.3.x (priorita pilota).
 
 Po celou dobu aktivního průvodce se neposílá vůbec nic na PWM převodník
 ani na volitelný DShot výstup – throttle stick tak může při manipulaci
@@ -226,11 +277,14 @@ vlastní failsafe nemá.
 ### Základní stabilizace (vždy, nejde vypnout)
 
 - Platí bez ohledu na CH7 režim, nastavení failsafe i selfcheck.
-- Polohy kniplů pilota se nahradí středem (aileron, elevator, rudder
-  0 %), poslední hodnoty CH7/CH8 se ignorují.
+- Polohy kniplů pilota se nahradí vlastními neutrály z kalibrace
+  gimbalů (střed s trimem; osa bez neutrálu → 0 %), poslední hodnoty
+  CH7/CH8 se ignorují.
 - Vynucená plná stabilizace (MODE_FULL, i z ALT_BANK, včetně rudderu)
-  s běžnými gainy a max. korekcí z nastavení.
-- Motor se okamžitě vypne (throttle -100).
+  s běžnými gainy a max. korekcí z nastavení. Od FW 1.3.0 se gainy
+  zvednou aspoň na 30 % (`fs_gain_floor`, vypínatelné, výchozí zapnuto),
+  jen s platnou kalibrací akcelerometru.
+- Motor se okamžitě vypne (throttle -100). Stav ARM se drží.
 - Reference vodorovné polohy ze selfchecku; bez něj z kalibrace
   akcelerometru (reference 0°). Bez funkčního IMU serva na střed.
 - Stav `SYS_NO_LINK_STAB` (telemetrie `NO LINK`, LED oranžová rychle
@@ -241,10 +295,10 @@ vlastní failsafe nemá.
 - Staví na základní stabilizaci, navíc řídí let.
 - Vyžaduje předchozí selfcheck a kalibraci; bez nich se neaktivuje
   (platí jen základní stabilizace). Lze zcela vypnout ve web UI.
-- **Throttle**:
-  - throttle > 40 % → sníženo na 40 %
-  - throttle ≤ 40 % (včetně 0) → ponechána poslední známá hodnota
-  - po max 10 s od ztráty spojení → throttle vypnut na 0 %
+- **Motor vždy vypnutý** (od FW 1.3.0). FW 1.2.0 nechával v řízeném
+  sestupu až 40 % plynu po dobu až 10 s – chyba, opraveno: motor při
+  ztrátě signálu nesmí model nést dál (mezi lidi, do zástavby, nad
+  letiště). Plyn pro záchranu až s GPS navigací (odloženo).
 - **Řízení**: cílový pitch úhel -3° (nose-down, přes ANGLE regulátor)
   + max 20 % výchylka rudder → klouzavý sestup v kruzích
 - Trvá do obnovení spojení.
@@ -447,7 +501,7 @@ cestou (GPIO21) k přijímači:
   | 0x1E Attitude | roll, pitch (IMU); yaw = kurz z kompasu | 10 Hz | IMU OK; yaw jen při funkčním a zkalibrovaném kompasu, jinak 0 |
   | 0x09 Baro Altitude | výška + stoupání (MS5611) | 1/5/10 Hz (web UI, výchozí 5) | barometr OK |
   | 0x08 Battery | napětí z děliče na GP0 (proud/kapacita/% = 0) | 2 Hz | zapnuté měření baterie (`battAdcEnabled`) |
-  | 0x21 Flight Mode | text: `MANUAL` / `STAB` / `ALT+BANK` / `FAILSAFE` / `ALT LIMIT` / `SELFCHECK` / `NO LINK` (bez signálu, základní stabilizace) | 2 Hz | vždy |
+  | 0x21 Flight Mode | text, priorita shora: `SELFCHECK` / `FAILSAFE` / `ALT LIMIT` / `NO LINK` (bez signálu, základní stabilizace) / `NO SC` (nejde ARM – chybí kalibrace akcelerometru, selfcheck nebo neutrály) / `DISARM` / `ARM MAN` / `ARM STAB` / `ARM A+B` (podle CH7) | 2 Hz | vždy |
 
 - **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
   RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii
@@ -502,13 +556,13 @@ je jedna, nejde zobrazit víc stavů najednou):
 4. Ztráta signálu, základní stabilizace – oranžová, rychlé blikání;
    od zapnutí ještě nepřišly kanály od přijímače – oranžová, pomalé
    blikání
-5. Chybí platná selfcheck kalibrace – modrá, pomalé blikání
-6. Model v klidu na zemi (throttle na minimu A žádný pohyb, viz práh
-   `LED_MOVEMENT_GYRO_DPS_THRESH` v config.h): WiFi AP aktivní – červená
-   trvale; WiFi AP automaticky vypnutá (viz výše) – žlutá trvale
-7. Za letu (throttle běží NEBO se model pohybuje) – normální provoz
-   podle CH7 režimu: vypnuto – tlumeně bílá; plná stabilizace – zelená;
-   výška a náklon – azurová (vše trvale svítí)
+5. NO SC – nejde ARM, chybí kalibrace akcelerometru, selfcheck nebo
+   ověřené neutrály – modrá, pomalé blikání
+6. DISARM (od FW 1.3.0, dřív „model v klidu na zemi“): WiFi AP aktivní
+   – červená trvale; WiFi AP automaticky vypnutá (viz výše) – žlutá
+   trvale
+7. ARM – podle CH7 režimu: vypnuto – tlumeně bílá; plná stabilizace –
+   zelená; výška a náklon – azurová (vše trvale svítí)
 
 ## Adaptace na packet rate přijímače
 

@@ -50,6 +50,8 @@ struct TelemetryInputs {
     bool linkOk = false;
     uint8_t sysState = 0;        // SystemState (shared_state.h)
     uint8_t flightMode = 0;      // FlightMode (settings.h)
+    bool armed = false;          // arming.h
+    bool calReady = false;       // kalibrace pro ARM OK (jinak "NO SC")
 };
 
 struct TelemetryStats {

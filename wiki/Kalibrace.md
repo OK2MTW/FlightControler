@@ -5,9 +5,15 @@ ostatního nastavení a přežijí i aktualizaci firmware.
 
 | Kalibrace | Kdy | Bez ní |
 |---|---|---|
-| Selfcheck | na letišti před létáním, model vodorovně | nefunguje failsafe ani výškový strop, stabilizace nezná vodorovnou polohu |
-| Kalibrace gimbalů | jednou, po zapojení / změně vysílače | výstup se omezí na plný rozsah ±100 % |
-| Akcelerometr (6 poloh) | jednou, s modulem zabudovaným v modelu | úhly jsou méně přesné, nejde záložka Orientace |
+| Selfcheck | na letišti před létáním, model vodorovně | **nejde ARM**, nefunguje failsafe ani výškový strop, stabilizace nezná vodorovnou polohu |
+| Kalibrace gimbalů | jednou, po zapojení / změně vysílače / změně trimu | **nejde ARM** (chybí neutrály), výstup se omezí na plný rozsah ±100 % |
+| Akcelerometr (6 poloh) | jednou, s modulem zabudovaným v modelu | **nejde ARM**, úhly jsou méně přesné, nejde záložka Orientace |
+
+Dokud něco z toho chybí, telemetrie FM ukazuje `NO SC`, LED pomalu
+bliká modře a v záložce Stav je v bloku *Motor* napsané, co chybí.
+
+Po aktualizaci z FW 1.2.x na 1.3.0 kalibrace zůstane, chybí jen
+neutrály: projděte znovu kalibraci gimbalů a pak selfcheck.
 | Kompas | jednou, volitelně | kurz v telemetrii se neposílá (stabilizace kompas nepoužívá) |
 
 <img src="img/kalibrace.png" alt="Kalibrace" width="260">
@@ -15,27 +21,36 @@ ostatního nastavení a přežijí i aktualizaci firmware.
 ## Selfcheck (vyrovnání nulových referencí)
 
 Uloží referenční vodorovnou polohu modelu, nulový drift gyra a nulovou
-výšku pro výškový strop.
+výšku pro výškový strop. Zároveň zkontroluje, že puštěné kniply sedí
+s neutrály z kalibrace gimbalů (±5 %).
 
 1. Postavte model **vodorovně** (v letové poloze) a nechte ho v klidu.
-2. Plyn na minimum (−100).
+2. Plyn na minimum (−100), přepínač ARM dole (DISARM), kniply puštěné.
 3. Přepněte **CH9** nahoru, nebo v aplikaci *Spustit selfcheck ručně*.
-4. ~5 s nehýbat. Když se plyn pohne z minima, selfcheck se přeruší.
+4. ~5 s nehýbat. Když se plyn pohne z minima nebo se pohne knipl,
+   selfcheck se přeruší a aplikace napíše proč. Když nesedí neutrál
+   (třeba po změně trimu), kalibrujte znovu gimbaly.
 5. ESC na GP4 s DShotem třikrát pípne, jinak výsledek ukáže LED
    a aplikace.
 
 <img src="img/kalibrace-selfcheck-bezi.png" alt="Selfcheck běží" width="260">
 
-## Kalibrace koncových výchylek gimbalů
+## Kalibrace gimbalů (krajní polohy a neutrály)
 
-Naučí modul skutečný rozsah každé páky vysílače. Korekce stabilizace
-pak nikdy nepřekročí výchylku, kterou dáváte sami.
+Naučí modul skutečný rozsah každé páky vysílače a její **neutrál**
+(střed včetně trimu). Korekce stabilizace pak nikdy nepřekročí
+výchylku, kterou dáváte sami, a při ztrátě signálu jdou kormidla na
+vaše neutrály, ne na matematický střed.
 
-1. Plyn na minimum, *Spustit kalibraci gimbalů*.
+1. DISARM, plyn na minimum, *Spustit kalibraci gimbalů*.
 2. Postupně pro Aileron L, Aileron R, Elevator, Rudder: vychylte **jen
-   tu jednu** páku do obou krajních poloh, kolikrát chcete, a potvrďte
-   *Uložit a další osa*.
+   tu jednu** páku do obou krajních poloh, kolikrát chcete, pak ji
+   **pusťte** a potvrďte *Uložit a další osa*. Poloha v okamžiku
+   potvrzení je neutrál (aplikace ji ukazuje v řádku *Teď*).
 3. Každá osa se ukládá hned. Model bez křidélek kroky Aileron přeskočí.
+   Když páka nebyla vychýlená do krajů nebo nebyla puštěná, osa se
+   neuloží a průvodce na ní zůstane.
+4. Potom spusťte **selfcheck** – ověří nové neutrály, bez něj nejde ARM.
 
 Během průvodce modul nic neposílá na serva ani ESC, takže pohyb plynové
 páky při kalibraci směrovky nevadí.

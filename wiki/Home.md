@@ -17,7 +17,8 @@ k povelům pilota přičte korekci podle senzorů a posílá je dál na serva.
 
 - drží model ve vodorovné poloze (křidélka a výškovka), tlumí vybočení
   (směrovka),
-- při ztrátě signálu stáhne plyn a v kruzích klouzavě klesá,
+- motor jen po ARM přepínačem (CH5), při ztrátě signálu motor vypne,
+  stabilizuje a volitelně v kruzích klouzavě klesá,
 - hlídá maximální výšku,
 - posílá telemetrii do vysílače (CRSF/ELRS),
 - nastavuje se z mobilu přes vlastní WiFi modulu.

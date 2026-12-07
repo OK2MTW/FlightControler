@@ -150,7 +150,9 @@
       <div class="stat"><div class="l">Režim</div><div class="v" id="st-mode">-</div></div>
       <div class="stat"><div class="l">Stav</div><div class="v" id="st-sys">-</div></div>
       <div class="stat"><div class="l">Výška</div><div class="v" id="st-alt">-</div></div>
+      <div class="stat"><div class="l">Motor</div><div class="v" id="st-arm">-</div></div>
     </div>
+    <div class="hint" id="st-armwhy"></div>
     <div class="hint">Aktualizuje se každou sekundu.</div>
   </div>
   <div class="card">
@@ -175,7 +177,7 @@
   </div>
   <div class="card fold"><h2>Režim CH7 (3-poloha)</h2><div id="mode-map"></div></div>
   <div class="card fold"><h2>Naučené koncové výchylky (%)</h2><div id="endpoints"></div>
-    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění.</div>
+    <div class="hint">Vyplní se kalibrací gimbalů (záložka Kalibrace), zde jen doladění. Neutrály (střed s trimem) nastavuje jen průvodce kalibrace gimbalů.</div>
   </div>
   <div class="card fold">
     <h2>Měření napětí baterie</h2>
@@ -209,10 +211,12 @@
 
 <section id="failsafe">
   <div class="card"><h2>Ztráta signálu</h2>
-    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na střed, plná stabilizace (bez ohledu na CH7 a CH8), motor vypnutý. Toto nejde vypnout.</div>
+    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na vlastní neutrály (střed s trimem z kalibrace gimbalů), plná stabilizace (bez ohledu na CH7 a CH8), <b>motor vypnutý</b>. Toto nejde vypnout. Stav ARM se drží - po návratu signálu má pilot plyn hned.</div>
+    <div id="fs-floor"></div>
+    <div class="hint">Gainy se při ztrátě signálu zvednou aspoň na 30 %, aby měkce nastavená stabilizace model udržela. Jen s platnou kalibrací akcelerometru.</div>
   </div>
   <div class="card"><h2>Failsafe – řízený sestup</h2><div id="failsafe-list"></div>
-    <div class="hint">Navíc k základní stabilizaci: příď mírně dolů, kroužení směrovkou a omezený plyn s časovým limitem. Vyžaduje selfcheck. Trvá do obnovení signálu.</div>
+    <div class="hint">Navíc k základní stabilizaci: příď mírně dolů a kroužení směrovkou, <b>motor vypnutý</b> (model klouže). Vyžaduje selfcheck. Trvá do obnovení signálu.</div>
   </div>
   <div class="card"><h2>Detekce dosednutí</h2>
     <div class="row"><label>Stav</label><span class="val" id="fs-land">-</span></div>
@@ -224,13 +228,17 @@
   <div class="card fold open">
     <h2>Selfcheck (vyrovnání nulových referencí)</h2>
     <div class="row"><label>Kalibrace platná</label><span class="badge" id="cal-selfcheck">-</span></div>
+    <div class="row"><label>Neutrály ověřené</label><span class="badge" id="cal-ntver">-</span></div>
     <div class="row"><label>Aktuální fáze</label><span class="val" id="cal-scphase">-</span></div>
-    <div class="hint">Jen vyrovnání referenční orientace, nulového driftu gyra a nulové výšky - NEOBSAHUJE kalibraci gimbalů (ta je samostatně níže). Spouští se přepínačem CH9 NEBO tlačítkem níže - v obou případech jen když je throttle na -100 (motor vypnutý). Model musí stát vodorovně a v klidu na zemi po celou dobu (~5 s).</div>
+    <div class="hint" id="cal-scerr"></div>
+    <div class="hint">Vyrovnání referenční orientace, nulového driftu gyra a nulové výšky a kontrola, že kniply v klidu sedí s neutrály z kalibrace gimbalů (±5 %). Spouští se přepínačem CH9 NEBO tlačítkem níže - jen v DISARM a s plynem na -100. Model musí stát vodorovně a v klidu na zemi po celou dobu (~5 s), kniply puštěné.</div>
     <button id="btn-selfcheck-start">Spustit selfcheck ručně</button>
+    <div id="sc-boot"></div>
+    <div class="hint">Zapnuto = ARM jde až po selfchecku v tomto zapnutí modulu (uložený selfcheck z dřívějška nestačí).</div>
   </div>
   <div class="card fold">
-    <h2>Kalibrace koncových výchylek gimbalů</h2>
-    <div class="hint">Samostatný průvodce - KAŽDÝ gimbal (aileron L, aileron R, elevator, rudder) se kalibruje zvlášť, bez časového limitu. Vyžaduje throttle na -100 pro spuštění; po celou dobu průvodce se nic neposílá na PWM převodník ani DShot, takže throttle stick může při manipulaci s rudder (sdílí packu na mode-2 vysílači) klidně mírně vybočit.</div>
+    <h2>Kalibrace gimbalů (krajní polohy a neutrály)</h2>
+    <div class="hint">Samostatný průvodce - KAŽDÝ gimbal (aileron L, aileron R, elevator, rudder) se kalibruje zvlášť, bez časového limitu: vychýlit do obou krajů, pustit (střed s trimem = vlastní neutrál) a potvrdit. Po kalibraci je potřeba znovu selfcheck. Vyžaduje DISARM a throttle na -100 pro spuštění; po celou dobu průvodce se nic neposílá na PWM převodník ani DShot, takže throttle stick může při manipulaci s rudder (sdílí packu na mode-2 vysílači) klidně mírně vybočit.</div>
     <div id="gimbal-cal-wizard">
       <button id="btn-gimbal-cal-start">Spustit kalibraci gimbalů</button>
     </div>
@@ -471,7 +479,7 @@ $('#tabNext').addEventListener('click',()=>showTab(tabIndex+1));
 function chLabel(n){
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 nouzová'],['ch_selfcheck','CH9 selfcheck']];
+    ['ch_emergency','CH8 nouzová'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM']];
   for(const [k,l] of map){ if(settings[k]==n) return 'CH'+n+' · '+l; }
   return 'CH'+n;
 }
@@ -602,7 +610,7 @@ function renderChannels(){
 
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 nouzová stab.'],['ch_selfcheck','CH9 selfcheck']];
+    ['ch_emergency','CH8 nouzová stab.'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM (motor)']];
   $('#ch-map').innerHTML=map.map(([k,l])=>numRow(k,l,1,16,'')).join('');
 
   const modeOpts=[{v:0,l:'Vypnuto'},{v:1,l:'Plná stabilizace'},{v:2,l:'Výška a náklon'}];
@@ -613,7 +621,8 @@ function renderChannels(){
 
   const axes=[['aL','Aileron L'],['aR','Aileron R'],['el','Elevator'],['ru','Rudder']];
   $('#endpoints').innerHTML=axes.map(([k,l])=>
-    numRow('ep_min_'+k,l+' min',-100,100,'%')+numRow('ep_max_'+k,l+' max',-100,100,'%')
+    numRow('ep_min_'+k,l+' min',-100,100,'%')+numRow('ep_max_'+k,l+' max',-100,100,'%')+
+    '<div class="row"><label>'+l+' neutrál</label><span class="val">'+(settings['nt_'+k]==null?'nekalibrováno':settings['nt_'+k]+' %')+'</span></div>'
   ).join('');
 }
 
@@ -631,7 +640,7 @@ function renderGains(){
   $('#gains-list').innerHTML =
     toggleRow('has_ailerons','Model má ailerony')+
     '<div class="hint">Vypnuto = model bez aileronů (jen rudder+elevator, typicky cvičné/kluzáky s velkým V dihedry). Roll korekce se pak neposílá na aileronL/R, ale místo toho se přimíchá do rudder podle gainu níže.</div>'+
-    '<div class="hint">Gain 100 % = nejtvrdší stabilizace (jako nouzový režim CH8). Pro běžné létání 20–50 %, výchozí 40 %. Ladění: zvyšovat, dokud model v letu nezačne kmitat, pak ubrat.</div>'+
+    '<div class="hint">Gain 100 % = nejtvrdší stabilizace (jako nouzový režim CH8). Pro běžné létání 20–50 %, výchozí 40 %, minimum 10 % (stabilizace se vypíná režimem CH7, ne gainem). Ladění: zvyšovat, dokud model v letu nezačne kmitat, pak ubrat.</div>'+
     sliderRow('gain_aileron','Gain aileron (L+R)',1,' %',{scale:100,hint:hintAngleGain})+
     sliderRow('gain_elevator','Gain elevator',1,' %',{scale:100,hint:hintAngleGain})+
     sliderRow('gain_rudder','Gain rudder',1,' %',{scale:100,hint:hintYawGain})+
@@ -658,12 +667,12 @@ function renderAltLimit(){
 }
 
 function renderFailsafe(){
+  $('#fs-floor').innerHTML = toggleRow('fs_gain_floor','Spodní mez gainů 30 %');
+  $('#sc-boot').innerHTML = toggleRow('sc_every_boot','Selfcheck po každém zapnutí');
   $('#failsafe-list').innerHTML =
     toggleRow('failsafe_enabled','Řízený sestup')+
     sliderRow('failsafe_pitch','Nose-down úhel',0.5,' °')+
     sliderRow('rudder_failsafe','Rudder kroužení',1,' %')+
-    sliderRow('failsafe_thr_cap','Strop throttle',1,' %')+
-    sliderRow('failsafe_thr_to','Timeout throttle',1,' s')+
     selectRow('baro_rate_hz','Perioda telemetrie výšky',[{v:1,l:'1 Hz'},{v:5,l:'5 Hz'},{v:10,l:'10 Hz'}]);
 }
 
@@ -732,6 +741,30 @@ function fmtSys(t){
   if(t.landDetected) s+=' <span class="badge warn">Dosednuto</span>';
   return s;
 }
+const ARM_WHY=['','Chybí kalibrace akcelerometru (záložka Kalibrace).','Chybí selfcheck (záložka Kalibrace).',
+  'Chybí neutrály gimbalů nebo je neověřil selfcheck - projděte kalibraci gimbalů a pak selfcheck.',
+  'Je zapnutý selfcheck po každém zapnutí - spusťte selfcheck.','Není signál z vysílače.',
+  'Plyn není na minimu.','Běží kalibrace nebo selfcheck.','Přepínač ARM je nahoře - přepněte ho dolů a znovu nahoru.'];
+function fmtArm(t){
+  if(t.armed) return '<span class="badge ok">ARM</span>';
+  return t.calReady?'<span class="badge warn">DISARM</span>':'<span class="badge bad">NO SC</span>';
+}
+function armWhy(t){
+  if(t.armed) return 'Motor odjištěný (ARM).';
+  const w=ARM_WHY[t.armBlock]||'';
+  const ch=settings.ch_arm?'CH'+settings.ch_arm:'kanál ARM';
+  return 'Motor zamčený (DISARM)'+(w?': '+w:' - ARM přepínačem '+ch+'.');
+}
+const AXIS_NAMES=['Aileron L','Aileron R','Elevator','Rudder'];
+function scErr(t){
+  switch(t.selfcheckErr){
+    case 1: return 'Poslední selfcheck přerušen: plyn opustil minimum.';
+    case 2: return 'Poslední selfcheck neprošel: chybí neutrály gimbalů - nejdřív kalibrace gimbalů.';
+    case 3: return 'Poslední selfcheck neprošel: '+(AXIS_NAMES[t.selfcheckErrAxis]||'?')+' není v neutrálu (pusťte knipl; pokud jste měnili trim, kalibrujte gimbaly znovu).';
+    case 4: return 'Selfcheck jde jen v DISARM.';
+  }
+  return '';
+}
 function fmtLand(t){
   if(t.crsfLinkOk) return 'Neaktivní (signál OK)';
   if(t.landDetected) return 'Dosednuto';
@@ -751,6 +784,8 @@ function pollStatus(){
     $('#st-link').innerHTML=fmtLink(t.crsfLinkOk);
     $('#st-mode').textContent=fmtMode(t.flightMode);
     $('#st-sys').innerHTML=fmtSys(t);
+    $('#st-arm').innerHTML=fmtArm(t);
+    $('#st-armwhy').textContent=armWhy(t);
     $('#fs-land').textContent=fmtLand(t);
     $('#st-alt').textContent=t.altitudeM.toFixed(1)+' m';
     // přepínač WiFi: chvíli po kliknutí ho stav z modulu nepřepisuje (než dorazí odpověď)
@@ -762,24 +797,34 @@ function pollStatus(){
       (t.matekBattVoltage.toFixed(1)+' V'+(t.matekBattCurrent>0?' / '+t.matekBattCurrent.toFixed(1)+' A':'')+
        (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':''));
     $('#cal-selfcheck').outerHTML='<span class="badge '+(t.selfcheckValid?'ok':'warn')+'" id="cal-selfcheck">'+(t.selfcheckValid?'ANO':'NE')+'</span>';
+    $('#cal-ntver').outerHTML='<span class="badge '+(t.neutralsVerified?'ok':'warn')+'" id="cal-ntver">'+(t.neutralsVerified?'ANO':'NE')+'</span>';
+    $('#cal-scerr').textContent=scErr(t);
     $('#cal-accel').outerHTML='<span class="badge '+(t.accelValid?'ok':'warn')+'" id="cal-accel">'+(t.accelValid?'ANO':'NE')+'</span>';
     const scNames=['Nečinný','Referenční fáze','Krátké pípnutí'];
     $('#cal-scphase').textContent=scNames[t.selfcheckPhase]||t.selfcheckPhase;
     renderAccelWizard(t);
     $('#cal-mag').outerHTML='<span class="badge '+(t.magValid?'ok':'warn')+'" id="cal-mag">'+(t.magValid?'ANO':'NE')+'</span>';
-    const GIMBAL_AXIS_NAMES=['Aileron L','Aileron R','Elevator','Rudder'];
     if(t.gimbalCalState===1){ // GIMBAL_CAL_CAPTURING
       gimbalCalWasRunning=true;
-      const isLast = t.gimbalCalStep>=GIMBAL_AXIS_NAMES.length-1;
+      const isLast = t.gimbalCalStep>=AXIS_NAMES.length-1;
+      const gErr = t.gimbalCalErr===1 ? 'Malý rozsah - vychylte knipl až do obou krajů.' :
+                   t.gimbalCalErr===2 ? 'Knipl nebyl puštěný - pusťte ho do středu (s trimem) a potvrďte znovu.' : '';
       $('#gimbal-cal-wizard').innerHTML =
-        '<div class="wizard-orient">Vychylte gimbal <b>'+GIMBAL_AXIS_NAMES[t.gimbalCalStep]+'</b><br>do obou krajních poloh (libovolně dlouho).</div>'+
+        '<div class="wizard-orient">Vychylte gimbal <b>'+AXIS_NAMES[t.gimbalCalStep]+'</b><br>do obou krajních poloh, pak ho <b>pusťte</b> a potvrďte.</div>'+
         '<div class="row"><label>Zaznamenané min / max</label><span class="val">'+t.gimbalCalMinPercent+'% / '+t.gimbalCalMaxPercent+'%</span></div>'+
+        '<div class="row"><label>Teď (neutrál při potvrzení)</label><span class="val">'+t.gimbalCalCurPercent+'%</span></div>'+
+        (gErr?'<div class="hint" style="color:var(--bad)">'+gErr+'</div>':'')+
         '<button id="btn-gimbal-cal-next">'+(isLast?'Uložit a dokončit':'Uložit a další osa')+'</button>'+
         '<button id="btn-gimbal-cal-cancel" class="secondary">Zrušit</button>';
       bindGimbalCalActiveButtons();
     } else if(gimbalCalWasRunning && t.gimbalCalState===0){
       gimbalCalWasRunning=false;
-      $('#gimbal-cal-wizard').innerHTML='<div class="hint">Kalibrace gimbalů ukončena (potvrzené osy jsou uložené).</div><button id="btn-gimbal-cal-start">Spustit znovu</button>';
+      $('#gimbal-cal-wizard').innerHTML='<div class="hint">Kalibrace gimbalů ukončena (potvrzené osy jsou uložené). Teď spusťte selfcheck - ověří neutrály.</div><button id="btn-gimbal-cal-start">Spustit znovu</button>';
+      // nové neutrály do bloku koncových výchylek (ostatní neuložené změny zůstanou)
+      fetch('/api/settings').then(r=>r.json()).then(s=>{
+        for(const k of ['nt_aL','nt_aR','nt_el','nt_ru','ep_min_aL','ep_max_aL','ep_min_aR','ep_max_aR','ep_min_el','ep_max_el','ep_min_ru','ep_max_ru']) settings[k]=s[k];
+        renderChannels();
+      }).catch(()=>{});
       bindGimbalCalStartButton();
     }
     $('#cal-alt').textContent=t.altitudeM.toFixed(1)+' m';

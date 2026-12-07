@@ -34,6 +34,8 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     }
     doc["alt_limit_enabled"] = s.altLimitEnabled;
     doc["failsafe_enabled"] = s.failsafeEnabled;
+    doc["fs_gain_floor"] = s.linkLostGainFloor;
+    doc["sc_every_boot"] = s.selfcheckEveryBoot;
     doc["batt_adc_enabled"] = s.battAdcEnabled;
     doc["has_ailerons"] = s.hasAilerons;
     doc["baro_rate_hz"] = s.baroRateHz;
@@ -62,6 +64,7 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     doc["ch_mode"] = s.map.chMode;
     doc["ch_emergency"] = s.map.chEmergency;
     doc["ch_selfcheck"] = s.map.chSelfcheck;
+    doc["ch_arm"] = s.map.chArm;
 
     doc["ep_min_aL"] = crsfToPercent(s.cal.endpointMin[AXIS_AILERON_L]);
     doc["ep_max_aL"] = crsfToPercent(s.cal.endpointMax[AXIS_AILERON_L]);
@@ -71,6 +74,14 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     doc["ep_max_el"] = crsfToPercent(s.cal.endpointMax[AXIS_ELEVATOR]);
     doc["ep_min_ru"] = crsfToPercent(s.cal.endpointMin[AXIS_RUDDER]);
     doc["ep_max_ru"] = crsfToPercent(s.cal.endpointMax[AXIS_RUDDER]);
+
+    // Neutrály gimbalů - jen ke čtení (nastavuje je průvodce kalibrace
+    // gimbalů), null = osa nemá platný neutrál.
+    static const char *NT_KEYS[AXIS_COUNT] = {"nt_aL", "nt_aR", "nt_el", "nt_ru"};
+    for (int i = 0; i < AXIS_COUNT; i++) {
+        if (s.cal.neutralValidMask & (1u << i)) doc[NT_KEYS[i]] = crsfToPercent(s.cal.neutral[i]);
+        else doc[NT_KEYS[i]] = nullptr;
+    }
 }
 
 static uint8_t clampChNum(long v) {
@@ -87,6 +98,8 @@ static void settingsFromJson(const JsonDocument &doc, Settings &s) {
     }
     if (!doc["alt_limit_enabled"].isNull()) s.altLimitEnabled = doc["alt_limit_enabled"].as<bool>();
     if (!doc["failsafe_enabled"].isNull()) s.failsafeEnabled = doc["failsafe_enabled"].as<bool>();
+    if (!doc["fs_gain_floor"].isNull()) s.linkLostGainFloor = doc["fs_gain_floor"].as<bool>();
+    if (!doc["sc_every_boot"].isNull()) s.selfcheckEveryBoot = doc["sc_every_boot"].as<bool>();
     if (!doc["batt_adc_enabled"].isNull()) s.battAdcEnabled = doc["batt_adc_enabled"].as<bool>();
     if (!doc["has_ailerons"].isNull()) s.hasAilerons = doc["has_ailerons"].as<bool>();
     if (!doc["baro_rate_hz"].isNull()) s.baroRateHz = (uint8_t)doc["baro_rate_hz"].as<int>();
@@ -115,6 +128,7 @@ static void settingsFromJson(const JsonDocument &doc, Settings &s) {
     if (!doc["ch_mode"].isNull()) s.map.chMode = clampChNum(doc["ch_mode"].as<long>());
     if (!doc["ch_emergency"].isNull()) s.map.chEmergency = clampChNum(doc["ch_emergency"].as<long>());
     if (!doc["ch_selfcheck"].isNull()) s.map.chSelfcheck = clampChNum(doc["ch_selfcheck"].as<long>());
+    if (!doc["ch_arm"].isNull()) s.map.chArm = clampChNum(doc["ch_arm"].as<long>());
 
     if (!doc["ep_min_aL"].isNull()) s.cal.endpointMin[AXIS_AILERON_L] = percentToCrsf(doc["ep_min_aL"].as<int>());
     if (!doc["ep_max_aL"].isNull()) s.cal.endpointMax[AXIS_AILERON_L] = percentToCrsf(doc["ep_max_aL"].as<int>());
@@ -261,6 +275,12 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["landProof"] = t.landProof;
     doc["selfcheckPhase"] = t.selfcheckPhase;
     doc["selfcheckValid"] = t.selfcheckValid;
+    doc["selfcheckErr"] = t.selfcheckErr;
+    doc["selfcheckErrAxis"] = t.selfcheckErrAxis;
+    doc["armed"] = t.armed;
+    doc["armBlock"] = t.armBlock;
+    doc["calReady"] = t.calReady;
+    doc["neutralsVerified"] = t.neutralsVerified;
     doc["accelValid"] = t.accelValid;
     doc["accelCalState"] = t.accelCalState;
     doc["accelCalStep"] = t.accelCalStep;
@@ -284,6 +304,8 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["gimbalCalStep"] = t.gimbalCalStep;
     doc["gimbalCalMinPercent"] = t.gimbalCalMinPercent;
     doc["gimbalCalMaxPercent"] = t.gimbalCalMaxPercent;
+    doc["gimbalCalCurPercent"] = t.gimbalCalCurPercent;
+    doc["gimbalCalErr"] = t.gimbalCalErr;
     doc["magValid"] = t.magValid;
     doc["haveChannels"] = t.haveChannels;
     doc["rxByteCount"] = t.rxByteCount;

@@ -31,7 +31,9 @@ a RESET a RGB LED WS2812 na GP10.
 Převodník CRSF → 6× PWM (25 × 16 mm, 1,3 g). Kromě serv umí měřit
 napětí baterie a posílá ho telemetrií zpět. Autor má na výstupech CH1
 křidélko L, CH2 výškovku, CH3 plyn (ESC), CH4 směrovku a CH6 křidélko P.
-CH5 nechává záměrně volný (v ELRS je to přepínač ARM).
+CH5 nechává záměrně volný: v ELRS je to AUX1, který ELRS bere jako
+přepínač ARM ([ExpressLRS – Switch Configs](https://www.expresslrs.org/software/switch-config/)), a modul ho od FW 1.3.0 čte jako ARM / DISARM motoru (viz
+[Stabilizace a režimy](Stabilizace-a-rezimy#arm--disarm-od-fw-130)).
 
 <img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" width="320">
 
@@ -147,7 +149,7 @@ Podrobný pinout: [docs/pinout.md](https://github.com/OK2MTW/FlightControler/blo
 | žlutá, pomalu bliká | probíhá selfcheck |
 | oranžová, rychle bliká | ztráta signálu – základní stabilizace |
 | oranžová, pomalu bliká | od zapnutí ještě nepřišel signál z přijímače |
-| modrá, pomalu bliká | chybí selfcheck (kalibrace) |
-| červená trvale | model stojí, WiFi zapnutá |
-| žlutá trvale | model stojí, WiFi vypnutá |
-| zelená / azurová / tlumeně bílá | za letu: plná stabilizace / výška a náklon / vypnuto |
+| modrá, pomalu bliká | `NO SC` – chybí kalibrace (akcelerometr, gimbaly, selfcheck), nejde ARM |
+| červená trvale | DISARM, WiFi zapnutá |
+| žlutá trvale | DISARM, WiFi vypnutá |
+| zelená / azurová / tlumeně bílá | ARM: plná stabilizace / výška a náklon / vypnuto |

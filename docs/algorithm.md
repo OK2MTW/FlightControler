@@ -101,15 +101,27 @@ CH7 režim po dobu aktivace.
 ```
 NORMAL --(ztráta rámců přijímače [CRSF nebo SBUS] > timeout)--> NO_LINK_STAB
 NO_LINK_STAB (vždy):
-  kniply pilota = 0 (střed), CH7/CH8 ignorovány, režim = MODE_FULL
-  throttle = -100 (motor vypnut)
+  kniply pilota = vlastní neutrály (kalibrace gimbalů, bez nich 0 %)
+  CH7/CH8 ignorovány, režim = MODE_FULL
+  gain = max(gain, 30 %)  [fs_gain_floor a kalibrace akcelerometru]
+  throttle = -100 (motor vypnut), stav ARM se drží
   [failsafe zapnutý a selfcheck platný] --> FAILSAFE_GLIDE
 FAILSAFE_GLIDE (navíc k NO_LINK_STAB):
-  t=0..10s: throttle = min(posledni_throttle, 40%)
-  t>10s:    throttle = 0%
-  po celou dobu: pitch_target = -3°  (přes ANGLE regulátor, viz výše)
-                 rudder = 20% (jedna strana, kruhový sestup)
+  pitch_target = -3°  (přes ANGLE regulátor, viz výše)
+  rudder = 20% (jedna strana, kruhový sestup)
+  throttle = -100 (motor vypnut; FW 1.2.0 chybně nechával až 40 % po 10 s)
 NO_LINK_STAB / FAILSAFE_GLIDE --(obnova rámců)--> NORMAL
+```
+
+ARM / DISARM (`arming.cpp`, od FW 1.3.0):
+
+```
+DISARM --(hrana přepínače ARM dole->nahoře & akcelerometr & selfcheck
+          & ověřené neutrály [& selfcheck v tomto běhu] & signál OK
+          & plyn <= -95 % & žádný průvodce)--> ARM
+ARM --(přepínač dole při platném signálu)--> DISARM
+bez signálu: stav se nemění, hrana se nevyhodnocuje
+DISARM: throttle = -100 (Matek i GP4), serva a stabilizace beze změny
 ```
 
 Před FW 1.2.0 se bez aktivního failsafe nestabilizovalo vůbec a i se
@@ -203,14 +215,16 @@ specifikaci.
 ## Selfcheck / kalibrace stavový automat
 
 ```
-IDLE --(CH9=+100 & throttle=-100)--> REFERENCE (5s)
+IDLE --(CH9=+100 nebo web UI & throttle=-100 & DISARM & kniply v neutrálech)--> REFERENCE (5s)
   průměruje se roll/pitch/gyro-zero a baro nulová výška
+  každý cyklus: kniply v neutrálech (±5 %), jinak přerušit, neutrály neověřené
 REFERENCE --(timeout 5s)--> BEEP_SHORT (3x DShot BEACON na GP4, throttle stále -100)
-BEEP_SHORT --> ENDPOINTS (10s)
-  zaznamenávají se min/max všech kanálů kromě throttle
-ENDPOINTS --(timeout 10s)--> BEEP_LONG (5s pípnutí přes throttle→ESC)
-BEEP_LONG --> uložení do NVS --> IDLE
+BEEP_SHORT --> uložení do NVS (selfcheckValid, neutralsVerified) --> IDLE
+throttle > -95 % kdykoli --> IDLE (přerušeno)
 ```
+
+Kalibrace koncových výchylek a neutrálů gimbalů je samostatný průvodce
+ve web UI (`gimbal_cal.cpp`), od selfchecku oddělený.
 
 6-bodová kalibrace akcelerometru běží jako samostatný, ručně spouštěný
 průvodce ve web UI (mimo tento selfcheck automat).

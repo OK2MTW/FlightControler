@@ -7,7 +7,35 @@ void SelfcheckSequence::abort() {
     _throttleOverride = -100;
 }
 
+static uint8_t axisChannel(const ChannelMap &m, uint8_t axis) {
+    switch (axis) {
+        case AXIS_AILERON_L: return m.aileronL;
+        case AXIS_AILERON_R: return m.aileronR;
+        case AXIS_ELEVATOR:  return m.elevator;
+        default:             return m.rudder;
+    }
+}
+
+bool SelfcheckSequence::checkNeutrals(const uint16_t chIn[CRSF_NUM_CHANNELS], const Settings &s) {
+    uint8_t req = requiredNeutralMask(s.hasAilerons);
+    if ((s.cal.neutralValidMask & req) != req) {
+        _lastError = SC_ERR_NO_NEUTRALS;
+        return false;
+    }
+    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
+        if (!(req & (1u << a))) continue;
+        int32_t d = (int32_t)chIn[axisChannel(s.map, a) - 1] - (int32_t)s.cal.neutral[a];
+        if (d > SELFCHECK_NEUTRAL_TOL || d < -SELFCHECK_NEUTRAL_TOL) {
+            _lastError = SC_ERR_NEUTRAL;
+            _errAxis = a;
+            return false;
+        }
+    }
+    return true;
+}
+
 void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePercent,
+                                const uint16_t chIn[CRSF_NUM_CHANNELS], bool armed,
                                 const AhrsState &ahrsState, const float rawGyroDps[3], float baroPressurePa,
                                 Settings &settingsOut, bool &settingsChanged) {
     settingsChanged = false;
@@ -18,6 +46,7 @@ void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePer
     // ENDPOINTS faze) - model ma po celou dobu stat v klidu, nic se
     // nevychyluje.
     if (_phase != SC_IDLE && throttlePercent > -95) {
+        _lastError = SC_ERR_THROTTLE;
         abort();
         return;
     }
@@ -29,7 +58,21 @@ void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePer
     _manualTriggerPending = false; // jednorázový příznak - spotřebuje se bez ohledu na výsledek
 
     if (_phase == SC_IDLE) {
+        if ((ch9Rising || manualTrigger) && armed) {
+            _lastError = SC_ERR_ARMED;
+            return;
+        }
         if ((ch9Rising || manualTrigger) && throttlePercent <= -95) {
+            // Kniply musí být puštěné (vlastní neutrály) po celou REFERENCE
+            // fázi - kontroluje se hned při startu i v každém cyklu níže.
+            if (!checkNeutrals(chIn, settingsOut)) {
+                if (settingsOut.cal.neutralsVerified) {
+                    settingsOut.cal.neutralsVerified = false;
+                    settingsChanged = true;
+                }
+                return;
+            }
+            _lastError = SC_ERR_NONE;
             _phase = SC_REFERENCE;
             _phaseStartMs = nowMs;
             _accumRoll = _accumPitch = _accumPressure = 0;
@@ -41,6 +84,12 @@ void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePer
 
     switch (_phase) {
         case SC_REFERENCE: {
+            if (!checkNeutrals(chIn, settingsOut)) {
+                settingsOut.cal.neutralsVerified = false;
+                settingsChanged = true;
+                abort();
+                return;
+            }
             _accumRoll += ahrsState.rollDeg;
             _accumPitch += ahrsState.pitchDeg;
             _accumGyro[0] += rawGyroDps[0];
@@ -69,7 +118,9 @@ void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePer
             beeper.update(nowMs, done);
             if (done) {
                 settingsOut.cal.selfcheckValid = true;
+                settingsOut.cal.neutralsVerified = true;
                 settingsChanged = true;
+                _doneThisBoot = true;
                 abort();
                 return;
             }

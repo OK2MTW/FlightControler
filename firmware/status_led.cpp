@@ -26,8 +26,7 @@ void statusLedInit() {
 }
 
 void statusLedUpdate(uint32_t nowMs, SystemState sysState, uint8_t flightMode,
-                      bool linkOk, bool selfcheckValid,
-                      bool wifiActive, bool flightActive) {
+                      bool linkOk, bool calReady, bool armed, bool wifiActive) {
     if (!initialized) return;
 
     uint32_t color;
@@ -50,15 +49,16 @@ void statusLedUpdate(uint32_t nowMs, SystemState sysState, uint8_t flightMode,
     } else if (!linkOk) {
         color = pixel.Color(25, 10, 0);
         pattern = PATTERN_SLOW_BLINK;
-    } else if (!selfcheckValid) {
+    } else if (!armed && !calReady) {
+        // NO SC - nejde ARM (chybí kalibrace / selfcheck / neutrály)
         color = pixel.Color(0, 0, 25);
         pattern = PATTERN_SLOW_BLINK;
-    } else if (!flightActive && wifiActive) {
-        // model stojí v klidu na zemi, WiFi AP pořád vysílá - červená
+    } else if (!armed && wifiActive) {
+        // DISARM, WiFi AP pořád vysílá - červená
         color = pixel.Color(30, 0, 0);
         pattern = PATTERN_SOLID;
-    } else if (!flightActive && !wifiActive) {
-        // model stojí v klidu na zemi, WiFi už je (automaticky) vypnutá - žlutá
+    } else if (!armed) {
+        // DISARM, WiFi už je (automaticky) vypnutá - žlutá
         color = pixel.Color(30, 30, 0);
         pattern = PATTERN_SOLID;
     } else {

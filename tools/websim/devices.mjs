@@ -10,7 +10,8 @@ export const DEVICES = {
 
 // Scénáře stavu modulu - viz mock.mjs
 export const SCENARIOS = {
-  normal:    'Normální stav (vše OK)',
+  normal:    'Normální stav (vše OK, ARM)',
+  disarm:    'Na zemi, motor zamčený (DISARM)',
   nolink:    'Ztráta signálu → základní stabilizace',
   failsafe:  'Ztráta signálu → failsafe (řízený sestup)',
   landed:    'Ztráta signálu → dosednuto',

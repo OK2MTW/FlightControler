@@ -5,11 +5,11 @@ import crypto from 'node:crypto';
 
 // Rozsahy = PARAM_TABLE v firmware/settings.cpp
 export const LIMITS = {
-  gain_rudder: [0, 1], gain_elevator: [0, 1], gain_aileron: [0, 1], kd_angle: [0, 1],
+  gain_rudder: [0.1, 1], gain_elevator: [0.1, 1], gain_aileron: [0.1, 1], kd_angle: [0, 1],
   gain_roll_to_rudder: [0, 1], max_correction: [0, 1], max_altitude_m: [0, 600], k_alt: [0.1, 2],
   alt_climb_thresh: [1, 15], alt_time_budget: [5, 30], kp_descent: [0.05, 1],
   rudder_alt_limit: [20, 100], alt_hysteresis: [1, 20], failsafe_pitch: [-15, 0],
-  rudder_failsafe: [5, 20], failsafe_thr_cap: [0, 60], failsafe_thr_to: [3, 30],
+  rudder_failsafe: [5, 20],
   batt_r1: [0, 1000], batt_r2: [0.1, 1000],
 };
 
@@ -19,20 +19,21 @@ const DEFAULT_SETTINGS = {
   max_correction: 1,
   max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
   rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
-  failsafe_thr_cap: 40, failsafe_thr_to: 10, batt_r1: 10, batt_r2: 1,
-  alt_limit_enabled: true, failsafe_enabled: true, batt_adc_enabled: true, has_ailerons: true,
+  batt_r1: 10, batt_r2: 1,
+  alt_limit_enabled: true, failsafe_enabled: true, fs_gain_floor: true, sc_every_boot: false, batt_adc_enabled: true, has_ailerons: true,
   baro_rate_hz: 5, input_protocol: 0, output_mode: 0, dshot_mode: 0, dshot_reversed: false,
   mag_remap_x: 1, mag_remap_y: 2, mag_remap_z: 3,
   rev_aL: false, rev_aR: false, rev_el: false, rev_ru: false,
   mode_low: 0, mode_mid: 1, mode_high: 2,
   ch_throttle: 3, ch_aileronL: 1, ch_aileronR: 6, ch_elevator: 2, ch_rudder: 4,
-  ch_mode: 7, ch_emergency: 8, ch_selfcheck: 9,
+  ch_mode: 7, ch_emergency: 8, ch_selfcheck: 9, ch_arm: 5,
   ep_min_aL: -100, ep_max_aL: 100, ep_min_aR: -100, ep_max_aR: 100,
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
+  nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrály gimbalů (jen ke čtení, null = nekalibrováno)
 };
 
-export const MODULE_VERSION = '1.2.0';
-export const NEWER_VERSION = '1.2.0';
+export const MODULE_VERSION = '1.3.0';
+export const NEWER_VERSION = '1.3.0';
 
 // Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
 export const FAKE_FW = Buffer.alloc(256 * 1024, 0xA5);
@@ -59,6 +60,7 @@ export function resetState() {
     accel: null, accelDone: false,
     magCalEnd: 0, magCalDone: false,
     gimbal: null,                // {step, min, max}
+    neutralsVerified: true,
     servo: null,
     bootAt: Date.now() - 345000, // uptime při startu 345 s
     partition: 'app0',
@@ -97,7 +99,7 @@ export function postAction(action) {
     case 'start_mag_cal': st.magCalEnd = now + 30000; st.magCalDone = false; break;
     case 'mag_cal_cancel': st.magCalEnd = 0; break;
     case 'start_gimbal_cal': st.gimbal = { step: 0, min: 0, max: 0 }; break;
-    case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) st.gimbal = null; } break;
+    case 'gimbal_cal_next_step': if (st.gimbal) { st.gimbal.step++; st.gimbal.min = st.gimbal.max = 0; if (st.gimbal.step > 3) { st.gimbal = null; st.neutralsVerified = false; } } break;
     case 'gimbal_cal_cancel': st.gimbal = null; break;
     case 'start_accel_cal': st.accel = { state: 1, step: 0, err: 0, avgEnd: 0 }; break;
     case 'accel_cal_capture': if (st.accel && st.accel.state === 1) { st.accel.state = 2; st.accel.avgEnd = now + 2000; } break;
@@ -157,12 +159,13 @@ export function getTelemetry(scenario, frozen) {
   const nolink = scenario === 'nolink';
   const landed = scenario === 'landed';
   const altlim = scenario === 'altlimit';
+  const disarm = scenario === 'disarm';
 
   // selfcheck: 5 s REFERENCE, 0,6 s pípnutí, pak platný
   let scPhase = 0;
   if (st.selfcheckStart) {
     const dt = now - st.selfcheckStart;
-    if (dt < 5000) scPhase = 1; else if (dt < 5600) scPhase = 2; else { st.selfcheckStart = 0; st.selfcheckDone = true; }
+    if (dt < 5000) scPhase = 1; else if (dt < 5600) scPhase = 2; else { st.selfcheckStart = 0; st.selfcheckDone = true; st.neutralsVerified = true; }
   }
   let magState = 0, magRemain = 0;
   if (st.magCalEnd) {
@@ -190,6 +193,15 @@ export function getTelemetry(scenario, frozen) {
   }
 
   const selfcheckValid = st.selfcheckDone || !uncal;
+  const accelValid = !uncal || st.accelDone;
+  const neutralsVerified = st.neutralsVerified && (!uncal || st.selfcheckDone);
+  const calReady = selfcheckValid && accelValid && neutralsVerified;
+  // ARM drží i bez signálu; na zemi (disarm), při kalibraci a bez kalibrace DISARM
+  const busy = !!(st.selfcheckStart || st.gimbal || st.magCalEnd || (st.accel && st.accel.state < 3));
+  const armed = calReady && !disarm && !busy;
+  const armBlock = armed ? 0 : !accelValid ? 1 : !selfcheckValid ? 2 : !neutralsVerified ? 3 :
+    !link ? 5 : busy ? 7 : 0;
+  if (link) ch[4] = armed ? 100 : -100;
   const magValid = st.magCalDone || !uncal;
   const heading = (87 + t * 6) % 360;
 
@@ -206,11 +218,13 @@ export function getTelemetry(scenario, frozen) {
     flightMode: 1,
     sysState: st.selfcheckStart ? 1 : failsafe ? 2 : altlim ? 3 : nolink ? 4 : 0,
     landDetected: landed, landStillMs: landed ? 7000 : 0, landProof: landed ? 1 : 0,
-    selfcheckPhase: scPhase, selfcheckValid,
-    accelValid: !uncal || st.accelDone, ...accelCal(),
+    selfcheckPhase: scPhase, selfcheckValid, selfcheckErr: 0, selfcheckErrAxis: 0,
+    armed, armBlock, calReady, neutralsVerified,
+    accelValid, ...accelCal(),
     magCalState: magState, magCalRemainingMs: magRemain,
     gimbalCalState: st.gimbal ? 1 : 0, gimbalCalStep: st.gimbal ? st.gimbal.step : 0,
     gimbalCalMinPercent: st.gimbal ? st.gimbal.min : 0, gimbalCalMaxPercent: st.gimbal ? st.gimbal.max : 0,
+    gimbalCalCurPercent: st.gimbal ? ch[[0, 5, 1, 3][st.gimbal.step]] : 0, gimbalCalErr: 0,
     magValid,
     haveChannels: link, rxByteCount: link ? Math.round(123456 + t * 3200) : 98765,
     channels: ch,

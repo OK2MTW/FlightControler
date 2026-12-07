@@ -6,7 +6,32 @@
 |---|---|
 | **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Plná stabilizace*, +100 *Výška a náklon* (lze přeřadit v Konfiguraci) |
 | **CH8** (2 polohy) | **nouzová stabilizace** – nahoře přebije CH7 nejtvrdší stabilizací, např. záchrana z vývrtky |
-| **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu) |
+| **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu, v DISARM) |
+| **CH5** (2 polohy) | **ARM / DISARM** motoru (od FW 1.3.0, kanál lze změnit v Konfiguraci) |
+
+## ARM / DISARM (od FW 1.3.0)
+
+**Netestováno** na HW (FW 1.3.0). Motor běží jen v **ARM**. Přepínač ARM je ve výchozím stavu na CH5 –
+v ELRS je to kanál AUX1, který ELRS posílá v každém paketu a sám ho
+bere jako 2polohový přepínač ARM (~1000 µs DISARM, ~2000 µs ARM; zdroj:
+[ExpressLRS – Switch Configs](https://www.expresslrs.org/software/switch-config/)).
+
+- **ARM** se zapne jen přepnutím přepínače zdola nahoru a jen když:
+  jsou hotové kalibrace (akcelerometr, gimbaly s neutrály, selfcheck),
+  je signál a plyn je na minimu.
+- Přepínač nahoře už při zapnutí modulu motor **neodjistí** – přepněte
+  dolů a znovu nahoru.
+- **DISARM** (přepínač dole): motor stojí, serva a stabilizace fungují
+  normálně (kontrola na zemi).
+- Ztráta signálu ARM nezruší – po návratu signálu ve vzduchu má pilot
+  plyn hned. Bez signálu je motor vypnutý vždy.
+- Proč nejde ARM, ukazuje aplikace (Stav → *Motor*). Volitelně
+  (Kalibrace → *Selfcheck po každém zapnutí*) jde ARM až po selfchecku
+  v tomto zapnutí.
+
+Telemetrie FM ve vysílači: `NO SC` (chybí kalibrace, nejde ARM),
+`DISARM`, `ARM MAN` / `ARM STAB` / `ARM A+B` (podle CH7), dále
+`NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`.
 
 | Režim | Křidélka + výškovka | Směrovka |
 |---|---|---|
@@ -20,7 +45,8 @@ přetlačí, ale při velké korekci mu nemusí zbýt rozsah (proto existuje
 
 ## Co znamenají gainy
 
-Gain se nastavuje v procentech 0–100 %. Neříká, kolik výchylky
+Gain se nastavuje v procentech 10–100 % (od FW 1.3.0 minimum 10 % –
+stabilizace se vypíná režimem CH7, ne gainem). Neříká, kolik výchylky
 stabilizace použije, ale **při jak velké odchylce dá plnou výchylku**:
 
 | Gain | Křidélka / výškovka: plná výchylka při odchylce | Směrovka: plná výchylka při vybočení | Použití |

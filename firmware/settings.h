@@ -47,6 +47,7 @@ struct ChannelMap {
     uint8_t chMode      = 7;   // 3-poloha
     uint8_t chEmergency = 8;   // 2-poloha
     uint8_t chSelfcheck = 9;   // 2-poloha
+    uint8_t chArm       = 5;   // 2-poloha ARM/DISARM (ELRS AUX1 = ARM), viz arming.h
 };
 
 // Index do polí endpointMin/Max a reverse - musí odpovídat pořadí zde
@@ -81,7 +82,26 @@ struct CalibrationData {
     // Naučené koncové hodnoty (CRSF 11-bit) - index dle StabAxis
     uint16_t endpointMin[AXIS_COUNT] = {CRSF_CHANNEL_MIN, CRSF_CHANNEL_MIN, CRSF_CHANNEL_MIN, CRSF_CHANNEL_MIN};
     uint16_t endpointMax[AXIS_COUNT] = {CRSF_CHANNEL_MAX, CRSF_CHANNEL_MAX, CRSF_CHANNEL_MAX, CRSF_CHANNEL_MAX};
+
+    // --- od CAL2 (FW 1.3.0) ---
+    // Vlastní neutrál (střed s trimem) každé osy, zaznamenaný průvodcem
+    // kalibrace gimbalů (gimbal_cal.h). Platnost po osách (bit = StabAxis);
+    // po migraci z CAL1 jsou neutrály neplatné -> selfcheck neprojde,
+    // dokud pilot neprojde průvodce znovu.
+    uint16_t neutral[AXIS_COUNT] = {CRSF_CHANNEL_MID, CRSF_CHANNEL_MID, CRSF_CHANNEL_MID, CRSF_CHANNEL_MID};
+    uint8_t  neutralValidMask = 0;
+    // Selfcheck ověřil, že kniply v klidu sedí s neutrály (selfcheck.cpp).
+    // Smaže se při nové kalibraci gimbalů nebo neprošlé kontrole neutrálů.
+    // Reference senzorů (selfcheckValid) tím zůstává platná - jen nejde ARM.
+    bool     neutralsVerified = false;
 };
+
+// Osy, které musí mít platný neutrál (bez aileronů jen elevator + rudder).
+inline uint8_t requiredNeutralMask(bool hasAilerons) {
+    uint8_t m = (1u << AXIS_ELEVATOR) | (1u << AXIS_RUDDER);
+    if (hasAilerons) m |= (1u << AXIS_AILERON_L) | (1u << AXIS_AILERON_R);
+    return m;
+}
 
 // ---------------------------------------------------------------------
 // Kompletní konfigurace - viz docs/parameters.md pro popis a rozsahy.
@@ -103,7 +123,8 @@ struct Settings {
     int8_t magRemapY = 2;
     int8_t magRemapZ = 3;
 
-    // Gainy jsou podíl 0..1 (web UI 0-100 %). 100 % = nejtvrdší
+    // Gainy jsou podíl 0,1..1 (web UI 10-100 %, minimum 10 % - stabilizace
+    // se vypíná režimem, ne gainem). 100 % = nejtvrdší
     // stabilizace (= nouzový režim CH8): plná výchylka při chybě 15°
     // (aileron/elevator), resp. při 50 °/s vybočení (rudder). 40 % =
     // plná výchylka při 37,5°, běžné létání. Viz stabilizer.cpp.
@@ -145,9 +166,14 @@ struct Settings {
 
     float failsafePitchTargetDeg   = -3.0f;
     float rudderFailsafePct        = 20.0f;
-    float failsafeThrottleCapPct   = 40.0f;
-    float failsafeThrottleTimeoutS = 10.0f;
     bool  failsafeEnabled          = true;
+    // Při ztrátě signálu se gainy zvednou aspoň na LINK_LOST_GAIN_FLOOR
+    // (stabilizer.cpp), jen s platnou kalibrací akcelerometru.
+    bool  linkLostGainFloor        = true;
+
+    // Selfcheck po každém zapnutí: ARM jde až po selfchecku v tomto běhu
+    // modulu (uložený selfcheck z dřívějška nestačí). Výchozí vypnuto.
+    bool  selfcheckEveryBoot       = false;
 
     uint8_t baroRateHz = 5;  // povolené hodnoty: 1, 5, 10
 
@@ -164,10 +190,11 @@ struct Settings {
 
     CalibrationData cal;
 
-    // "FCS2" - verze layoutu pro NVS validaci. FCS2 (FW 1.1.0): gainy
-    // přeškálované na 0..1 + maxCorrection; staré FCS1 se zahodí
-    // (výchozí hodnoty), kalibrace má vlastní blob a zůstane.
-    static const uint32_t MAGIC = 0x46435332;
+    // "FCS3" - verze layoutu pro NVS validaci. FCS2 (FW 1.1.0): gainy
+    // přeškálované na 0..1 + maxCorrection. FCS3 (FW 1.3.0): ARM kanál,
+    // bez stropu plynu ve failsafe, spodní mez gainů. Starší layout se
+    // zahodí (výchozí hodnoty), kalibrace má vlastní blob a zůstane.
+    static const uint32_t MAGIC = 0x46435333;
     uint32_t magic = MAGIC;
 };
 

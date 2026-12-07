@@ -11,12 +11,12 @@
 //   3. Selfcheck aktivní              -> žlutá, pomalé blikání
 //   4. Ztráta signálu, základní stabilizace -> oranžová, rychlé blikání
 //   4b. Není spojení s přijímačem (ještě nepřišly kanály) -> oranžová, pomalé blikání
-//   5. Není platná selfcheck kalibrace -> modrá, pomalé blikání
-//   6. Model v klidu na zemi (throttle na minimu A žádný pohyb):
+//   5. NO SC - nejde ARM, chybí kalibrace akcelerometru / selfcheck /
+//      neutrály gimbalů (arming.h)  -> modrá, pomalé blikání
+//   6. DISARM (motor zamčený):
 //        WiFi AP aktivní   -> červená, trvale
 //        WiFi AP vypnutá   -> žlutá, trvale
-//   7. Za letu (throttle běží NEBO se model hýbe) - normální provoz dle
-//      CH7 režimu:
+//   7. ARM - barva dle CH7 režimu:
 //        MODE_OFF      -> tlumeně bílá, trvale
 //        MODE_FULL     -> zelená, trvale
 //        MODE_ALT_BANK -> azurová (cyan), trvale
@@ -25,5 +25,4 @@
 // ---------------------------------------------------------------------
 void statusLedInit();
 void statusLedUpdate(uint32_t nowMs, SystemState sysState, uint8_t flightMode,
-                      bool linkOk, bool selfcheckValid,
-                      bool wifiActive, bool flightActive);
+                      bool linkOk, bool calReady, bool armed, bool wifiActive);

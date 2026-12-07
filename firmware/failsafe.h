@@ -15,20 +15,14 @@
 class FailsafeController {
 public:
     // linkOk = CRSF ramce prichazeji v ramci timeoutu.
-    // lastKnownThrottleStickPercent = posledni znama hodnota throttle
-    // (stick skala -100..100) predtim, nez spojeni vypadlo.
-    void update(uint32_t nowMs, bool linkOk, int16_t lastKnownThrottleStickPercent, const Settings &s);
+    void update(bool linkOk, const Settings &s);
 
     bool active() const { return _active; }
-    int16_t throttleStickPercent() const { return _throttleStickPercent; }
     float pitchTargetDeg() const { return _pitchTargetDeg; }
     int16_t rudderOverridePercent() const { return _rudderPercent; }
 
 private:
     bool _active = false;
-    uint32_t _activatedAtMs = 0;
-    float _entryEnginePercent = 0;
-    int16_t _throttleStickPercent = -100;
     float _pitchTargetDeg = 0;
     int16_t _rudderPercent = 0;
 };

@@ -69,12 +69,6 @@
 #define WIFI_GESTURE_STICK_THRESH   (-95) // gesto pro opětovné zapnutí: throttle+aileronL/R+elevator+rudder <= tato hodnota
 
 // ---------------------------------------------------------------------
-// Stavová LED (status_led.h) - práh pohybu pro rozlišení "model v klidu
-// na zemi" vs. "za letu" (viz WiFi/žlutá-červená indikace).
-// ---------------------------------------------------------------------
-#define LED_MOVEMENT_GYRO_DPS_THRESH 15.0f
-
-// ---------------------------------------------------------------------
 // Verze firmware (datum+čas kompilace) - jen pro vizuální potvrzení ve
 // web UI (záložka "FW update"), že USB/OTA update skutečně nahrál nový
 // obraz (jinak to není z venku poznat, obraz vypadá/chová se stejně).

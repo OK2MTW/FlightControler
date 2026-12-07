@@ -10,11 +10,14 @@ v aplikaci vypnout. Základní stabilizace při ztrátě signálu platí vždy.
 Když modul přestane dostávat platné rámce od přijímače, **vždy**
 stabilizuje (od FW 1.2.0):
 
-- kniply se nastaví na střed – nezáleží na tom, co pilot v okamžiku
-  ztráty držel;
+- kniply se nastaví na vlastní neutrály (střed s trimem z
+  [kalibrace gimbalů](Kalibrace#kalibrace-gimbalů-krajní-polohy-a-neutrály))
+  – nezáleží na tom, co pilot v okamžiku ztráty držel;
 - zapne se plná stabilizace bez ohledu na přepínač režimu CH7 a nouzové
-  stabilizace CH8 (platí běžné gainy);
-- motor se hned vypne.
+  stabilizace CH8; gainy se zvednou aspoň na 30 % (od FW 1.3.0, jde
+  vypnout, jen s kalibrací akcelerometru);
+- **motor se hned vypne**. Stav ARM se drží – po návratu signálu má
+  pilot plyn hned.
 
 Tohle nejde vypnout. Bez selfchecku se model vyrovnává podle kalibrace
 akcelerometru. Na failsafe Matek převodníku se spoléhat nedá – modul
@@ -25,8 +28,9 @@ mu posílá rámce dál.
 Volitelně (v aplikaci **Failsafe → Řízený sestup**, vyžaduje selfcheck)
 modul navíc řídí let:
 
-- **Plyn:** nad 40 % se sníží na 40 %, nižší zůstane. Nejpozději po
-  10 s se motor vypne.
+- **Motor je vypnutý** (od FW 1.3.0). FW 1.2.0 tu chybně nechával až
+  40 % plynu po dobu až 10 s – model bez signálu nesmí letět dál (mezi
+  lidi, do zástavby, nad letiště). Aktualizujte na 1.3.0.
 - **Řízení:** cílový úhel −3° (příď mírně dolů) a směrovka 20 % →
   klouzavý sestup v kruzích.
 - Trvá do obnovení signálu.

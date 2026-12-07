@@ -98,12 +98,13 @@ static const char *flightModeText(const TelemetryInputs &in) {
     default: break;
     }
     if (!in.linkOk) return "NO LINK"; // jeste nikdy neprisly kanaly
+    if (!in.armed) return in.calReady ? "DISARM" : "NO SC"; // NO SC = nejde ARM, chybi kalibrace/selfcheck
     switch ((FlightMode)in.flightMode) {
-    case MODE_OFF:      return "MANUAL";
-    case MODE_FULL:     return "STAB";
-    case MODE_ALT_BANK: return "ALT+BANK";
+    case MODE_OFF:      return "ARM MAN";
+    case MODE_FULL:     return "ARM STAB";
+    case MODE_ALT_BANK: return "ARM A+B";
     }
-    return "?";
+    return "ARM";
 }
 
 static bool sendFlightMode(HardwareSerial &port, const TelemetryInputs &in) {

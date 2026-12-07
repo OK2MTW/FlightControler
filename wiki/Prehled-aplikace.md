@@ -11,7 +11,8 @@ hodnoty jsou ukázkové.
 
 Živý přehled: spojení s přijímačem, senzory, baterie (vlastní měření
 a z Mateku), režim, stav (normální, bez signálu, failsafe, výškový
-strop), výška. Přepínač **Nevypínat WiFi** se hodí pro test
+strop), výška a **Motor** (`ARM` / `DISARM` / `NO SC`, pod tím proč
+nejde ARM). Přepínač **Nevypínat WiFi** se hodí pro test
 motoru na zemi (WiFi se jinak vypne při plynu nad 15 %). Před letem ho
 vypněte.
 
@@ -34,10 +35,11 @@ zablokuje, aby nešlo uložit nastavení „naslepo“:
 - **Výstup ESC** na GP4: vypnuto / standardní PWM (ověřeno s BLHeli 14).
   Volby DShot jsou ve firmware, ale nejsou ověřené.
 - **Mapování kanálů:** která funkce je na kterém kanálu (výchozí: křidélka
-  1 a 6, výškovka 2, plyn 3, směrovka 4, režim 7, nouzová stabilizace 8,
-  selfcheck 9).
+  1 a 6, výškovka 2, plyn 3, směrovka 4, ARM 5, režim 7, nouzová
+  stabilizace 8, selfcheck 9).
 - **Režim CH7:** který režim je na které poloze přepínače.
-- **Koncové výchylky** (vyplní kalibrace gimbalů) a **měření baterie**.
+- **Koncové výchylky a neutrály** (vyplní kalibrace gimbalů, neutrály
+  jen ke čtení) a **měření baterie**.
 
 <img src="img/konfigurace.png" alt="Konfigurace" width="260">
 

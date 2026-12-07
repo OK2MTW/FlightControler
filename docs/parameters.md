@@ -16,8 +16,8 @@ letech.
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
-| Gain_elevator | P člen – síla korekce pitch | 40 % | 0 % | 100 % | % |
-| Gain_aileron | P člen – síla korekce roll (sdíleno L/R) | 40 % | 0 % | 100 % | % |
+| Gain_elevator | P člen – síla korekce pitch | 40 % | 10 % | 100 % | % |
+| Gain_aileron | P člen – síla korekce roll (sdíleno L/R) | 40 % | 10 % | 100 % | % |
 | Kd_angle | D člen – tlumení podle gyro rate (sdíleno pitch/roll) | 10 % | 0 % | 100 % | % |
 | max_correction | max. korekce (autorita): o kolik smí stabilizace posunout kormidlo proti kniplu, platí pro všechny osy | 100 % | 0 % | 100 % | % výchylky |
 | Reverse (4x) | inverze směru korekce per signál | vypnuto | – | – | bool |
@@ -62,7 +62,7 @@ na 1.1.0 se nastavení (kromě kalibrací) vrátí na výchozí hodnoty
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
-| Gain_rudder | síla tlumení yaw rate | 40 % | 0 % | 100 % | % |
+| Gain_rudder | síla tlumení yaw rate | 40 % | 10 % | 100 % | % |
 | has_ailerons | model má ailerony (v2.4) | Ano | – | – | bool |
 | gain_roll_to_rudder | P člen – část roll korekce přimíchaná do rudder, jen když has_ailerons=Ne (v2.4); stejná škála jako Gain_aileron | 0 % | 0 % | 100 % | % |
 
@@ -97,16 +97,29 @@ Max. úhel klesání je pevně 45° (bezpečnostní strop, needitovatelné).
 
 ## Failsafe – ztráta spojení
 
-Základní stabilizace při ztrátě signálu (kniply na střed, plná
-stabilizace, motor vypnut) nemá parametry a nejde vypnout. Parametry níže
-patří k řízenému sestupu (failsafe, `failsafe_enabled`).
+Základní stabilizace při ztrátě signálu (kniply na vlastní neutrály,
+plná stabilizace, motor vypnut) nejde vypnout. Motor je při ztrátě
+signálu vždy vypnutý, i v řízeném sestupu (od FW 1.3.0; parametry
+`failsafe_thr_cap` a `failsafe_thr_to` z FW 1.2.0 jsou zrušené).
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
+| fs_gain_floor | spodní mez gainů 30 % při ztrátě signálu (jen s kalibrací akcelerometru) | zapnuto | – | – | bool |
+| failsafe_enabled | řízený sestup (vyžaduje selfcheck) | zapnuto | – | – | bool |
 | FAILSAFE_PITCH_TARGET | cílový nose-down úhel při klouzavém sestupu | -3 | -15 | 0 | ° |
 | RUDDER_FAILSAFE | výchylka rudder pro kroužení | 20 | 5 | 20 | % |
-| FAILSAFE_THROTTLE_CAP | strop throttle prvních N sekund | 40 | 0 | 60 | % |
-| FAILSAFE_THROTTLE_TIMEOUT | po jaké době se throttle vypne úplně | 10 | 3 | 30 | s |
+
+## ARM a selfcheck (od FW 1.3.0)
+
+| Parametr | Popis | Výchozí | Možnosti |
+|---|---|---|---|
+| ch_arm | kanál přepínače ARM/DISARM | 5 | 1–16 |
+| sc_every_boot | selfcheck po každém zapnutí (ARM až po selfchecku v tomto běhu) | vypnuto | bool |
+
+Pevné konstanty: tolerance kontroly neutrálů v selfchecku ±41 CRSF
+jednotek (~5 %, `SELFCHECK_NEUTRAL_TOL`), neutrál v kalibraci gimbalů
+aspoň 40 jednotek od kraje (`GIMBAL_NEUTRAL_MARGIN`), spodní mez gainů
+bez signálu 30 % (`LINK_LOST_GAIN_FLOOR`).
 
 ## Telemetrie a vstup
 

@@ -13,18 +13,67 @@ static const char *NVS_KEY_CAL   = "cal";
 // změně tiše smazalo i hodiny práce strávené kalibrací - viz
 // docs/README-status.md. CAL_MAGIC se mění, jen pokud se změní
 // samotný layout CalibrationData (mnohem stabilnější než zbytek Settings).
-#define CAL_MAGIC 0x43414C31u // "CAL1"
+#define CAL_MAGIC    0x43414C32u // "CAL2" (FW 1.3.0) - CAL1 + neutrály gimbalů
+#define CAL_MAGIC_V1 0x43414C31u // "CAL1" (FW do 1.2.x) - migruje se, viz níže
 struct CalBlob {
     uint32_t magic;
     CalibrationData data;
 };
 
+// Přesná kopie layoutu CalibrationData z FW <= 1.2.x (CAL1). NEMĚNIT -
+// slouží jen k migraci uložené kalibrace na CAL2.
+struct CalibrationDataV1 {
+    float accelOffset[3];
+    float accelScale[3];
+    bool  accelValid;
+    float magOffset[3];
+    float magScale[3];
+    bool  magValid;
+    float refRollDeg;
+    float refPitchDeg;
+    float gyroBiasDps[3];
+    float baroZeroPressurePa;
+    bool  selfcheckValid;
+    uint16_t endpointMin[AXIS_COUNT];
+    uint16_t endpointMax[AXIS_COUNT];
+};
+struct CalBlobV1 {
+    uint32_t magic;
+    CalibrationDataV1 data;
+};
+
+static_assert(sizeof(CalBlob) != sizeof(CalBlobV1), "CAL2 a CAL1 se rozlisuji delkou");
+
+static void migrateCalV1(const CalibrationDataV1 &o, CalibrationData &n) {
+    n = CalibrationData();
+    for (int i = 0; i < 3; i++) {
+        n.accelOffset[i] = o.accelOffset[i];
+        n.accelScale[i] = o.accelScale[i];
+        n.magOffset[i] = o.magOffset[i];
+        n.magScale[i] = o.magScale[i];
+        n.gyroBiasDps[i] = o.gyroBiasDps[i];
+    }
+    n.accelValid = o.accelValid;
+    n.magValid = o.magValid;
+    n.refRollDeg = o.refRollDeg;
+    n.refPitchDeg = o.refPitchDeg;
+    n.baroZeroPressurePa = o.baroZeroPressurePa;
+    n.selfcheckValid = o.selfcheckValid;
+    for (int i = 0; i < AXIS_COUNT; i++) {
+        n.endpointMin[i] = o.endpointMin[i];
+        n.endpointMax[i] = o.endpointMax[i];
+    }
+    // neutrály v CAL1 nebyly -> neplatné (výchozí), selfcheck je bude chtít
+    n.neutralValidMask = 0;
+    n.neutralsVerified = false;
+}
+
 const ParamDesc PARAM_TABLE[] = {
     // Gainy, Kd a max. korekce jsou podíl 0..1, web UI je ukazuje jako 0-100 %.
     // Význam 100 % viz stabilizer.cpp (GAIN_FULL_*) a docs/parameters.md.
-    {"gain_rudder",      &Settings::gainRudder,               0.0f,   1.0f},
-    {"gain_elevator",    &Settings::gainElevator,             0.0f,   1.0f},
-    {"gain_aileron",     &Settings::gainAileron,              0.0f,   1.0f},
+    {"gain_rudder",      &Settings::gainRudder,               0.1f,   1.0f},
+    {"gain_elevator",    &Settings::gainElevator,             0.1f,   1.0f},
+    {"gain_aileron",     &Settings::gainAileron,              0.1f,   1.0f},
     {"kd_angle",         &Settings::kdAngle,                  0.0f,   1.0f},
     {"gain_roll_to_rudder", &Settings::gainRollToRudder,      0.0f,   1.0f},
     {"max_correction",   &Settings::maxCorrection,            0.0f,   1.0f},
@@ -37,8 +86,6 @@ const ParamDesc PARAM_TABLE[] = {
     {"alt_hysteresis",   &Settings::altLimitHysteresisM,      1.0f,   20.0f},
     {"failsafe_pitch",   &Settings::failsafePitchTargetDeg,   -15.0f, 0.0f},
     {"rudder_failsafe",  &Settings::rudderFailsafePct,        5.0f,   20.0f},
-    {"failsafe_thr_cap", &Settings::failsafeThrottleCapPct,   0.0f,   60.0f},
-    {"failsafe_thr_to",  &Settings::failsafeThrottleTimeoutS, 3.0f,   30.0f},
     {"batt_r1",          &Settings::battDividerR1kOhm,        0.0f,   1000.0f},
     {"batt_r2",          &Settings::battDividerR2kOhm,        0.1f,   1000.0f},
 };
@@ -86,6 +133,7 @@ void settingsClampAll(Settings &s) {
     s.map.chMode      = clampChannel(s.map.chMode);
     s.map.chEmergency = clampChannel(s.map.chEmergency);
     s.map.chSelfcheck = clampChannel(s.map.chSelfcheck);
+    s.map.chArm       = clampChannel(s.map.chArm);
 
     // endpointy - min musí být < max, jinak reset na plný rozsah (bezpečný fallback)
     for (int i = 0; i < AXIS_COUNT; i++) {
@@ -93,7 +141,12 @@ void settingsClampAll(Settings &s) {
             s.cal.endpointMin[i] = CRSF_CHANNEL_MIN;
             s.cal.endpointMax[i] = CRSF_CHANNEL_MAX;
         }
+        // neutrál musí ležet uvnitř rozsahu, jinak neplatný
+        if (s.cal.neutral[i] <= s.cal.endpointMin[i] || s.cal.neutral[i] >= s.cal.endpointMax[i]) {
+            s.cal.neutralValidMask &= (uint8_t)~(1u << i);
+        }
     }
+    s.cal.neutralValidMask &= (1u << AXIS_COUNT) - 1;
 
     s.magic = Settings::MAGIC;
 }
@@ -113,11 +166,22 @@ static bool loadCalibrationBlob(CalibrationData &out) {
     Preferences prefs;
     if (!prefs.begin(NVS_NAMESPACE, true)) return false;
     bool ok = false;
-    if (prefs.getBytesLength(NVS_KEY_CAL) == sizeof(CalBlob)) {
+    size_t len = prefs.getBytesLength(NVS_KEY_CAL);
+    if (len == sizeof(CalBlob)) {
         CalBlob blob;
         prefs.getBytes(NVS_KEY_CAL, &blob, sizeof(blob));
         if (blob.magic == CAL_MAGIC) {
             out = blob.data;
+            ok = true;
+        }
+    } else if (len == sizeof(CalBlobV1)) {
+        // Migrace CAL1 -> CAL2: kalibrace z FW <= 1.2.x zůstane, jen
+        // neutrály gimbalů jsou neplatné. Nový formát se zapíše při
+        // nejbližším uložení (settingsSave / settingsSaveCalibration).
+        CalBlobV1 old;
+        prefs.getBytes(NVS_KEY_CAL, &old, sizeof(old));
+        if (old.magic == CAL_MAGIC_V1) {
+            migrateCalV1(old.data, out);
             ok = true;
         }
     }

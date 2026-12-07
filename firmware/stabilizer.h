@@ -11,10 +11,12 @@
 // Priorita (nejvic konzervativni / bezpecny vyhrava, viz docs/algorithm.md):
 //   1. normalni rezim (OFF/FULL/ALT_BANK) + CH8 nouzova stabilizace
 //   1b. ztrata signalu (vzdy, nezavisle na CH7 a nastaveni failsafe):
-//      kniply pilota na stred, vynucena plna stabilizace (MODE_FULL),
-//      CH8 se ignoruje, motor vypnut
+//      kniply pilota na vlastni neutraly (kalibrace gimbalu), vynucena
+//      plna stabilizace (MODE_FULL), CH8 se ignoruje, gainy aspon
+//      LINK_LOST_GAIN_FLOOR, motor vypnut
 //   2. rozsireny failsafe (ztrata spojeni, lze vypnout) navic prepisuje
-//      throttle/pitch/rudder - rizeny sestup v kruzich
+//      pitch/rudder - rizeny sestup v kruzich (motor vypnuty)
+//   DISARM (arming.h): plyn -100, serva a stabilizace beze zmeny
 //   3. vyskovy strop muze pitch jen zpritnit (MIN), pri agresivnim
 //      sestupu navic prepisuje throttle a rudder
 // ---------------------------------------------------------------------
@@ -25,6 +27,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
                         const AhrsState &ahrsState,
                         bool linkOk,
                         bool imuOk,
+                        bool armed,
                         SystemState &sysStateOut,
                         uint8_t &flightModeOut);
 

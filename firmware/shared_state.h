@@ -52,6 +52,12 @@ struct TelemetrySnapshot {
     float accelCalResOffset[3] = {0, 0, 0}; // poslední výsledek kalibrace (i neplatný)
     float accelCalResScale[3] = {1, 1, 1};
     bool selfcheckValid = false;
+    uint8_t selfcheckErr = 0;     // viz selfcheck.h SelfcheckError (poslední pokus)
+    uint8_t selfcheckErrAxis = 0; // StabAxis pro SC_ERR_NEUTRAL
+    bool armed = false;           // viz arming.h
+    uint8_t armBlock = 0;         // viz arming.h ArmBlock
+    bool calReady = false;        // kalibrace pro ARM v pořádku (jinak telemetrie NO SC)
+    bool neutralsVerified = false; // selfcheck ověřil neutrály gimbalů (settings.h)
     bool accelValid = false;
     uint8_t magCalState = 0;      // viz mag_cal.h MagCalState
     uint32_t magCalRemainingMs = 0;
@@ -61,6 +67,8 @@ struct TelemetrySnapshot {
     uint8_t gimbalCalStep = 0;    // 0..AXIS_COUNT-1, viz StabAxis
     int16_t gimbalCalMinPercent = 0;
     int16_t gimbalCalMaxPercent = 0;
+    int16_t gimbalCalCurPercent = 0; // aktuální poloha kalibrované osy (budoucí neutrál)
+    uint8_t gimbalCalErr = 0;        // viz gimbal_cal.h GimbalCalError
 
     // Živý monitor kanálů (web UI diagnostika) - surové přijaté hodnoty
     // od přijímače v procentech (-100..100), NEupravené stabilizací.

@@ -18,6 +18,13 @@ StabilizerDebug stabDebug;
 #define GAIN_FULL_YAW_RATE_DPS        50.0f  // yaw rate, ktera pri gainu rudder 100 % da 100% korekce
 #define RATE_FULL_DEFLECTION_DPS     250.0f  // gyro rate (aileron/elevator D clen) pri Kd=100 % -> 100%
 #define EMERGENCY_GAIN                1.0f  // CH8 - nejtvrdsi stabilizace (100 %), plna autorita
+#define LINK_LOST_GAIN_FLOOR          0.3f  // spodni mez gainu pri ztrate signalu (Settings::linkLostGainFloor)
+
+// Vlastni neutral osy v procentech (kalibrace gimbalu), bez platneho stred.
+static int16_t neutralPercent(const Settings &s, uint8_t axis) {
+    if (!(s.cal.neutralValidMask & (1u << axis))) return 0;
+    return crsfToPercent(s.cal.neutral[axis]);
+}
 
 static float clampCorrection(float v, float maxPct) {
     if (v > maxPct) return maxPct;
@@ -59,11 +66,10 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
                         const AhrsState &ahrsState,
                         bool linkOk,
                         bool imuOk,
+                        bool armed,
                         SystemState &sysStateOut,
                         uint8_t &flightModeOut) {
     memcpy(chOut, chIn, sizeof(uint16_t) * CRSF_NUM_CHANNELS);
-
-    static int16_t lastKnownThrottleStick = -100;
 
     int16_t pilotThrottle  = crsfToPercent(chIn[s.map.throttle - 1]);
     int16_t pilotAileronL  = crsfToPercent(chIn[s.map.aileronL - 1]);
@@ -71,19 +77,18 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     int16_t pilotElevator  = crsfToPercent(chIn[s.map.elevator - 1]);
     int16_t pilotRudder    = crsfToPercent(chIn[s.map.rudder - 1]);
 
-    if (linkOk) lastKnownThrottleStick = pilotThrottle;
-
     // --- Ztrata signalu: zakladni stabilizace (vzdy, nelze vypnout) ---
     // Posledni polohy kniplu ani posledni CH7/CH8 se nepouzivaji: pilot
     // mohl v okamziku ztraty drzet plnou vychylku nebo mit stabilizaci
-    // vypnutou. Kniply na stred, vynucena plna stabilizace (MODE_FULL,
-    // i z ALT_BANK) s beznymi gainy. Motor se vypina nize (throttle).
+    // vypnutou. Kniply na vlastni neutraly (stred s trimem z kalibrace
+    // gimbalu, bez ni stred), vynucena plna stabilizace (MODE_FULL, i z
+    // ALT_BANK), gainy aspon LINK_LOST_GAIN_FLOOR. Motor se vypina nize.
     const bool linkLost = !linkOk;
     if (linkLost) {
-        pilotAileronL = 0;
-        pilotAileronR = 0;
-        pilotElevator = 0;
-        pilotRudder = 0;
+        pilotAileronL = neutralPercent(s, AXIS_AILERON_L);
+        pilotAileronR = neutralPercent(s, AXIS_AILERON_R);
+        pilotElevator = neutralPercent(s, AXIS_ELEVATOR);
+        pilotRudder = neutralPercent(s, AXIS_RUDDER);
     }
 #if LAND_DETECT_ACT
     const bool landedAct = linkLost && landingDetector.landed();
@@ -112,6 +117,13 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     float gainAil = emergency ? EMERGENCY_GAIN : s.gainAileron;
     float gainElev = emergency ? EMERGENCY_GAIN : s.gainElevator;
     float gainRud = emergency ? EMERGENCY_GAIN : s.gainRudder;
+    // Spodni mez gainu pri ztrate signalu - jen s kalibraci akcelerometru
+    // (bez ni neni poloha spolehliva a tvrdsi zasah by mohl skodit).
+    if (linkLost && s.linkLostGainFloor && s.cal.accelValid) {
+        if (gainAil < LINK_LOST_GAIN_FLOOR) gainAil = LINK_LOST_GAIN_FLOOR;
+        if (gainElev < LINK_LOST_GAIN_FLOOR) gainElev = LINK_LOST_GAIN_FLOOR;
+        if (gainRud < LINK_LOST_GAIN_FLOOR) gainRud = LINK_LOST_GAIN_FLOOR;
+    }
     // Max. korekce (autorita stabilizace) v % vychylky; CH8 ji ignoruje.
     float maxCorrPct = emergency ? 100.0f : s.maxCorrection * 100.0f;
 
@@ -126,7 +138,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // (altitudeLimitController) se aktualizuje jiz drive v firmware.ino,
     // protoze potrebuje aktualni vysku/klesavou rychlost z baro, ktere
     // tento modul primo nezna - zde uz jen cteme jeho aktualni stav.
-    failsafeController.update(nowMs, linkOk, lastKnownThrottleStick, s);
+    failsafeController.update(linkOk, s);
 
     // pitch offset = nejvic konzervativni (nejzapornejsi = nejvic nose-down) ze vsech zdroju
     if (failsafeController.active()) {
@@ -197,14 +209,15 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     chOut[s.map.elevator - 1] = clampToEndpoint(outElevator, s, AXIS_ELEVATOR);
     chOut[s.map.rudder - 1]   = clampToEndpoint(outRudder, s, AXIS_RUDDER);
 
-    // --- Throttle: selfcheck > failsafe/vyskovy strop (MIN = bezpecnejsi) > pilot ---
+    // --- Throttle: selfcheck > DISARM / ztrata signalu / vyskovy strop (motor vypnut) > pilot ---
     int16_t outThrottle = pilotThrottle;
-    if (failsafeController.active()) outThrottle = failsafeController.throttleStickPercent();
-    // Ztrata spojeni BEZ aktivniho failsafe (vypnuty ve web UI nebo chybi
-    // selfcheck) -> motor vypnout. Drive se posilal posledni znamy throttle
-    // donekonecna - spoleh na failsafe Matek prevodniku nefungoval (ESP32 mu
-    // posila ramce dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
-    else if (!linkOk) outThrottle = -100;
+    // Ztrata spojeni (s failsafe i bez) -> motor VZDY vypnout, i za cenu
+    // ztraty modelu (nesmi letet dal mezi lidi, do zastavby, nad letiste).
+    // Spoleh na failsafe Matek prevodniku nefunguje (ESP32 mu posila ramce
+    // dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
+    if (!linkOk) outThrottle = -100;
+    // DISARM (arming.h) - plyn -100 do Mateku i na GP4
+    if (!armed) outThrottle = -100;
     if (altitudeLimitController.aggressiveActive() && -100 < outThrottle) outThrottle = -100;
     // Zamek motoru po dosednuti: po navratu signalu se motor rozbehne az
     // po stazeni plynu na minimum (aby se neroztocil v ruce). Pri obnove

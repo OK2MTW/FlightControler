@@ -45,7 +45,11 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   vždy při ztrátě signálu, failsafe jako řízený sestup, detekce
   dosednutí ve stínovém režimu) – vydány na GitHub, na HW netestovány.
   1.2.0 obsahuje známou chybu: řízený sestup nechá motor až 40 % po
-  10 s – opraví 1.3.0 (motor vždy vypnout).
+  10 s – opraveno v 1.3.0 (motor vždy vypnout).
+- FW 1.3.0 (ARM/DISARM přepínačem CH5, vlastní neutrály v kalibraci
+  gimbalů a jejich kontrola v selfchecku, stav v telemetrii FM, minimum
+  gainů 10 %, spodní mez 30 % bez signálu, motor ve failsafe vždy
+  vypnutý) – vydán na GitHub, na HW netestován.
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit

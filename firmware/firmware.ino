@@ -32,6 +32,7 @@
 #include "altitude_limit.h"
 #include "selfcheck.h"
 #include "gimbal_cal.h"
+#include "arming.h"
 #include "accel_cal.h"
 #include "mag_cal.h"
 #include "telemetry.h"
@@ -225,6 +226,15 @@ static void rtTaskFunc(void *) {
 
         // 2) jednorázové akce vyžádané z web UI
         RequestedAction act = sharedTakeAction();
+        // V ARM se kalibrace ani reset nastavení nespouští (model může
+        // letět, průvodci vypínají stabilizaci). Zrušení a nulování výšky ano.
+        if (armingController.armed() &&
+            (act == ACTION_START_ACCEL_CAL || act == ACTION_ACCEL_CAL_CAPTURE_STEP ||
+             act == ACTION_START_MAG_CAL || act == ACTION_START_GIMBAL_CAL ||
+             act == ACTION_GIMBAL_CAL_NEXT_STEP || act == ACTION_FACTORY_RESET)) {
+            Serial.printf("[rt] akce %u odmitnuta - modul je ARM\n", (unsigned)act);
+            act = ACTION_NONE;
+        }
         if (act == ACTION_START_ACCEL_CAL) {
             accelCalWizard.start();
         } else if (act == ACTION_ACCEL_CAL_CAPTURE_STEP) {
@@ -433,6 +443,22 @@ static void rtTaskFunc(void *) {
             }
         }
 
+        // 6c) ARM / DISARM (arming.h) - i bez kanálů (pak DISARM / drží stav)
+        {
+            ArmInputs ai;
+            ai.linkOk = linkOk;
+            ai.switchHigh = haveChannels && crsfToPercent(chIn[g_settings.map.chArm - 1]) > 50;
+            ai.throttlePercent = haveChannels ? crsfToPercent(chIn[g_settings.map.throttle - 1]) : -100;
+            ai.calibrationBusy = selfcheckSequence.active() || accelCalWizard.active() ||
+                                 magCalWizard.active() || gimbalCalWizard.active();
+            ai.selfcheckThisBoot = selfcheckSequence.doneThisBoot();
+            bool wasArmed = armingController.armed();
+            armingController.update(ai, g_settings);
+            if (armingController.armed() != wasArmed) {
+                Serial.printf("[rt] %s\n", armingController.armed() ? "ARM" : "DISARM");
+            }
+        }
+
         SystemState sysState = SYS_NORMAL;
         uint8_t flightMode = 0;
 
@@ -445,6 +471,7 @@ static void rtTaskFunc(void *) {
             // koncovych vychylek gimbalu, viz gimbal_cal.h/krok 7b nize)
             bool scChanged = false;
             selfcheckSequence.update(nowMs, ch9High, throttlePercent,
+                                      chIn, armingController.armed(),
                                       ahrs.state(), rawSample.gyroDps, altitudeTracker.lastPressurePa(),
                                       g_settings, scChanged);
             if (scChanged) {
@@ -467,7 +494,8 @@ static void rtTaskFunc(void *) {
             // 8) hlavní mixer
             uint16_t chOut[CRSF_NUM_CHANNELS];
             const bool imuValid = imuOk && rawSample.valid;
-            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid, sysState, flightMode);
+            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid,
+                              armingController.armed(), sysState, flightMode);
 
             // 8b) detekce dosednuti pri ztrate signalu (landing.h) - stinovy
             // rezim: jen hlasi, stabilizer.cpp ji pouzije az s LAND_DETECT_ACT
@@ -546,7 +574,7 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -559,7 +587,8 @@ static void rtTaskFunc(void *) {
                           (unsigned long)telemetryStats().ownFrames, (unsigned long)telemetryStats().fwdFrames,
                           (unsigned long)telemetryStats().dropped, (unsigned long)telemetryStats().suppressed,
                           (int)landingDetector.landed(), landingDetector.stillMs() / 1000.0f,
-                          (unsigned)landingDetector.proofMask(), diagGyroMaxDps, diagAccDevMaxG);
+                          (unsigned)landingDetector.proofMask(), diagGyroMaxDps, diagAccDevMaxG,
+                          (int)armingController.armed(), (unsigned)armingController.block());
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }
@@ -584,25 +613,14 @@ static void rtTaskFunc(void *) {
             ti.linkOk = linkOk;
             ti.sysState = (uint8_t)sysState;
             ti.flightMode = flightMode;
+            ti.armed = armingController.armed();
+            ti.calReady = armingController.calibrationReady();
             telemetryUpdate(SerialRx, ti, nowMs);
         }
 
         // 11) stavová LED (WS2812, GPIO10) - viz status_led.h pro prioritu barev.
-        // "Za letu" = throttle běží NEBO se model pohybuje (gyro rate nad
-        // prahem) - odlišuje "v klidu na zemi" (WiFi červená/žlutá) od
-        // normální provozní barvy dle CH7 režimu.
-        bool throttleRunningForLed = haveChannels &&
-            crsfToPercent(chIn[g_settings.map.throttle - 1]) > -95;
-        bool movingForLed =
-            ahrs.state().rollRateDps  >  LED_MOVEMENT_GYRO_DPS_THRESH ||
-            ahrs.state().rollRateDps  < -LED_MOVEMENT_GYRO_DPS_THRESH ||
-            ahrs.state().pitchRateDps >  LED_MOVEMENT_GYRO_DPS_THRESH ||
-            ahrs.state().pitchRateDps < -LED_MOVEMENT_GYRO_DPS_THRESH ||
-            ahrs.state().yawRateDps   >  LED_MOVEMENT_GYRO_DPS_THRESH ||
-            ahrs.state().yawRateDps   < -LED_MOVEMENT_GYRO_DPS_THRESH;
-        bool flightActiveForLed = throttleRunningForLed || movingForLed;
-        statusLedUpdate(nowMs, sysState, flightMode, linkOk, g_settings.cal.selfcheckValid,
-                         !sharedGetWifiShouldBeOff(), flightActiveForLed);
+        statusLedUpdate(nowMs, sysState, flightMode, linkOk, armingController.calibrationReady(),
+                         armingController.armed(), !sharedGetWifiShouldBeOff());
 
         // 12) publikace telemetrie pro web UI (neblokující)
         loopCount++;
@@ -647,6 +665,12 @@ static void rtTaskFunc(void *) {
             snap.accelCalResScale[i] = accelCalWizard.resultScale()[i];
         }
         snap.selfcheckValid = g_settings.cal.selfcheckValid;
+        snap.selfcheckErr = (uint8_t)selfcheckSequence.lastError();
+        snap.selfcheckErrAxis = selfcheckSequence.errorAxis();
+        snap.armed = armingController.armed();
+        snap.armBlock = (uint8_t)armingController.block();
+        snap.calReady = armingController.calibrationReady();
+        snap.neutralsVerified = g_settings.cal.neutralsVerified;
         snap.accelValid = g_settings.cal.accelValid;
         snap.magCalState = (uint8_t)magCalWizard.state();
         snap.magCalRemainingMs = magCalWizard.remainingMs(nowMs);
@@ -655,6 +679,8 @@ static void rtTaskFunc(void *) {
         snap.gimbalCalStep = gimbalCalWizard.currentStep();
         snap.gimbalCalMinPercent = crsfToPercent(gimbalCalWizard.currentMinRaw());
         snap.gimbalCalMaxPercent = crsfToPercent(gimbalCalWizard.currentMaxRaw());
+        snap.gimbalCalCurPercent = crsfToPercent(gimbalCalWizard.currentRaw());
+        snap.gimbalCalErr = (uint8_t)gimbalCalWizard.lastError();
         snap.haveChannels = haveChannels;
         snap.rxByteCount = rxByteCount;
         if (haveChannels) {

@@ -7,21 +7,26 @@ Všechno dělejte **bez vrtule**.
 
 - [ ] Senzor GY-86 pevně v modelu, vodiče I2C krátké a dál od motoru.
 - [ ] V záložce **Monitor** reagují správné kanály na správné páky.
-- [ ] Kalibrace gimbalů, 6bodová kalibrace akcelerometru.
+- [ ] Kalibrace gimbalů (s neutrály), 6bodová kalibrace akcelerometru,
+      selfcheck.
 - [ ] V záložce **Orientace** se destička naklání stejně jako model.
 - [ ] Režim *Plná stabilizace*: **směr korekce** na všech plochách
       (návod v [Stabilizace a režimy](Stabilizace-a-rezimy#směr-korekce--zkontrolovat-před-letem)).
 - [ ] Přepínač CH8 (nouzová stabilizace) dává tvrdou korekci správným
       směrem.
-- [ ] Vypnutí vysílače → kniply na střed, stabilizace reaguje na
-      náklon i v režimu *Vypnuto*. S řízeným sestupem: plyn se stáhne,
-      motor se do 10 s vypne, směrovka vychýlí. Bez něj se motor
-      vypne hned.
+- [ ] Přepínač **ARM** (výchozí CH5): motor se roztočí jen po ARM
+      s plynem na minimu; přepínač nahoře už při zapnutí motor
+      neodjistí. V DISARM plyn nereaguje.
+- [ ] Vypnutí vysílače → kniply na neutrály, stabilizace reaguje na
+      náklon i v režimu *Vypnuto*, **motor se hned vypne**. S řízeným
+      sestupem navíc směrovka vychýlí.
 - [ ] Gesto „gimbaly na minimum“ zapne WiFi znovu.
 
 ## Na letišti před každým létáním
 
-- [ ] Model vodorovně, plyn na minimu, **selfcheck** (CH9).
+- [ ] Model vodorovně, plyn na minimu, kniply puštěné, DISARM,
+      **selfcheck** (CH9). Telemetrie FM musí ukázat `DISARM`, ne `NO SC`.
+- [ ] ARM až těsně před startem.
 - [ ] Aplikace: spojení OK, IMU OK, baro OK, režim podle přepínače.
 - [ ] Rychlá kontrola směru korekce (naklonit model).
 - [ ] Přepínač **Nevypínat WiFi** vypnutý.
