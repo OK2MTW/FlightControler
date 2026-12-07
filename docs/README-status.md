@@ -41,8 +41,11 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   ([functional-spec.md](functional-spec.md#telemetrie-esp32--přijímač-přímo-přes-gpio21)).
   Čeká na test s vysílačem (EdgeTX – Objevit senzory).
 - Automatické vypnutí WiFi 5 min po poslední aktivitě ve web UI.
-- FW 1.1.0 (gainy v procentech, max. korekce) – vydán na GitHub,
-  čeká na test aktualizace z GitHubu a chování na HW.
+- FW 1.1.0 (gainy v procentech, max. korekce) a FW 1.2.0 (stabilizace
+  vždy při ztrátě signálu, failsafe jako řízený sestup, detekce
+  dosednutí ve stínovém režimu) – vydány na GitHub, na HW netestovány.
+  1.2.0 obsahuje známou chybu: řízený sestup nechá motor až 40 % po
+  10 s – opraví 1.3.0 (motor vždy vypnout).
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit
@@ -64,6 +67,12 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
 - **Gainy v procentech 0–100 %** (FW 1.1.0, po vzoru FrSky S8R):
   100 % = plná výchylka při 15° odchylky, max. korekce omezuje autoritu
   stabilizace; viz [parameters.md](parameters.md).
+- **Ztráta signálu = vždy stabilizace** (FW 1.2.0): kniply na střed,
+  plná stabilizace bez ohledu na CH7/CH8, motor vypnut; nejde vypnout.
+- **Při záchraně a ztrátě signálu motor vždy vypnout** (rozhodnuto
+  8. 12. 2026), i za cenu ztráty modelu – model nesmí s motorem
+  pokračovat mezi lidi, do zástavby nebo nad letiště. Motor pro záchranu
+  až s GPS navigací (odloženo, GPS přes Matek má jen 1 Hz).
 - **Napájení modulu z pinu 5V Mateku** (střední piny servo konektorů,
   BEC z ESC), ne z plošky 4V5 (malý proud). GY-86 napájený do pinu
   3.3V desky, VCC_IN volný.
