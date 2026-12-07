@@ -98,14 +98,17 @@ static const char *flightModeText(const TelemetryInputs &in) {
     default: break;
     }
     if (!in.linkOk) return "NO LINK"; // jeste nikdy neprisly kanaly
-    if (!in.armed) return in.calReady ? "DISARM" : "NO SC"; // NO SC = nejde ARM, chybi kalibrace/selfcheck
+    if (!in.armed && !in.calReady) return "NO SC"; // nejde ARM, chybi kalibrace/selfcheck
+    // ARM i DISARM nesou rezim (od FW 1.3.4 "DIS xxx" misto "DISARM"),
+    // aby skript ve vysilaci ukazal rezim podle mapovani CH7 v modulu.
+    const bool a = in.armed;
     switch (in.flightMode) {
-    case MODE_OFF:           return "ARM MAN";    // Vypnuto
-    case MODE_FULL:          return "ARM HDG";    // Vyrovnání + směr
-    case MODE_ALT_BANK:      return "ARM STAB";   // Vyrovnání
-    case FLIGHT_MODE_RESCUE: return "ARM RESCUE"; // CH8 Záchrana
+    case MODE_OFF:           return a ? "ARM MAN"    : "DIS MAN";    // Vypnuto
+    case MODE_FULL:          return a ? "ARM HDG"    : "DIS HDG";    // Vyrovnání + směr
+    case MODE_ALT_BANK:      return a ? "ARM STAB"   : "DIS STAB";   // Vyrovnání
+    case FLIGHT_MODE_RESCUE: return a ? "ARM RESCUE" : "DIS RESCUE"; // CH8 Záchrana
     }
-    return "ARM";
+    return a ? "ARM" : "DISARM";
 }
 
 static bool sendFlightMode(HardwareSerial &port, const TelemetryInputs &in) {

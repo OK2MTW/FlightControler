@@ -5,26 +5,23 @@
 -- -> typ Skript -> fcstat.
 --
 -- Zdroje dat:
---   FM    - text z modulu (CRSF 0x21): NO SC, DISARM, ARM MAN/STAB/HDG/RESCUE,
---           NO LINK, FAILSAFE, ALT LIMIT, SELFCHECK
+--   FM    - text z modulu (CRSF 0x21): NO SC, ARM/DIS + MAN/STAB/HDG/RESCUE
+--           (ARM/DISARM a režim podle mapování CH7 v modulu), NO LINK,
+--           FAILSAFE, ALT LIMIT, SELFCHECK. Režim při DISARM posílá FW 1.3.4+,
+--           starší FW posílá jen "DISARM" (režim pak "?").
 --   RxBt  - napětí baterie (z Mateku, jinak z děliče na GP0 modulu)
 --   1RSS  - síla signálu přijímače [dBm], RQly - kvalita spojení [%]
---   CH7/CH8 - režim stabilizace podle přepínačů vysílače (jako v modulu)
 -- Senzory musí být v modelu objevené (Telemetrie -> Objevit senzory).
 --
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
--- Nastavení (musí odpovídat Konfiguraci modulu)
-local CH_MODE = "ch7"   -- přepínač režimu (3 polohy)
-local CH_EMERG = "ch8"  -- Záchrana (2 polohy)
--- režim pro polohu CH7 dole / uprostřed / nahoře (výchozí v modulu)
-local MODE_LOW = "VYPNUTO"
-local MODE_MID = "VYROVN+SMER"
-local MODE_HIGH = "VYROVNANI"
+-- Texty režimů podle kódu z FM (pořadí poloh CH7 určuje modul)
+local MODES = { MAN = "VYPNUTO", STAB = "VYROVNANI", HDG = "VYROVN+SMER",
+  RESCUE = "ZACHRANA" }
 
 local W = LCD_W
 local ids = {}            -- id zdrojů (getFieldInfo), nil = zatím není
-local NAMES = { "FM", "RxBt", "1RSS", "RQly", CH_MODE, CH_EMERG }
+local NAMES = { "FM", "RxBt", "1RSS", "RQly" }
 local nextLookup = 0
 
 -- Najde id zdrojů; chybějící senzory zkouší znovu každé 2 s
@@ -46,14 +43,25 @@ local function val(i)
   return getValue(ids[i])
 end
 
-local function modeText()
-  local e = val(6)
-  if e and e > 0 then return "ZACHRANA", true end
-  local m = val(5)
-  if m == nil then return "?", false end
-  if m < -340 then return MODE_LOW, false end
-  if m > 340 then return MODE_HIGH, false end
-  return MODE_MID, false
+-- Rozloží FM na stav a režim: "ARM STAB" -> "ARM", "STAB"
+local function splitFm(fm)
+  local p = string.sub(fm, 1, 4)
+  if p == "ARM " or p == "DIS " then
+    return string.sub(fm, 1, 3), string.sub(fm, 5)
+  end
+  return fm, nil
+end
+
+-- Text režimu pro řádek "Rezim"; druhá hodnota = inverzně (Záchrana)
+local function modeText(code, fm)
+  if code then
+    return MODES[code] or code, code == "RESCUE"
+  end
+  if fm == "FAILSAFE" or fm == "NO LINK" or fm == "ALT LIMIT"
+      or fm == "SELFCHECK" then
+    return "--", false
+  end
+  return "?", false
 end
 
 local function init()
@@ -71,6 +79,8 @@ local function run(event)
   -- 1) stav z modulu (velké písmo); ARM = inverzní pruh přes celou šířku
   local fm = val(1)
   if type(fm) ~= "string" or not telem then fm = nil end
+  local st, code = nil, nil
+  if fm then st, code = splitFm(fm) end
   if not telem then
     lcd.drawText(2, 1, "BEZ TELEM", DBLSIZE + BLINK)
   elseif ids[1] == nil then
@@ -80,18 +90,21 @@ local function run(event)
     lcd.drawText(W - 1, 9, "senzory", SMLSIZE + RIGHT)
   elseif fm == nil then
     lcd.drawText(2, 1, "FM --", DBLSIZE)
-  elseif string.sub(fm, 1, 4) == "ARM " or fm == "ARM" then
+  elseif st == "ARM" then
     lcd.drawFilledRectangle(0, 0, W, 18)
     lcd.drawText(3, 1, "ARM", DBLSIZE + INVERS)
     lcd.drawText(W - 2, 6, "MOTOR", SMLSIZE + INVERS + RIGHT)
   elseif fm == "FAILSAFE" or fm == "NO LINK" or fm == "ALT LIMIT" then
     lcd.drawText(2, 1, fm, DBLSIZE + BLINK)
+  elseif st == "DIS" then
+    lcd.drawText(2, 1, "DISARM", DBLSIZE)
   else
     lcd.drawText(2, 1, fm, DBLSIZE)
   end
 
-  -- 2) režim stabilizace z přepínačů
-  local mode, emerg = modeText()
+  -- 2) režim stabilizace z modulu (FM)
+  local mode, emerg = "--", false
+  if fm then mode, emerg = modeText(code, fm) end
   lcd.drawText(0, 21, "Rezim", SMLSIZE)
   lcd.drawText(28, 20, mode, emerg and INVERS or 0)
 

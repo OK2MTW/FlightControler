@@ -30,7 +30,8 @@ bere jako 2polohový přepínač ARM (~1000 µs DISARM, ~2000 µs ARM; zdroj:
   v tomto zapnutí.
 
 Telemetrie FM ve vysílači: `NO SC` (chybí kalibrace, nejde ARM),
-`DISARM`, `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (Záchrana), dále
+`ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (Záchrana),
+v DISARM stejně s `DIS` místo `ARM` (`DIS STAB` …, od FW 1.3.4, dřív jen `DISARM`), dále
 `NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`.
 
 | Režim | Křidélka + výškovka | Směrovka |

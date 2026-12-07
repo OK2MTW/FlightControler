@@ -25,7 +25,7 @@ Všechno dělejte **bez vrtule**.
 ## Na letišti před každým létáním
 
 - [ ] Model vodorovně, plyn na minimu, kniply puštěné, DISARM,
-      **selfcheck** (CH9). Telemetrie FM musí ukázat `DISARM`, ne `NO SC`.
+      **selfcheck** (CH9). Telemetrie FM musí ukázat `DIS …` (např. `DIS STAB`), ne `NO SC`.
 - [ ] ARM až těsně před startem.
 - [ ] Aplikace: spojení OK, IMU OK, baro OK, režim podle přepínače.
 - [ ] Rychlá kontrola směru korekce (naklonit model).

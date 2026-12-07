@@ -526,7 +526,7 @@ cestou (GPIO21) k přijímači:
   | 0x1E Attitude | roll, pitch (IMU); yaw = kurz z kompasu | 10 Hz | IMU OK; yaw jen při funkčním a zkalibrovaném kompasu, jinak 0 |
   | 0x09 Baro Altitude | výška + stoupání (MS5611) | 1/5/10 Hz (web UI, výchozí 5) | barometr OK |
   | 0x08 Battery | napětí z děliče na GP0 (proud/kapacita/% = 0) | 2 Hz | zapnuté měření baterie (`battAdcEnabled`) |
-  | 0x21 Flight Mode | text, priorita shora: `SELFCHECK` / `FAILSAFE` / `ALT LIMIT` / `NO LINK` (bez signálu, základní stabilizace) / `NO SC` (nejde ARM – chybí kalibrace akcelerometru, selfcheck nebo neutrály) / `DISARM` / `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (CH8 Záchrana); do FW 1.3.2 bylo `ARM STAB` = Plná stabilizace a `ARM A+B` = Výška a náklon | 2 Hz | vždy |
+  | 0x21 Flight Mode | text, priorita shora: `SELFCHECK` / `FAILSAFE` / `ALT LIMIT` / `NO LINK` (bez signálu, základní stabilizace) / `NO SC` (nejde ARM – chybí kalibrace akcelerometru, selfcheck nebo neutrály) / `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (CH8 Záchrana), v DISARM totéž s `DIS` (`DIS MAN` … `DIS RESCUE`; do FW 1.3.3 jen `DISARM`) – skript ve vysílači z toho bere režim podle mapování CH7 v modulu; do FW 1.3.2 bylo `ARM STAB` = Plná stabilizace a `ARM A+B` = Výška a náklon | 2 Hz | vždy |
 
 - **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
   RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii

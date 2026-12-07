@@ -7,7 +7,7 @@ stav stabilizátoru na jedné obrazovce:
 ```text
 +------------------------------+
 | ARM                    MOTOR |  <- stav z modulu (ARM = inverzně)
-| Rezim VYROVN+SMER            |  <- podle CH7 / CH8
+| Rezim VYROVN+SMER            |  <- režim z modulu (FM)
 |--------------+---------------|
 | Baterie      | RSSI   -67dBm |
 | 11.8V        | LQ       100% |
@@ -15,15 +15,17 @@ stav stabilizátoru na jedné obrazovce:
 +------------------------------+
 ```
 
-- **Stav** (telemetrie FM z modulu): `ARM` (při ARM i režim `ARM STAB` / `HDG` / `RESCUE`, na displeji jen `ARM`), `DISARM`, `NO SC` (chybí
+- **Stav** (telemetrie FM z modulu): `ARM`, `DISARM`, `NO SC` (chybí
   kalibrace), `FAILSAFE`, `NO LINK`, `ALT LIMIT` (blikají), `SELFCHECK`.
   Bez telemetrie bliká `BEZ TELEM`. `FM ?` znamená, že telemetrie jde,
   ale model nemá senzor `FM` – v *Telemetrii* dejte *Objevit senzory*
   (senzor FM posílá modul od FW 1.3.0).
-- **Režim** podle přepínačů vysílače: CH7 dole *Vypnuto*, uprostřed
-  *Vyrovnání + směr*, nahoře *Vyrovnání*. CH8 nahoře = *Záchrana*
-  (inverzně). Když máte v modulu jiné přiřazení,
-  upravte nastavení na začátku skriptu.
+- **Režim** posílá modul v telemetrii FM (`ARM STAB`, `DIS HDG` …),
+  takže odpovídá přiřazení poloh CH7 v Konfiguraci modulu, i když ho
+  změníte: *VYPNUTO*, *VYROVNANI*, *VYROVN+SMER*, *ZACHRANA* (CH8,
+  inverzně). Při `FAILSAFE`, `NO LINK`, `ALT LIMIT` a `SELFCHECK` je
+  režim `--`, při `NO SC` `?`. Režim i v DISARM posílá modul od
+  FW 1.3.4, se starším FW je v DISARM `?`.
 - **Baterie:** senzor `RxBt` (z Mateku, jinak z děliče na GP0 modulu).
 - **Signál přijímače:** `1RSS` (síla, dBm) a `RQly` (kvalita spojení,
   %, pod 50 % bliká) s pruhem.
