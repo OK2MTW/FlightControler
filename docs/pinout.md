@@ -55,7 +55,7 @@ omylem zkusit použít.
 
 | GY-86 pin | → Header pin | GPIO |
 |---|---|---|
-| VCC | 3 | 3V3(OUT) |
+| 3.3V (ne VCC_IN) | 3 | 3V3(OUT) |
 | GND | 2 | GND |
 | SDA | 12 | GP8 |
 | SCL | 13 | GP9 |
@@ -63,6 +63,8 @@ omylem zkusit použít.
 HMC5883L a MS5611 jsou na GY-86 desce interně napojené na stejnou
 I2C sběrnici jako MPU-6050 (HMC5883L přes I2C bypass mód, viz
 functional-spec.md) - stačí těchto 4 vodiče, žádné další piny.
+Napájení jde na pin 3.3V desky GY-86 (obchází její stabilizátor),
+VCC_IN zůstává volný - ověřeno na HW u autora (12/2026).
 
 ## Napájení
 

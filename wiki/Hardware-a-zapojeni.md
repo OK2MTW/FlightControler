@@ -28,7 +28,9 @@ a RESET a RGB LED WS2812 na GP10.
 ### Matek CRSF-PWM-6
 
 Převodník CRSF → 6× PWM (25 × 16 mm, 1,3 g). Kromě serv umí měřit
-napětí baterie a posílá ho telemetrií zpět.
+napětí baterie a posílá ho telemetrií zpět. Autor má na výstupech CH1
+křidélko L, CH2 výškovku, CH3 plyn (ESC), CH4 směrovku a CH6 křidélko P.
+CH5 nechává záměrně volný (v ELRS je to přepínač ARM).
 
 <img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" width="320">
 
@@ -105,13 +107,14 @@ zemi) a vestavěná RGB LED ukazuje stav.
 
 | GY-86 | Modul |
 |---|---|
-| VCC_IN | 3V3 |
+| 3.3V | 3V3 |
 | GND | GND |
 | SDA | GP8 |
 | SCL | GP9 |
 
-Kompas a barometr jsou na desce GY-86 na stejné sběrnici, stačí tyto
-4 vodiče.
+Napájení jde na pin **3.3V** desky (obchází její stabilizátor),
+VCC_IN zůstává volný. Kompas a barometr jsou na desce GY-86 na stejné
+sběrnici, stačí tyto 4 vodiče.
 
 ### Měření baterie (volitelné)
 

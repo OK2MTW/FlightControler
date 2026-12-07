@@ -75,18 +75,19 @@ txt(125, 612, 'BATERIE', { anchor: 'middle', size: 18, bold: true });
 wire([[175, 560], [175, 530], [260, 530], [260, 690], [550, 690], [550, 600], [485, 600]], C.v5, { w: 3, dash: '8 6' });
 txt(270, 712, 'Vbat – měření baterie (volitelné, do 36 V)', { size: 12 });
 
-// Matek
+// Matek (využití výstupů jako u autora; CH5 záměrně volný)
+const CH_USE = ['křidélko L', 'výškovka', 'plyn (ESC)', 'směrovka', 'volný', 'křidélko P'];
 add(`<rect x="${M.x}" y="${M.y}" width="${M.w}" height="${M.h}" rx="10" fill="#1f4fa0" stroke="#163a75" stroke-width="2"/>`);
 txt(M.x + M.w / 2, M.y - 12, 'Matek CRSF-PWM-6', { anchor: 'middle', size: 15, bold: true });
 for (let i = 0; i < 6; i++) {
   [320, 340, 360].forEach(x => pad(x, chY(i), 5));
-  txt(375, chY(i) + 5, 'CH' + (i + 1), { fill: '#fff', size: 12 });
+  txt(375, chY(i) + 5, 'CH' + (i + 1) + ' ' + CH_USE[i], { fill: i === 4 ? '#9fb4e0' : '#fff', size: 12 });
 }
 txt(338, 470, 'S + −', { fill: '#cfe0ff', size: 11, anchor: 'middle' });
 add(`<rect x="380" y="500" width="60" height="60" rx="4" fill="#111"/>`);
 Object.entries(mPad).forEach(([n, [x, y]]) => { pad(x, y); txt(x - 12, y + 4, n, { anchor: 'end', fill: '#fff', size: 12 }); });
 
-// Serva a ESC do konektorů CH1..CH4 (pořadí S, +, − shora)
+// Serva a ESC do konektorů CH1..CH4 a CH6 (pořadí S, +, − shora)
 const servo = (y, label) => {
   add(`<rect x="180" y="${y - 16}" width="60" height="32" rx="4" fill="#2b3a55"/><rect x="186" y="${y - 22}" width="10" height="44" rx="3" fill="#eee"/>`);
   cable([[240, y], [312, y]], ['#e07b00', '#d22', '#5a3a1a']);
@@ -95,9 +96,10 @@ const connector = y => add(`<rect x="310" y="${y - 10}" width="58" height="20" r
 servo(chY(0), 'servo');
 servo(chY(1), 'servo');
 servo(chY(3), 'servo');
+servo(chY(5), 'servo');
 cable([[165, chY(2)], [312, chY(2)]], ['#fff', '#d22', '#222']);
-[0, 1, 2, 3].forEach(i => connector(chY(i)));
-txt(210, chY(0) - 28, 'serva', { anchor: 'middle', size: 12 });
+[0, 1, 2, 3, 5].forEach(i => connector(chY(i)));
+
 
 // ESP32-C3-Zero
 add(`<rect x="${E.x}" y="${E.y}" width="${E.w}" height="${E.h}" rx="10" fill="#1d1f24" stroke="#000" stroke-width="2"/>`);
@@ -123,7 +125,7 @@ add(`<rect x="${G.x}" y="${G.y}" width="${G.w}" height="${G.h}" rx="6" fill="#23
 add(`<rect x="730" y="752" width="30" height="30" fill="#111"/><rect x="775" y="752" width="34" height="26" rx="3" fill="#c9cdd2" stroke="#888"/><rect x="822" y="756" width="20" height="20" fill="#111"/>`);
 GPADS.forEach(n => {
   const [x, y] = gPad(n); pad(x, y, 6);
-  const used = ['VCC_IN', 'GND', 'SCL', 'SDA'].includes(n);
+  const used = ['3.3V', 'GND', 'SCL', 'SDA'].includes(n);
   txt(x + 4, y + 13, n, { rot: 90, size: 10, fill: used ? '#fff' : '#9fb4e0' });
 });
 txt(G.x + G.w / 2, G.y + G.h + 20, 'GY-86 (MPU-6050, HMC5883L, MS5611)', { anchor: 'middle', size: 15, bold: true });
@@ -146,7 +148,7 @@ wire([espPin('GP3'), mRx], C.out);
 txt(505, 472, 'telemetrie', { size: 11 });
 txt(505, 530, 'CRSF do Mateku', { size: 11 });
 // GY-86 napájení a I2C
-wire([espPin('3V3'), [650, 390], [650, 660], [gPad('VCC_IN')[0], 660], gPad('VCC_IN')], C.v33);
+wire([espPin('3V3'), [650, 390], [650, 660], [gPad('3.3V')[0], 660], gPad('3.3V')], C.v33);
 wire([[620, 360], [620, 675], [gPad('GND')[0], 675], gPad('GND')], C.gnd); dot(620, 360, C.gnd);
 wire([espPin('GP9'), [920, 480], [920, 680], [gPad('SCL')[0], 680], gPad('SCL')], C.scl);
 wire([espPin('GP8'), [900, 510], [900, 665], [gPad('SDA')[0], 665], gPad('SDA')], C.sda);
@@ -154,7 +156,7 @@ wire([espPin('GP8'), [900, 510], [900, 665], [gPad('SDA')[0], 665], gPad('SDA')]
 // znovu pady na koncích vodičů (vodiče je překryly)
 [...Object.values(mPad), ...['5V', 'GND', '3V3', 'GP2', 'GP3', 'GP21', 'GP20', 'GP9', 'GP8'].map(espPin)].forEach(([x, y]) => pad(x, y));
 Object.values(rPad).forEach(([x, y]) => pad(x, y, 6));
-['VCC_IN', 'GND', 'SCL', 'SDA'].map(gPad).forEach(([x, y]) => pad(x, y, 6));
+['3.3V', 'GND', 'SCL', 'SDA'].map(gPad).forEach(([x, y]) => pad(x, y, 6));
 
 // Legenda
 const LEG = [
@@ -168,8 +170,8 @@ LEG.forEach(([c, s], i) => { const y = 462 + i * 24; add(`<line x1="975" y1="${y
 // Poznámky
 [
   'Napájení: BEC regulátoru (ESC) dává 5 V do Mateku přes konektor CH3. Ploška 4V5 (= 5V − 0,3 V) napájí modul a z něj přijímač.',
-  'GY-86 se napájí z výstupu 3V3 modulu. FSYNC, INTA a DRDY zůstávají nezapojené. Se SBUS přijímačem se zapojuje jen jeho signál na GP20.',
-  'Kanály na výstupech Mateku podle nastavení vysílače a převodníku. Režim Přímé PWM (bez Mateku): serva na GP2, GP3, GP5, GP6.',
+  'GY-86 se napájí z výstupu 3V3 modulu do pinu 3.3V (VCC_IN zůstává volný). FSYNC, INTA a DRDY zůstávají nezapojené. Se SBUS přijímačem se zapojuje jen jeho signál na GP20.',
+  'Výstupy Mateku jako u autora, CH5 záměrně volný (v ELRS je to přepínač ARM). Režim Přímé PWM (bez Mateku): serva na GP2, GP3, GP5, GP6.',
 ].forEach((s, i) => txt(40, 850 + i * 18, s, { size: 12 }));
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, Arial, sans-serif">\n${out.join('\n')}\n</svg>\n`;

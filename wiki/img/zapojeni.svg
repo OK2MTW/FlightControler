@@ -22,27 +22,27 @@
 <circle cx="320" cy="230" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="230" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="230" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="235" font-size="12" fill="#fff" text-anchor="start">CH1</text>
+<text x="375" y="235" font-size="12" fill="#fff" text-anchor="start">CH1 křidélko L</text>
 <circle cx="320" cy="270" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="270" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="270" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="275" font-size="12" fill="#fff" text-anchor="start">CH2</text>
+<text x="375" y="275" font-size="12" fill="#fff" text-anchor="start">CH2 výškovka</text>
 <circle cx="320" cy="310" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="310" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="310" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="315" font-size="12" fill="#fff" text-anchor="start">CH3</text>
+<text x="375" y="315" font-size="12" fill="#fff" text-anchor="start">CH3 plyn (ESC)</text>
 <circle cx="320" cy="350" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="350" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="350" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="355" font-size="12" fill="#fff" text-anchor="start">CH4</text>
+<text x="375" y="355" font-size="12" fill="#fff" text-anchor="start">CH4 směrovka</text>
 <circle cx="320" cy="390" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="390" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="390" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="395" font-size="12" fill="#fff" text-anchor="start">CH5</text>
+<text x="375" y="395" font-size="12" fill="#9fb4e0" text-anchor="start">CH5 volný</text>
 <circle cx="320" cy="430" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="340" cy="430" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="360" cy="430" r="5" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="375" y="435" font-size="12" fill="#fff" text-anchor="start">CH6</text>
+<text x="375" y="435" font-size="12" fill="#fff" text-anchor="start">CH6 křidélko P</text>
 <text x="338" y="470" font-size="11" fill="#cfe0ff" text-anchor="middle">S + −</text>
 <rect x="380" y="500" width="60" height="60" rx="4" fill="#111"/>
 <circle cx="485" cy="330" r="7" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
@@ -67,6 +67,10 @@
 <polyline points="240,345 312,345" fill="none" stroke="#e07b00" stroke-width="4" stroke-linejoin="round"/>
 <polyline points="240,350 312,350" fill="none" stroke="#d22" stroke-width="4" stroke-linejoin="round"/>
 <polyline points="240,355 312,355" fill="none" stroke="#5a3a1a" stroke-width="4" stroke-linejoin="round"/>
+<rect x="180" y="414" width="60" height="32" rx="4" fill="#2b3a55"/><rect x="186" y="408" width="10" height="44" rx="3" fill="#eee"/>
+<polyline points="240,425 312,425" fill="none" stroke="#e07b00" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="240,430 312,430" fill="none" stroke="#d22" stroke-width="4" stroke-linejoin="round"/>
+<polyline points="240,435 312,435" fill="none" stroke="#5a3a1a" stroke-width="4" stroke-linejoin="round"/>
 <polyline points="165,305 312,305" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
 <polyline points="165,310 312,310" fill="none" stroke="#d22" stroke-width="4" stroke-linejoin="round"/>
 <polyline points="165,315 312,315" fill="none" stroke="#222" stroke-width="4" stroke-linejoin="round"/>
@@ -74,7 +78,7 @@
 <rect x="310" y="260" width="58" height="20" rx="2" fill="#111" opacity=".85"/>
 <rect x="310" y="300" width="58" height="20" rx="2" fill="#111" opacity=".85"/>
 <rect x="310" y="340" width="58" height="20" rx="2" fill="#111" opacity=".85"/>
-<text x="210" y="202" font-size="12" fill="#222" text-anchor="middle">serva</text>
+<rect x="310" y="420" width="58" height="20" rx="2" fill="#111" opacity=".85"/>
 <rect x="680" y="280" width="180" height="330" rx="10" fill="#1d1f24" stroke="#000" stroke-width="2"/>
 <rect x="742" y="266" width="56" height="26" rx="8" fill="#c9cdd2" stroke="#888" stroke-width="2"/>
 <rect x="745" y="420" width="50" height="50" rx="3" fill="#3a3d44"/>
@@ -134,9 +138,9 @@
 <rect x="700" y="690" width="170" height="105" rx="6" fill="#2357b5" stroke="#173d82" stroke-width="2"/>
 <rect x="730" y="752" width="30" height="30" fill="#111"/><rect x="775" y="752" width="34" height="26" rx="3" fill="#c9cdd2" stroke="#888"/><rect x="822" y="756" width="20" height="20" fill="#111"/>
 <circle cx="715" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="719" y="718" font-size="10" fill="#fff" text-anchor="start" transform="rotate(90 719 718)">VCC_IN</text>
+<text x="719" y="718" font-size="10" fill="#9fb4e0" text-anchor="start" transform="rotate(90 719 718)">VCC_IN</text>
 <circle cx="735" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<text x="739" y="718" font-size="10" fill="#9fb4e0" text-anchor="start" transform="rotate(90 739 718)">3.3V</text>
+<text x="739" y="718" font-size="10" fill="#fff" text-anchor="start" transform="rotate(90 739 718)">3.3V</text>
 <circle cx="755" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <text x="759" y="718" font-size="10" fill="#fff" text-anchor="start" transform="rotate(90 759 718)">GND</text>
 <circle cx="775" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
@@ -173,8 +177,8 @@
 <polyline points="695,510 485,510" fill="none" stroke="#2a7de1" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="505" y="472" font-size="11" fill="#222" text-anchor="start">telemetrie</text>
 <text x="505" y="530" font-size="11" fill="#222" text-anchor="start">CRSF do Mateku</text>
-<polyline points="695,390 650,390 650,660 715,660 715,705" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="695,390 650,390 650,660 715,660 715,705" fill="none" stroke="#f28c28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="695,390 650,390 650,660 735,660 735,705" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="695,390 650,390 650,660 735,660 735,705" fill="none" stroke="#f28c28" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="620,360 620,675 755,675 755,705" fill="none" stroke="#fff" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="620,360 620,675 755,675 755,705" fill="none" stroke="#222" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="620" cy="360" r="6" fill="#222" stroke="#fff" stroke-width="2"/>
@@ -200,7 +204,7 @@
 <circle cx="1112" cy="165" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="1112" cy="190" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="1112" cy="215" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
-<circle cx="715" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
+<circle cx="735" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="755" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="775" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
 <circle cx="795" cy="705" r="6" fill="#d9a520" stroke="#8a6a10" stroke-width="1.5"/>
@@ -221,6 +225,6 @@
 <line x1="975" y1="606" x2="1015" y2="606" stroke="#9b4dca" stroke-width="5"/>
 <text x="1025" y="610" font-size="13" fill="#222" text-anchor="start">I2C SDA</text>
 <text x="40" y="850" font-size="12" fill="#222" text-anchor="start">Napájení: BEC regulátoru (ESC) dává 5 V do Mateku přes konektor CH3. Ploška 4V5 (= 5V − 0,3 V) napájí modul a z něj přijímač.</text>
-<text x="40" y="868" font-size="12" fill="#222" text-anchor="start">GY-86 se napájí z výstupu 3V3 modulu. FSYNC, INTA a DRDY zůstávají nezapojené. Se SBUS přijímačem se zapojuje jen jeho signál na GP20.</text>
-<text x="40" y="886" font-size="12" fill="#222" text-anchor="start">Kanály na výstupech Mateku podle nastavení vysílače a převodníku. Režim Přímé PWM (bez Mateku): serva na GP2, GP3, GP5, GP6.</text>
+<text x="40" y="868" font-size="12" fill="#222" text-anchor="start">GY-86 se napájí z výstupu 3V3 modulu do pinu 3.3V (VCC_IN zůstává volný). FSYNC, INTA a DRDY zůstávají nezapojené. Se SBUS přijímačem se zapojuje jen jeho signál na GP20.</text>
+<text x="40" y="886" font-size="12" fill="#222" text-anchor="start">Výstupy Mateku jako u autora, CH5 záměrně volný (v ELRS je to přepínač ARM). Režim Přímé PWM (bez Mateku): serva na GP2, GP3, GP5, GP6.</text>
 </svg>
