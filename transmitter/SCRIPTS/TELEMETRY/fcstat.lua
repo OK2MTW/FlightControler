@@ -1,5 +1,5 @@
 -- FlightControler: stav stabilizátoru na displeji vysílače
--- Telemetry skript pro ČB rádia 128x64 (RadioMaster Pocket), EdgeTX 2.11+.
+-- Telemetry skript pro ČB rádia 128x64 (RadioMaster Pocket), EdgeTX 2.10+ (Lua 5.2 i 5.3).
 -- SD karta: /SCRIPTS/TELEMETRY/fcstat.lua, v modelu Telemetrie -> Obrazovky
 -- -> typ Skript -> fcstat.
 --
