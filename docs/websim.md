@@ -79,7 +79,7 @@ node tools\websim\wiki-shots.mjs kalibrace ota   # jen snímky, jejichž jméno 
 ### Schéma zapojení
 
 ```powershell
-node tools\websim\zapojeni.mjs   # wiki/img/zapojeni.svg + .png
+node tools\websim\zapojeni.mjs   # wiki/img/zapojeni.* a zapojeni-prime-pwm.* (svg + png)
 ```
 
 Vlastní kresba modulů a vodičů (ne fotky výrobců, proto je pod licencí

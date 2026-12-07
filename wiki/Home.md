@@ -25,6 +25,7 @@ k povelům pilota přičte korekci podle senzorů a posílá je dál na serva.
 ## Obsah
 
 1. [Hardware a zapojení](Hardware-a-zapojeni) – díly, piny, napájení
+   (alternativa [bez Mateku](Zapojeni-bez-Mateku), netestováno)
 2. [První spuštění](Prvni-spusteni) – nahrání firmware, WiFi, certifikát, aplikace v telefonu
 3. [Přehled aplikace](Prehled-aplikace) – všechny záložky web UI
 4. [Kalibrace](Kalibrace) – selfcheck, gimbaly, akcelerometr, kompas

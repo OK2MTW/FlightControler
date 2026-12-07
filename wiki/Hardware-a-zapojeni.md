@@ -11,7 +11,8 @@
 | ESC + motor | ověřeno s BLHeli 14 ESC přes standardní PWM |
 
 Matek převodník není povinný: modul umí poslat 4 servo kanály přímo
-jako PWM (režim **Přímé PWM**, viz níže).
+jako PWM (režim **Přímé PWM**), viz stránka
+[Zapojení bez Mateku](Zapojeni-bez-Mateku) (zatím netestováno).
 
 ### Waveshare ESP32-C3-Zero
 
@@ -81,7 +82,9 @@ Zapojení k modulu (TX a RX se kříží):
 <img src="img/zapojeni.png" alt="Schéma zapojení modulu, přijímače, senzoru GY-86 a převodníku Matek" width="800">
 
 Kreslené schéma výchozího zapojení s převodníkem Matek. Podrobnosti
-k pinům jsou v tabulkách níže. WiFi slouží pro web UI v telefonu (jen na
+k pinům jsou v tabulkách níže. Čárkovaně je alternativa: ESC
+s digitálním vstupem (DShot) přímo na GP4 místo kanálu CH3 Mateku
+(netestováno, vždy jen jeden vodič k ESC). WiFi slouží pro web UI v telefonu (jen na
 zemi) a vestavěná RGB LED ukazuje stav.
 
 ## Piny modulu

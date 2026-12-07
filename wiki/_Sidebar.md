@@ -1,6 +1,7 @@
 **[FlightControler](Home)**
 
 - [Hardware a zapojení](Hardware-a-zapojeni)
+  - [Bez Mateku (přímé PWM)](Zapojeni-bez-Mateku)
 - [První spuštění](Prvni-spusteni)
 - [Přehled aplikace](Prehled-aplikace)
 - [Kalibrace](Kalibrace)

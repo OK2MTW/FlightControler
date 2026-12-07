@@ -90,7 +90,8 @@ zobrazeno přímo z webů výrobců a obchodů.*
 
 <img src="wiki/img/zapojeni.png" alt="Schéma zapojení" width="800">
 
-Zapojení: [wiki – Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni)
+Zapojení: [wiki – Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni),
+varianta [bez Mateku](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku) (netestováno)
 a [docs/pinout.md](docs/pinout.md).
 
 ## Jak začít
