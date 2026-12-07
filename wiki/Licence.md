@@ -36,8 +36,8 @@ i komerčně, s uvedením autora a pod stejnou licencí.
 
 Netýká se fotografií modulů na stránce
 [Hardware a zapojení](Hardware-a-zapojeni). Ty patří výrobcům
-(Waveshare, Matek Systems) a zobrazují se přímo z jejich webů, nejsou
-v repozitáři.
+a obchodům (Waveshare, Matek Systems, Elecbee, MyFPV Store, ExpressLRS)
+a zobrazují se přímo z jejich webů, nejsou v repozitáři.
 
 ## Cizí knihovny
 

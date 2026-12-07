@@ -6,7 +6,7 @@
 |---|---|
 | **Waveshare ESP32-C3-Zero** | řídicí modul: procesor, WiFi, USB-C, RGB LED |
 | **GY-86** | senzory na I2C: MPU-6050 (gyro + akcelerometr), HMC5883L (kompas), MS5611 (barometr) |
-| **RC přijímač** | ELRS/Crossfire s výstupem CRSF (umí telemetrii zpět), nebo jakýkoli přijímač se SBUS (bez telemetrie) |
+| **RC přijímač** | autor používá Happymodel EP1 (ELRS 2,4 GHz); obecně ELRS/Crossfire s výstupem CRSF (umí telemetrii zpět), nebo jakýkoli přijímač se SBUS (bez telemetrie) |
 | **Matek CRSF-PWM-6** | převodník CRSF → PWM pro serva a ESC (výchozí zapojení) |
 | ESC + motor | ověřeno s BLHeli 14 ESC přes standardní PWM |
 
@@ -38,10 +38,41 @@ napětí baterie a posílá ho telemetrií zpět.
 ### GY-86 (senzorová deska)
 
 Deska GY-86 nemá jednoho výrobce, prodává ji mnoho obchodů pod stejným
-názvem. Oficiální fotka proto neexistuje. Rozměr je cca 21,5 × 17 mm,
-na desce jsou čipy MPU-6050, HMC5883L a MS5611 a stabilizátor 3,3 V.
-Pozor na klony s jinými čipy (např. jiný kompas) – firmware počítá
-přesně s těmito třemi.
+názvem. Rozměr je cca 21,5 × 17 mm, na desce jsou čipy MPU-6050
+(gyro + akcelerometr), HMC5883L (kompas, značení L883) a MS5611
+(barometr, kovové pouzdro) a stabilizátor 3,3 V. Pozor na klony
+s jinými čipy (např. jiný kompas) – firmware počítá přesně s těmito
+třemi. Šipky X/Y na desce ukazují osy senzoru.
+
+<img src="https://cdn.elecbee.com/image/catalog/Sensor-and-Detector-Module/GY-86-10DOF-MS5611-HMC5883L-MPU6050-Module-MWC-Flight-Control-Sensor-Module-1172532-descriptionImage2.jpeg" alt="GY-86 – strana se součástkami" width="300"> <img src="https://cdn.elecbee.com/image/catalog/Sensor-and-Detector-Module/GY-86-10DOF-MS5611-HMC5883L-MPU6050-Module-MWC-Flight-Control-Sensor-Module-1172532-descriptionImage3.jpeg" alt="GY-86 – spodní strana s popisem pinů" width="300">
+
+*Foto: © Elecbee, zobrazeno přímo ze
+[stránky obchodu](https://www.elecbee.com/ko/product-detail/gy-86-10dof-ms5611-hmc5883l-mpu6050-module-mwc-flight-control-sensor-module_25487).*
+
+Používají se jen piny napájení, GND, SCL a SDA. FSYNC, INTA a DRDY
+zůstávají nezapojené.
+
+### Happymodel EP1 (přijímač ELRS 2,4 GHz)
+
+Malý přijímač ExpressLRS 2,4 GHz s výstupem CRSF, který autor
+používá. Má 4 pájecí plošky: GND, 5V (VCC), TX a RX.
+
+<img src="https://www.myfpvstore.com/wp-content/uploads/2021/12/ep1_rx-connected.jpg" alt="Happymodel EP1 s anténou" width="300">
+
+![Zapojení přijímače Happymodel EP](https://www.expresslrs.org/assets/images/EPWiring.png)
+
+*Foto: © MyFPV Store ([zdroj](https://www.myfpvstore.com/radios/happymodel-expresslrs-nano-2-4ghz-ep1-rx)),
+schéma: © ExpressLRS ([zdroj](https://www.expresslrs.org/quick-start/receivers/hmep2400/)),
+zobrazeno přímo z jejich webů. Na schématu „FC“ znamená tento modul.*
+
+Zapojení k modulu (TX a RX se kříží):
+
+| EP1 | Modul ESP32-C3-Zero |
+|---|---|
+| GND | GND |
+| 5V (VCC) | 5V |
+| TX | GP20 (RX modulu) |
+| RX | GP21 (TX modulu, telemetrie) |
 
 ## Schéma
 

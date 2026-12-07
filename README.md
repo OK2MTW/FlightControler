@@ -77,14 +77,16 @@ pravidla pro provoz bezpilotních letadel ve své zemi.
 |---|---|
 | Waveshare ESP32-C3-Zero | mozek, WiFi, USB-C |
 | GY-86 | MPU-6050 (gyro + akcelerometr), HMC5883L (kompas), MS5611 (barometr) |
-| RC přijímač ELRS (CRSF) nebo SBUS | CRSF umí i telemetrii zpět |
+| RC přijímač ELRS (CRSF) nebo SBUS | autor používá Happymodel EP1 (ELRS 2,4 GHz); CRSF umí i telemetrii zpět |
 | Matek CRSF-PWM-6 | převodník na serva; nebo serva přímo na piny modulu (PWM) |
 
-<img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-1db1b760eb92cc4cd09a0cb796a246e9.webp" alt="Waveshare ESP32-C3-Zero" height="160"> <img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" height="160">
+<img src="https://docs.waveshare.com/assets/images/ESP32-C3-Zero-1db1b760eb92cc4cd09a0cb796a246e9.webp" alt="Waveshare ESP32-C3-Zero" height="160"> <img src="https://cdn.elecbee.com/image/catalog/Sensor-and-Detector-Module/GY-86-10DOF-MS5611-HMC5883L-MPU6050-Module-MWC-Flight-Control-Sensor-Module-1172532-descriptionImage2.jpeg" alt="GY-86" height="160"> <img src="https://www.myfpvstore.com/wp-content/uploads/2021/12/ep1_rx-connected.jpg" alt="Happymodel EP1" height="160"> <img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" height="160">
 
 *Foto: © Waveshare ([zdroj](https://docs.waveshare.com/ESP32-C3-Zero)),
+© Elecbee ([zdroj](https://www.elecbee.com/ko/product-detail/gy-86-10dof-ms5611-hmc5883l-mpu6050-module-mwc-flight-control-sensor-module_25487)),
+© MyFPV Store ([zdroj](https://www.myfpvstore.com/radios/happymodel-expresslrs-nano-2-4ghz-ep1-rx)),
 © Matek Systems ([zdroj](https://www.mateksys.com/?portfolio=crsf-pwm)),
-zobrazeno přímo z webů výrobců.*
+zobrazeno přímo z webů výrobců a obchodů.*
 
 Zapojení: [wiki – Hardware a zapojení](https://github.com/OK2MTW/FlightControler/wiki/Hardware-a-zapojeni)
 a [docs/pinout.md](docs/pinout.md).
@@ -140,8 +142,8 @@ Kdo na něm staví, musí svou práci zase zveřejnit.
 - **Cizí knihovny** (Arduino core pro ESP32, ESP-IDF, ArduinoJson,
   Adafruit NeoPixel, DShotRMT …) mají své vlastní licence, které mají
   přednost. Seznam: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-- **Fotografie modulů** jsou majetkem výrobců (Waveshare, Matek),
-  zobrazují se přímo z jejich webů a licence projektu se na ně
+- **Fotografie modulů** jsou majetkem výrobců a obchodů (Waveshare,
+  Matek, Elecbee, MyFPV Store, ExpressLRS), zobrazují se přímo z jejich webů a licence projektu se na ně
   nevztahuje.
 
 ---
