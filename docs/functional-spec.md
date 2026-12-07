@@ -217,23 +217,47 @@ mapování syrové osy → logické X/Y/Z (s možností invertovat směr)
 nastavitelné ve web UI. Ověřuje se prakticky - otočit senzor a
 zkontrolovat, že se heading v záložce Orientace točí správným směrem.
 
-## Failsafe – ztráta spojení přijímač ↔ vysílač
+## Ztráta spojení přijímač ↔ vysílač
 
-- Aktivuje se bez ohledu na aktuální CH7 režim
-- Vyžaduje předchozí selfcheck a kalibraci; bez nich neaktivní. Lze i
-  zcela vypnout ve web UI
-- **Když failsafe aktivní není** (vypnutý nebo chybí selfcheck), ztráta
-  spojení throttle okamžitě stáhne na -100 (motor vypnut), servo kanály
-  zůstanou na posledních hodnotách. Nespoléhá se na failsafe Matek
-  převodníku - ten se neuplatní, protože ESP32 mu rámce posílá dál, a
-  ESC na GP4 žádný vlastní failsafe nemá.
+Od FW 1.2.0 má dvě úrovně. Nespoléhá se na failsafe Matek převodníku –
+ten se neuplatní, protože ESP32 mu rámce posílá dál, a ESC na GP4 žádný
+vlastní failsafe nemá.
+
+### Základní stabilizace (vždy, nejde vypnout)
+
+- Platí bez ohledu na CH7 režim, nastavení failsafe i selfcheck.
+- Polohy kniplů pilota se nahradí středem (aileron, elevator, rudder
+  0 %), poslední hodnoty CH7/CH8 se ignorují.
+- Vynucená plná stabilizace (MODE_FULL, i z ALT_BANK, včetně rudderu)
+  s běžnými gainy a max. korekcí z nastavení.
+- Motor se okamžitě vypne (throttle -100).
+- Reference vodorovné polohy ze selfchecku; bez něj z kalibrace
+  akcelerometru (reference 0°). Bez funkčního IMU serva na střed.
+- Stav `SYS_NO_LINK_STAB` (telemetrie `NO LINK`, LED oranžová rychle
+  bliká, web UI „Bez signálu – stabilizace“).
+
+### Failsafe – řízený sestup (lze vypnout)
+
+- Staví na základní stabilizaci, navíc řídí let.
+- Vyžaduje předchozí selfcheck a kalibraci; bez nich se neaktivuje
+  (platí jen základní stabilizace). Lze zcela vypnout ve web UI.
 - **Throttle**:
   - throttle > 40 % → sníženo na 40 %
   - throttle ≤ 40 % (včetně 0) → ponechána poslední známá hodnota
   - po max 10 s od ztráty spojení → throttle vypnut na 0 %
 - **Řízení**: cílový pitch úhel -3° (nose-down, přes ANGLE regulátor)
   + max 20 % výchylka rudder → klouzavý sestup v kruzích
-- Trvá do obnovení spojení nebo dosednutí na zem
+- Trvá do obnovení spojení.
+
+### Detekce dosednutí (stínový režim, netestováno)
+
+Běží při ztrátě signálu (obě úrovně), algoritmus viz algorithm.md.
+Ve FW 1.2.0 jen hlásí (web UI záložka Failsafe a stav, `[diag]`
+`land=`, `still=`, `proof=`, plus `gmax`/`adev` pro nastavení prahů),
+**nic neovládá** (`LAND_DETECT_ACT 0` v landing.h). Po ověření prahů na
+HW se zapne akce: po dosednutí stabilizace nezasahuje (serva na střed,
+žádné kroužení), motor zůstane zamčený i po návratu signálu, dokud
+pilot nestáhne plyn na minimum.
 
 ## Maximální letová výška (geofence)
 
@@ -423,7 +447,7 @@ cestou (GPIO21) k přijímači:
   | 0x1E Attitude | roll, pitch (IMU); yaw = kurz z kompasu | 10 Hz | IMU OK; yaw jen při funkčním a zkalibrovaném kompasu, jinak 0 |
   | 0x09 Baro Altitude | výška + stoupání (MS5611) | 1/5/10 Hz (web UI, výchozí 5) | barometr OK |
   | 0x08 Battery | napětí z děliče na GP0 (proud/kapacita/% = 0) | 2 Hz | zapnuté měření baterie (`battAdcEnabled`) |
-  | 0x21 Flight Mode | text: `MANUAL` / `STAB` / `ALT+BANK` / `FAILSAFE` / `ALT LIMIT` / `SELFCHECK` / `NO LINK` | 2 Hz | vždy |
+  | 0x21 Flight Mode | text: `MANUAL` / `STAB` / `ALT+BANK` / `FAILSAFE` / `ALT LIMIT` / `SELFCHECK` / `NO LINK` (bez signálu, základní stabilizace) | 2 Hz | vždy |
 
 - **Telemetrie od Matek převodníku** (GPIO2/3, stejný UART, kterým jde
   RC_CHANNELS rámec k převodníku) – Matek CRSF-PWM převodník telemetrii
@@ -472,10 +496,12 @@ Onboard RGB LED (potvrzeno na reálném HW, viz pinout.md) signalizuje
 aktuální stav barvou a blikáním. Priorita (nejzávažnější vyhrává, LED
 je jedna, nejde zobrazit víc stavů najednou):
 
-1. Failsafe aktivní – červená, rychlé blikání
+1. Failsafe (řízený sestup) aktivní – červená, rychlé blikání
 2. Výškový strop, razantní sestup – purpurová, rychlé blikání
 3. Selfcheck probíhá – žlutá, pomalé blikání
-4. Není spojení s přijímačem – oranžová, pomalé blikání
+4. Ztráta signálu, základní stabilizace – oranžová, rychlé blikání;
+   od zapnutí ještě nepřišly kanály od přijímače – oranžová, pomalé
+   blikání
 5. Chybí platná selfcheck kalibrace – modrá, pomalé blikání
 6. Model v klidu na zemi (throttle na minimu A žádný pohyb, viz práh
    `LED_MOVEMENT_GYRO_DPS_THRESH` v config.h): WiFi AP aktivní – červená

@@ -40,6 +40,7 @@ const SHOTS = [
   // přehled stránek
   { name: 'stav',                 page: 'status' },
   { name: 'stav-failsafe',        page: 'status',   scenario: 'failsafe' },
+  { name: 'stav-bez-signalu',     page: 'status',   scenario: 'nolink' },
   { name: 'stav-nekalibrovano',   page: 'status',   scenario: 'uncal' },
   { name: 'stav-chyba-senzoru',   page: 'status',   scenario: 'sensors' },
   { name: 'stav-offline',         page: 'status',   scenario: 'offline' },

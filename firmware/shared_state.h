@@ -16,6 +16,7 @@ enum SystemState : uint8_t {
     SYS_SELFCHECK  = 1,
     SYS_FAILSAFE   = 2,
     SYS_ALT_LIMIT  = 3,
+    SYS_NO_LINK_STAB = 4, // ztrata signalu, zakladni stabilizace (rozsireny failsafe neaktivni)
 };
 
 struct TelemetrySnapshot {
@@ -35,6 +36,9 @@ struct TelemetrySnapshot {
     uint32_t crsfFrameIntervalMs = 0;
     uint8_t flightMode = 0;
     SystemState sysState = SYS_NORMAL;
+    bool landDetected = false;    // detekce dosednuti pri ztrate signalu (landing.h)
+    uint32_t landStillMs = 0;     // jak dlouho trva klid (kandidat na dosednuti)
+    uint8_t landProof = 0;        // viz landing.h LandProof
     uint32_t loopCount = 0;
     uint32_t lastLoopDurationUs = 0;
     uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase

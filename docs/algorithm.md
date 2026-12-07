@@ -96,17 +96,25 @@ output = pilot_input + correction   (ořez na ±100 % a naučené koncové hodno
 (aileron, elevator, rudder) bez omezení Max. korekcí, přepíše aktuální
 CH7 režim po dobu aktivace.
 
-## Failsafe stavový automat
+## Ztráta signálu a failsafe stavový automat
 
 ```
-NORMAL --(ztráta rámců přijímače [CRSF nebo SBUS] > timeout)--> FAILSAFE_GLIDE
-FAILSAFE_GLIDE:
+NORMAL --(ztráta rámců přijímače [CRSF nebo SBUS] > timeout)--> NO_LINK_STAB
+NO_LINK_STAB (vždy):
+  kniply pilota = 0 (střed), CH7/CH8 ignorovány, režim = MODE_FULL
+  throttle = -100 (motor vypnut)
+  [failsafe zapnutý a selfcheck platný] --> FAILSAFE_GLIDE
+FAILSAFE_GLIDE (navíc k NO_LINK_STAB):
   t=0..10s: throttle = min(posledni_throttle, 40%)
   t>10s:    throttle = 0%
   po celou dobu: pitch_target = -3°  (přes ANGLE regulátor, viz výše)
                  rudder = 20% (jedna strana, kruhový sestup)
-FAILSAFE_GLIDE --(obnova CRSF rámců)--> NORMAL
+NO_LINK_STAB / FAILSAFE_GLIDE --(obnova rámců)--> NORMAL
 ```
+
+Před FW 1.2.0 se bez aktivního failsafe nestabilizovalo vůbec a i se
+zapnutým failsafe se cílový pitch uplatnil jen v režimech FULL/ALT_BANK
+(v režimu OFF ne) – proto vynucený MODE_FULL a kniply na střed.
 
 `pitch_target` vstupuje do stejné ANGLE rovnice jako běžná stabilizace
 elevator (`correction = Gain * (pitch_target - estimated_angle) -
@@ -118,8 +126,36 @@ přijímače (viz "Adaptace na packet rate přijímače" ve funkční
 specifikaci) – typicky několikanásobek očekávaného intervalu mezi
 rámci, funguje stejně pro CRSF i SBUS.
 
-Failsafe vyžaduje předchozí selfcheck + kalibraci, jinak neaktivní;
-lze zcela vypnout ve web UI.
+Failsafe (řízený sestup) vyžaduje předchozí selfcheck + kalibraci, jinak
+neaktivní; lze zcela vypnout ve web UI. Základní stabilizace bez signálu
+vypnout nejde.
+
+## Detekce dosednutí
+
+`landing.h/.cpp`, běží jen při ztrátě signálu, po `LAND_ARM_DELAY_MS`
+(3 s). Kompas se nepoužívá.
+
+1. **Klid** (vše současně, každý cyklus): |rate| všech os < 4 °/s,
+   | |a| − 1 g | < 0,08 g, odchylka vektoru a od klouzavého průměru
+   < 0,05 g, roll/pitch se od začátku klidu nezmění o víc než 2°,
+   barometr: výška se nezmění o víc než 1,5 m a |stoupavost| < 0,5 m/s
+   (absolutní výška se nepoužívá). Porušení klid nuluje.
+2. **Důkaz země** (aspoň jeden, jen s funkčním barometrem):
+   - a) po celou dobu klidu odchylka roll nebo pitch od cíle ≥ 8°
+     a korekce ≥ 15 % (stabilizace koriguje, poloha se nemění – model
+     je opřený);
+   - b) náraz |a| > 2 g nejvýš 5 s před začátkem klidu;
+   - c) po celou dobu klidu běží řízený sestup se směrovkou ≥ 5 %, a
+     model se netočí (ve vzduchu musí kroužit).
+3. **Dosednuto:** klid ≥ 5 s s důkazem, nebo ≥ 30 s bez důkazu (větroň
+   může ve větru skoro viset – krátký klid bez důkazu nestačí).
+4. **Vratnost:** |rate| > 15 °/s nebo | |a| − 1 g | > 0,3 g detekci
+   okamžitě zruší.
+
+Rizika: falešná detekce ve vzduchu by (po zapnutí akce) jen dala serva
+na střed u vyváženého větroně, než ho pohne vzduch; nepoznané přistání
+znamená jen dál pracující serva. Prahy jsou odhad – ověřit na HW
+(`gmax`/`adev` v `[diag]`), do té doby stínový režim.
 
 ## Výškový strop (geofence)
 

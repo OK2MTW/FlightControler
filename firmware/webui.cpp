@@ -256,6 +256,9 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["crsfFrameIntervalMs"] = t.crsfFrameIntervalMs;
     doc["flightMode"] = t.flightMode;
     doc["sysState"] = (int)t.sysState;
+    doc["landDetected"] = t.landDetected;
+    doc["landStillMs"] = t.landStillMs;
+    doc["landProof"] = t.landProof;
     doc["selfcheckPhase"] = t.selfcheckPhase;
     doc["selfcheckValid"] = t.selfcheckValid;
     doc["accelValid"] = t.accelValid;

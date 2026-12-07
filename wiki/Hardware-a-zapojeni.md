@@ -142,10 +142,11 @@ Podrobný pinout: [docs/pinout.md](https://github.com/OK2MTW/FlightControler/blo
 
 | Barva | Význam |
 |---|---|
-| červená, rychle bliká | failsafe |
+| červená, rychle bliká | failsafe – řízený sestup |
 | purpurová, rychle bliká | výškový strop – razantní sestup |
 | žlutá, pomalu bliká | probíhá selfcheck |
-| oranžová, pomalu bliká | není spojení s přijímačem |
+| oranžová, rychle bliká | ztráta signálu – základní stabilizace |
+| oranžová, pomalu bliká | od zapnutí ještě nepřišel signál z přijímače |
 | modrá, pomalu bliká | chybí selfcheck (kalibrace) |
 | červená trvale | model stojí, WiFi zapnutá |
 | žlutá trvale | model stojí, WiFi vypnutá |

@@ -97,6 +97,10 @@ Max. úhel klesání je pevně 45° (bezpečnostní strop, needitovatelné).
 
 ## Failsafe – ztráta spojení
 
+Základní stabilizace při ztrátě signálu (kniply na střed, plná
+stabilizace, motor vypnut) nemá parametry a nejde vypnout. Parametry níže
+patří k řízenému sestupu (failsafe, `failsafe_enabled`).
+
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
 | FAILSAFE_PITCH_TARGET | cílový nose-down úhel při klouzavém sestupu | -3 | -15 | 0 | ° |

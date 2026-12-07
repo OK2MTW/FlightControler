@@ -90,13 +90,14 @@ static bool sendBattery(HardwareSerial &port, const TelemetryInputs &in) {
 }
 
 static const char *flightModeText(const TelemetryInputs &in) {
-    if (!in.linkOk) return "NO LINK";
     switch ((SystemState)in.sysState) {
     case SYS_FAILSAFE:  return "FAILSAFE";
+    case SYS_NO_LINK_STAB: return "NO LINK";
     case SYS_ALT_LIMIT: return "ALT LIMIT";
     case SYS_SELFCHECK: return "SELFCHECK";
     default: break;
     }
+    if (!in.linkOk) return "NO LINK"; // jeste nikdy neprisly kanaly
     switch ((FlightMode)in.flightMode) {
     case MODE_OFF:      return "MANUAL";
     case MODE_FULL:     return "STAB";

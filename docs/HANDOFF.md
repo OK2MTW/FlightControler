@@ -63,12 +63,75 @@ v simulátoru (sticky lišta, @media breakpointy).
 1. **Test FW 1.1.0 na HW** (uživatel): aktualizace z GitHubu přes
    aplikaci, posuvníky v %, popisky, max. korekce, stabilizace reaguje
    úměrně (40 % ≈ plná výchylka při 37,5°).
-2. **Ladění vzhledu web UI v simulátoru** (z minula, nezačato):
+2. **Přepracování failsafe → FW 1.2.0** (A–E hotovo v noci 2026-12-07/08,
+   vydáno na GitHub, **čeká na test na HW**; detekce dosednutí ve
+   stínovém režimu `LAND_DETECT_ACT 0` v `firmware/landing.h`).
+   Zjištění v kódu: bez aktivního failsafe se při ztrátě signálu
+   nestabilizuje (jen plyn −100, [failsafe.cpp:8](../firmware/failsafe.cpp),
+   [stabilizer.cpp:177](../firmware/stabilizer.cpp)); i se zapnutým
+   failsafe se v CH7 = OFF neuplatní pitch −3° ani stabilizace křidélek
+   (mix podle režimu, [stabilizer.cpp:132-145](../firmware/stabilizer.cpp));
+   korekce se přičítají k posledním polohám kniplů a drží se poslední CH8;
+   „ukončení při přistání“ v docs/wiki ve FW není.
+   - **A. Základní stabilizace při ztrátě signálu** – vždy, nevypínatelná,
+     nezávislá na CH7 i nastavení failsafe: kniply pilota na střed,
+     vynucený MODE_FULL (i z ALT_BANK, včetně rudderu), CH8 ignorovat
+     (běžné gainy), **motor hned vypnout**. Reference: selfcheck, bez něj
+     kalibrace akcelerometru (ref 0°); bez IMU serva na střed.
+   - **B. Rozšířený failsafe** (dnešní, vypínatelný, vyžaduje selfcheck):
+     staví na A + řízení letu (pitch −3°, rudder 20 % kroužení, plyn
+     ≤ 40 %, po 10 s vypnout). V UI přejmenovat (např. „Failsafe – řízený
+     sestup“).
+   - **C. Stavy:** odlišit „bez signálu – stabilizace“ (A) od FAILSAFE (B)
+     v telemetrii (0x21), web UI, LED, `[diag]`.
+   - **D. Detekce dosednutí** (při A i B), viz návrh níže.
+   - **E. Docs/wiki:** Failsafe-a-vyskovy-strop.md, functional-spec.md
+     (Failsafe), algorithm.md (stavový automat), parameters.md; mock
+     simulátoru, přegenerovat snímky, wiki publikovat; vydat 1.2.0.
+
+   **Návrh detekce dosednutí** (kombinace všech vstupů, kompas se
+   nepoužívá – je jen telemetrie):
+   - Podmínky současně po dobu T (např. 5 s), nejdřív pár sekund po
+     ztrátě signálu: gyro všech os pod prahem šumu, |a| ≈ 1 g s malým
+     rozptylem, roll/pitch se nemění, baro: výška se nemění a
+     stoupavost ≈ 0 (absolutní výška se nepoužívá).
+   - Plus aspoň jeden „důkaz země“: (a) korekce stabilizace je velká /
+     v saturaci a poloha se přesto nemění (model je opřený, řízení nemá
+     účinek – typicky křídlo na zemi), (b) těsně před klidem náraz
+     (špička akcelerace), (c) v režimu B je rudder 20 % a model se
+     netočí (ve vzduchu musí kroužit). Bez důkazu jen po mnohem delším
+     klidu (např. 30 s).
+   - Riziko „větroň visí ve větru“: v B ho vyloučí (c) – kroužení nejde
+     viset; v A (vodorovně, bez kroužení) ho kryje požadavek na důkaz /
+     dlouhý klid a turbulence, která rychle překročí práh gyra.
+   - Akce po dosednutí: stabilizace přestane zasahovat, serva na střed
+     (ne trápit serva opřená o zem), motor zamčený.
+   - **Vratné:** jakýkoliv pohyb nad práh (gyro, akcelerace) → okamžitě
+     zpět stabilizace (motor zůstává vypnutý). Falešná detekce ve vzduchu
+     = jen serva na střed u vyváženého větroně, než ho pohne vzduch.
+   - **Pojistka motoru:** po detekovaném dosednutí se motor po návratu
+     signálu rozběhne až po stažení plynu na minimum (aby se neroztočil
+     v ruce). Při obnově signálu ve vzduchu dostane pilot plyn hned.
+   - Prahy změřit na HW (šum gyra/akcelerace na zemi a v letu). Nejdřív
+     **stínový režim**: detekce jen hlásí (stav, telemetrie, `[diag]`),
+     nic neovládá; akce zapnout až po ověření v letu. Ve wiki
+     „Netestováno“.
+3. **GPS z Mateku – jen načíst a uložit Home** (schváleno 2026-12-07,
+   nezačato, po bodu 2). Rozbalit rámec CRSF 0x02 od Mateku (lat/lon
+   int32 °×1e7, rychlost, kurz °×100, výška m+1000, počet satelitů;
+   big-endian, škálování rychlosti ověřit na HW), dál ho přeposílat do
+   vysílače beze změny. **Home pozice** se zaznamená před startem jen
+   při **≥ 10 satelitech**; průběžně se zpřesňuje na zemi, zamkne se
+   při vzletu (plyn nad prahem), jen v RAM (každý let nová). Bez 10 sat
+   Home neplatná. Zobrazit v aplikaci (počet satelitů, Home platná /
+   neplatná), `[diag]`. Řízení ani failsafe Home zatím **nepoužívají**.
+   GPS je dostupná jen ve výstupním režimu přes Matek.
+4. **Ladění vzhledu web UI v simulátoru** (z minula, nezačato):
    - sticky lišta má pevné `top:64px` (při zalomení hlavičky překryv);
    - web UI nemá `@media` breakpointy.
-3. Po změně UI přegenerovat snímky wiki (`node tools\websim\wiki-shots.mjs`)
+5. Po změně UI přegenerovat snímky wiki (`node tools\websim\wiki-shots.mjs`)
    a zveřejnit (`& .\tools\publish-wiki.ps1`).
-4. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
+6. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
    ručně – při vydání nové verze nezapomenout (záhlaví snímků).
 
 ## Otevřené body (čekají na uživatele / HW)
@@ -98,6 +161,11 @@ v simulátoru (sticky lišta, @media breakpointy).
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
 - **Konfigurace Mateku** z web UI i z vysílače.
 - **10kanálový Matek**: projekt na něj není připravený.
+- **Navigace podle GPS** (držení pozice při ztrátě signálu, návrat
+  na Home, kroužení nad Home): **zamítnuto pro teď** – GPS přes Matek
+  má jen 1 Hz (ověřeno uživatelem), na řízení nestačí. Rozbor rizik
+  (uletění, klesání nad pilotem, vítr, testovací přepínač) je
+  v historii 5. session; Home se už ukládá (úkol 3) pro budoucí využití.
 - **Obecný mixer pro víceservové modely**: samostatný budoucí projekt
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 

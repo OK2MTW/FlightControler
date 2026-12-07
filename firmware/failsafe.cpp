@@ -6,10 +6,10 @@ FailsafeController failsafeController;
 void FailsafeController::update(uint32_t nowMs, bool linkOk, int16_t lastKnownThrottleStickPercent,
                                  const Settings &s) {
     if (!s.failsafeEnabled || !s.cal.selfcheckValid) {
-        // Bez kalibrace nebo pri vypnuti ve web UI failsafe rizeni
-        // neaktivujeme - servo kanaly zustanou na poslednich znamych
-        // hodnotach, throttle ale stabilizer.cpp pri ztrate spojeni
-        // stahne na -100 (motor vypnut).
+        // Bez kalibrace nebo pri vypnuti ve web UI se rozsireny failsafe
+        // (rizeny sestup) neaktivuje. Zakladni stabilizace pri ztrate
+        // signalu (kniply na stred, plna stabilizace, motor vypnut) bezi
+        // v stabilizer.cpp vzdy.
         _active = false;
         _pitchTargetDeg = 0.0f;
         _rudderPercent = 0;

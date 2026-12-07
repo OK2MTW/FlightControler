@@ -10,7 +10,8 @@ hodnoty jsou ukázkové.
 ## Stav
 
 Živý přehled: spojení s přijímačem, senzory, baterie (vlastní měření
-a z Mateku), režim, výška. Přepínač **Nevypínat WiFi** se hodí pro test
+a z Mateku), režim, stav (normální, bez signálu, failsafe, výškový
+strop), výška. Přepínač **Nevypínat WiFi** se hodí pro test
 motoru na zemi (WiFi se jinak vypne při plynu nad 15 %). Před letem ho
 vypněte.
 

@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS = {
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
 };
 
-export const MODULE_VERSION = '1.1.0';
+export const MODULE_VERSION = '1.2.0';
 export const NEWER_VERSION = '1.2.0';
 
 // Falešný "firmware" pro simulované stažení z GitHubu (ověřuje se SHA-256)
@@ -153,7 +153,9 @@ export function getTelemetry(scenario, frozen) {
 
   const uncal = scenario === 'uncal';
   const sens = scenario === 'sensors';
-  const failsafe = scenario === 'failsafe';
+  const failsafe = scenario === 'failsafe' || scenario === 'landed';
+  const nolink = scenario === 'nolink';
+  const landed = scenario === 'landed';
   const altlim = scenario === 'altlimit';
 
   // selfcheck: 5 s REFERENCE, 0,6 s pípnutí, pak platný
@@ -173,7 +175,7 @@ export function getTelemetry(scenario, frozen) {
   lastAlt = alt;
   const roll = sens ? 0 : sin(6, 8) + 0.6;
   const pitch = sens ? 0 : sin(8.5, 4) - 1.1;
-  const link = !failsafe;
+  const link = !failsafe && !nolink;
   const pct = v => Math.round(Math.max(-100, Math.min(100, v)));
 
   const ch = new Array(16).fill(0);
@@ -202,7 +204,8 @@ export function getTelemetry(scenario, frozen) {
     imuOk: !sens, baroOk: !sens, magOk: !sens, i2cHealthy: !sens,
     crsfLinkOk: link, crsfFrameIntervalMs: link ? 20 : 0,
     flightMode: 1,
-    sysState: st.selfcheckStart ? 1 : failsafe ? 2 : altlim ? 3 : 0,
+    sysState: st.selfcheckStart ? 1 : failsafe ? 2 : altlim ? 3 : nolink ? 4 : 0,
+    landDetected: landed, landStillMs: landed ? 7000 : 0, landProof: landed ? 1 : 0,
     selfcheckPhase: scPhase, selfcheckValid,
     accelValid: !uncal || st.accelDone, ...accelCal(),
     magCalState: magState, magCalRemainingMs: magRemain,

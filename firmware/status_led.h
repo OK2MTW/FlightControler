@@ -6,10 +6,11 @@
 // Stavová LED (WS2812 RGB, GPIO10) - barva a blikání podle toho, co
 // stabilizátor zrovna dělá. Priorita zobrazení (nejzávažnější vyhrává,
 // LED je jen jedna, nejde zobrazit víc stavů najednou):
-//   1. FAILSAFE aktivní              -> červená, rychlé blikání
+//   1. FAILSAFE (řízený sestup) aktivní -> červená, rychlé blikání
 //   2. Výškový strop - razantní sestup -> purpurová, rychlé blikání
 //   3. Selfcheck aktivní              -> žlutá, pomalé blikání
-//   4. Není spojení s přijímačem      -> oranžová, pomalé blikání
+//   4. Ztráta signálu, základní stabilizace -> oranžová, rychlé blikání
+//   4b. Není spojení s přijímačem (ještě nepřišly kanály) -> oranžová, pomalé blikání
 //   5. Není platná selfcheck kalibrace -> modrá, pomalé blikání
 //   6. Model v klidu na zemi (throttle na minimu A žádný pohyb):
 //        WiFi AP aktivní   -> červená, trvale

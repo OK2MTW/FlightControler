@@ -13,8 +13,10 @@ Všechno dělejte **bez vrtule**.
       (návod v [Stabilizace a režimy](Stabilizace-a-rezimy#směr-korekce--zkontrolovat-před-letem)).
 - [ ] Přepínač CH8 (nouzová stabilizace) dává tvrdou korekci správným
       směrem.
-- [ ] Vypnutí vysílače → failsafe: plyn se stáhne, motor se do 10 s
-      vypne, směrovka vychýlí.
+- [ ] Vypnutí vysílače → kniply na střed, stabilizace reaguje na
+      náklon i v režimu *Vypnuto*. S řízeným sestupem: plyn se stáhne,
+      motor se do 10 s vypne, směrovka vychýlí. Bez něj se motor
+      vypne hned.
 - [ ] Gesto „gimbaly na minimum“ zapne WiFi znovu.
 
 ## Na letišti před každým létáním

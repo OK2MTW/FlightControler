@@ -148,6 +148,7 @@
       <div class="stat"><div class="l">Baterie</div><div class="v" id="st-batt">-</div></div>
       <div class="stat"><div class="l">Baterie (Matek)</div><div class="v" id="st-mbatt">-</div></div>
       <div class="stat"><div class="l">Režim</div><div class="v" id="st-mode">-</div></div>
+      <div class="stat"><div class="l">Stav</div><div class="v" id="st-sys">-</div></div>
       <div class="stat"><div class="l">Výška</div><div class="v" id="st-alt">-</div></div>
     </div>
     <div class="hint">Aktualizuje se každou sekundu.</div>
@@ -207,7 +208,16 @@
 </section>
 
 <section id="failsafe">
-  <div class="card"><h2>Failsafe (ztráta spojení)</h2><div id="failsafe-list"></div></div>
+  <div class="card"><h2>Ztráta signálu</h2>
+    <div class="hint">Při ztrátě signálu modul <b>vždy</b> stabilizuje: kniply na střed, plná stabilizace (bez ohledu na CH7 a CH8), motor vypnutý. Toto nejde vypnout.</div>
+  </div>
+  <div class="card"><h2>Failsafe – řízený sestup</h2><div id="failsafe-list"></div>
+    <div class="hint">Navíc k základní stabilizaci: příď mírně dolů, kroužení směrovkou a omezený plyn s časovým limitem. Vyžaduje selfcheck. Trvá do obnovení signálu.</div>
+  </div>
+  <div class="card"><h2>Detekce dosednutí</h2>
+    <div class="row"><label>Stav</label><span class="val" id="fs-land">-</span></div>
+    <div class="hint">Netestováno, zatím jen hlásí (nic neovládá). Při ztrátě signálu sleduje klid modelu (gyro, akcelerometr, poloha, výška se nemění) a důkaz, že model leží na zemi.</div>
+  </div>
 </section>
 
 <section id="calib">
@@ -649,7 +659,7 @@ function renderAltLimit(){
 
 function renderFailsafe(){
   $('#failsafe-list').innerHTML =
-    toggleRow('failsafe_enabled','Aktivní')+
+    toggleRow('failsafe_enabled','Řízený sestup')+
     sliderRow('failsafe_pitch','Nose-down úhel',0.5,' °')+
     sliderRow('rudder_failsafe','Rudder kroužení',1,' %')+
     sliderRow('failsafe_thr_cap','Strop throttle',1,' %')+
@@ -714,6 +724,19 @@ $('#saveBtn').addEventListener('click',()=>{
 
 function fmtLink(ok){return ok?'<span class="badge ok">OK</span>':'<span class="badge bad">Ztraceno</span>';}
 function fmtMode(m){return ['Vypnuto','Plná stabilizace','Výška a náklon'][m]||m;}
+function fmtSys(t){
+  const n=['<span class="badge ok">Normální</span>','<span class="badge warn">Selfcheck</span>',
+    '<span class="badge bad">Failsafe – sestup</span>','<span class="badge bad">Výškový strop</span>',
+    '<span class="badge bad">Bez signálu – stabilizace</span>'];
+  let s=n[t.sysState]||t.sysState;
+  if(t.landDetected) s+=' <span class="badge warn">Dosednuto</span>';
+  return s;
+}
+function fmtLand(t){
+  if(t.crsfLinkOk) return 'Neaktivní (signál OK)';
+  if(t.landDetected) return 'Dosednuto';
+  return t.landStillMs>0 ? 'Klid '+(t.landStillMs/1000).toFixed(0)+' s'+(t.landProof?' (důkaz země)':'') : 'Hlídá';
+}
 
 let pollBusy=false, otaActive=false;
 function pollStatus(){
@@ -727,6 +750,8 @@ function pollStatus(){
     }
     $('#st-link').innerHTML=fmtLink(t.crsfLinkOk);
     $('#st-mode').textContent=fmtMode(t.flightMode);
+    $('#st-sys').innerHTML=fmtSys(t);
+    $('#fs-land').textContent=fmtLand(t);
     $('#st-alt').textContent=t.altitudeM.toFixed(1)+' m';
     // přepínač WiFi: chvíli po kliknutí ho stav z modulu nepřepisuje (než dorazí odpověď)
     if(Date.now()>wifiKeepHoldUntil) $('#wifikeep').checked=!!t.wifiKeepOn;

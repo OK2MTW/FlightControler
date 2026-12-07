@@ -11,7 +11,9 @@ export const DEVICES = {
 // Scénáře stavu modulu - viz mock.mjs
 export const SCENARIOS = {
   normal:    'Normální stav (vše OK)',
-  failsafe:  'Ztráta signálu → failsafe',
+  nolink:    'Ztráta signálu → základní stabilizace',
+  failsafe:  'Ztráta signálu → failsafe (řízený sestup)',
+  landed:    'Ztráta signálu → dosednuto',
   altlimit:  'Výškový strop aktivní',
   uncal:     'Nekalibrovaný model (nový modul)',
   sensors:   'Chyba senzorů',

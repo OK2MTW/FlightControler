@@ -6,7 +6,10 @@
 #include "gimbal_cal.h"
 #include "accel_cal.h"
 #include "mag_cal.h"
+#include "landing.h"
 #include <string.h>
+
+StabilizerDebug stabDebug;
 
 // Gainy jsou podil 0..1 (web UI 0-100 %). Pri gainu g da stabilizace
 // plnou (100%) korekci pri chybe GAIN_FULL_ANGLE_DEG / g, napr.
@@ -55,6 +58,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
                         const Settings &s,
                         const AhrsState &ahrsState,
                         bool linkOk,
+                        bool imuOk,
                         SystemState &sysStateOut,
                         uint8_t &flightModeOut) {
     memcpy(chOut, chIn, sizeof(uint16_t) * CRSF_NUM_CHANNELS);
@@ -69,8 +73,32 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
 
     if (linkOk) lastKnownThrottleStick = pilotThrottle;
 
+    // --- Ztrata signalu: zakladni stabilizace (vzdy, nelze vypnout) ---
+    // Posledni polohy kniplu ani posledni CH7/CH8 se nepouzivaji: pilot
+    // mohl v okamziku ztraty drzet plnou vychylku nebo mit stabilizaci
+    // vypnutou. Kniply na stred, vynucena plna stabilizace (MODE_FULL,
+    // i z ALT_BANK) s beznymi gainy. Motor se vypina nize (throttle).
+    const bool linkLost = !linkOk;
+    if (linkLost) {
+        pilotAileronL = 0;
+        pilotAileronR = 0;
+        pilotElevator = 0;
+        pilotRudder = 0;
+    }
+#if LAND_DETECT_ACT
+    const bool landedAct = linkLost && landingDetector.landed();
+#else
+    const bool landedAct = false; // stinovy rezim - detekce jen hlasi
+#endif
+
     bool emergency = false;
     FlightMode mode = resolveMode(chIn, s, emergency);
+    if (linkLost) {
+        emergency = false;
+        // bez IMU neni co stabilizovat - serva na stred; po dosednuti
+        // (jen kdyz je akce povolena) stabilizace nezasahuje
+        mode = (imuOk && !landedAct) ? MODE_FULL : MODE_OFF;
+    }
     bool scActive = selfcheckSequence.active();
     // Behem selfcheck (model musi stat v klidu), 6-bodove kalibrace
     // akcelerometru (senzor je zamerne naklopeny do neletovych poloh) i
@@ -156,7 +184,9 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     }
 
     // --- Rudder override (failsafe / agresivni vyskovy sestup maji prednost pred mixem) ---
-    if (altitudeLimitController.aggressiveActive()) {
+    if (landedAct) {
+        // po dosednuti zadne krouzeni - serva na stred
+    } else if (altitudeLimitController.aggressiveActive()) {
         outRudder = clampPercent(altitudeLimitController.rudderOverridePercent());
     } else if (failsafeController.active()) {
         outRudder = clampPercent(failsafeController.rudderOverridePercent());
@@ -176,6 +206,13 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // posila ramce dal) a DShot/PWM ESC na GP4 vlastni failsafe nema vubec.
     else if (!linkOk) outThrottle = -100;
     if (altitudeLimitController.aggressiveActive() && -100 < outThrottle) outThrottle = -100;
+    // Zamek motoru po dosednuti: po navratu signalu se motor rozbehne az
+    // po stazeni plynu na minimum (aby se neroztocil v ruce). Pri obnove
+    // signalu ve vzduchu (bez detekovaneho dosednuti) ma pilot plyn hned.
+    static bool motorLockAfterLanding = false;
+    if (landedAct) motorLockAfterLanding = true;
+    if (motorLockAfterLanding && linkOk && pilotThrottle <= -95) motorLockAfterLanding = false;
+    if (motorLockAfterLanding) outThrottle = -100;
     if (scActive) outThrottle = selfcheckSequence.throttleOverridePercent();
     chOut[s.map.throttle - 1] = percentToCrsf(clampPercent(outThrottle));
 
@@ -183,5 +220,12 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     if (scActive) sysStateOut = SYS_SELFCHECK;
     else if (failsafeController.active()) sysStateOut = SYS_FAILSAFE;
     else if (altitudeLimitController.aggressiveActive()) sysStateOut = SYS_ALT_LIMIT;
+    else if (linkLost) sysStateOut = SYS_NO_LINK_STAB;
     else sysStateOut = SYS_NORMAL;
+
+    stabDebug.rollErrDeg = rollError;
+    stabDebug.pitchErrDeg = pitchError;
+    stabDebug.rollCorrPct = rollCorrection;
+    stabDebug.pitchCorrPct = pitchCorrection;
+    stabDebug.rollPitchActive = (mode == MODE_FULL || mode == MODE_ALT_BANK);
 }

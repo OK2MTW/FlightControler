@@ -43,6 +43,10 @@ void statusLedUpdate(uint32_t nowMs, SystemState sysState, uint8_t flightMode,
     } else if (sysState == SYS_SELFCHECK) {
         color = pixel.Color(25, 20, 0);
         pattern = PATTERN_SLOW_BLINK;
+    } else if (sysState == SYS_NO_LINK_STAB) {
+        // ztrata signalu, zakladni stabilizace drzi model
+        color = pixel.Color(25, 10, 0);
+        pattern = PATTERN_FAST_BLINK;
     } else if (!linkOk) {
         color = pixel.Color(25, 10, 0);
         pattern = PATTERN_SLOW_BLINK;

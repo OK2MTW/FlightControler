@@ -28,6 +28,7 @@
 #include "ahrs.h"
 #include "stabilizer.h"
 #include "failsafe.h"
+#include "landing.h"
 #include "altitude_limit.h"
 #include "selfcheck.h"
 #include "gimbal_cal.h"
@@ -59,6 +60,8 @@ static uint32_t diagMatekRxBytes = 0;
 static uint32_t diagLastPrintMs = 0;
 static int16_t diagOut[5] = {0, 0, 0, 0, 0};
 static uint8_t diagSysState = 0;
+static float diagGyroMaxDps = 0;  // max |rate| za posledni [diag] periodu
+static float diagAccDevMaxG = 0;  // max | |a| - 1 g | za posledni [diag] periodu
 static uint8_t diagFlightMode = 0;
 static uint32_t diagRxLinkStats = 0;
 static uint32_t diagMatekRxFrames = 0;
@@ -463,7 +466,41 @@ static void rtTaskFunc(void *) {
 
             // 8) hlavní mixer
             uint16_t chOut[CRSF_NUM_CHANNELS];
-            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, sysState, flightMode);
+            const bool imuValid = imuOk && rawSample.valid;
+            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid, sysState, flightMode);
+
+            // 8b) detekce dosednuti pri ztrate signalu (landing.h) - stinovy
+            // rezim: jen hlasi, stabilizer.cpp ji pouzije az s LAND_DETECT_ACT
+            {
+                LandingInputs li;
+                li.linkOk = linkOk;
+                li.imuOk = imuValid;
+                li.accelG = calibratedSample.accelG;
+                li.rollRateDps = ahrs.state().rollRateDps;
+                li.pitchRateDps = ahrs.state().pitchRateDps;
+                li.yawRateDps = ahrs.state().yawRateDps;
+                li.rollDeg = ahrs.state().rollDeg;
+                li.pitchDeg = ahrs.state().pitchDeg;
+                li.baroOk = altitudeTracker.valid();
+                li.altitudeM = altitudeTracker.altitudeM();
+                li.climbRateMs = altitudeTracker.climbRateMs();
+                li.rollErrDeg = stabDebug.rollErrDeg;
+                li.pitchErrDeg = stabDebug.pitchErrDeg;
+                li.rollCorrPct = stabDebug.rollCorrPct;
+                li.pitchCorrPct = stabDebug.pitchCorrPct;
+                li.stabActive = stabDebug.rollPitchActive;
+                li.rollCorrUsed = g_settings.hasAilerons;
+                li.failsafeActive = failsafeController.active();
+                li.failsafeRudderPct = failsafeController.rudderOverridePercent();
+                landingDetector.update(nowMs, li);
+
+                // podklady pro nastaveni prahu (landing.h) - max. za 1 s do [diag]
+                float r = fmaxf(fabsf(li.rollRateDps), fmaxf(fabsf(li.pitchRateDps), fabsf(li.yawRateDps)));
+                if (r > diagGyroMaxDps) diagGyroMaxDps = r;
+                const float *a = calibratedSample.accelG;
+                float accDev = fabsf(sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) - 1.0f);
+                if (accDev > diagAccDevMaxG) diagAccDevMaxG = accDev;
+            }
 
             // 9) odeslání upravených kanálů na servo výstup - buď CRSF
             // rámec na Matek převodník, nebo přímé PWM ze 4 GPIO (viz
@@ -509,7 +546,7 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -520,7 +557,11 @@ static void rtTaskFunc(void *) {
                           (unsigned long)webUiTlsSessionCount(), batteryVoltage(), matekBatt.voltageV,
                           (matekBatt.lastMs != 0 && nowMs - matekBatt.lastMs < MATEK_BATT_STALE_MS) ? "ok" : "stale",
                           (unsigned long)telemetryStats().ownFrames, (unsigned long)telemetryStats().fwdFrames,
-                          (unsigned long)telemetryStats().dropped, (unsigned long)telemetryStats().suppressed);
+                          (unsigned long)telemetryStats().dropped, (unsigned long)telemetryStats().suppressed,
+                          (int)landingDetector.landed(), landingDetector.stillMs() / 1000.0f,
+                          (unsigned)landingDetector.proofMask(), diagGyroMaxDps, diagAccDevMaxG);
+            diagGyroMaxDps = 0;
+            diagAccDevMaxG = 0;
         }
 
         // 10) vlastní telemetrie zpět k přijímači - jen v CRSF režimu (SBUS
@@ -588,6 +629,9 @@ static void rtTaskFunc(void *) {
         snap.crsfFrameIntervalMs = rateTracker.avgIntervalMs();
         snap.flightMode = flightMode;
         snap.sysState = sysState;
+        snap.landDetected = landingDetector.landed();
+        snap.landStillMs = landingDetector.stillMs();
+        snap.landProof = landingDetector.proofMask();
         snap.loopCount = loopCount;
         snap.lastLoopDurationUs = micros() - loopStartUs;
         snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();
