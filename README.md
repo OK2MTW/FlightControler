@@ -48,7 +48,10 @@ nápad, zkuste ho.
 - **Výškový strop** (geofence): nepustí model nad nastavenou výšku, při
   silném stoupavém proudu vypne motor a sestoupí.
 - **Telemetrie do vysílače** (CRSF/ELRS): náklon, kurz, výška, baterie,
-  režim.
+  režim. Pro RadioMaster Pocket je telemetrický Lua skript se stavem
+  modulu ([transmitter/](transmitter/SCRIPTS/TELEMETRY/fcstat.lua),
+  [návod](https://github.com/OK2MTW/FlightControler/wiki/Displej-ve-vysilaci),
+  otestováno s EdgeTX 2.10.5).
 - **Vstup CRSF (ELRS) nebo SBUS**, výstup přes Matek CRSF→PWM převodník
   nebo přímé PWM na serva.
 - **Web UI z mobilu** na vlastní WiFi modulu (HTTPS), instalovatelné

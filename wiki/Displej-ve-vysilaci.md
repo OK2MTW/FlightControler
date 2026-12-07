@@ -1,6 +1,6 @@
 # Displej ve vysílači
 
-**Netestováno** na rádiu. Telemetrický skript pro černobílá rádia
+**Otestováno** na RadioMaster Pocket ELRS s EdgeTX 2.10.5. Telemetrický skript pro černobílá rádia
 s displejem 128×64 (RadioMaster Pocket, EdgeTX 2.10 a novější) ukazuje
 stav stabilizátoru na jedné obrazovce:
 

@@ -258,6 +258,10 @@ uveď v poznámkách k vydání. Nové režimy a adaptivní stabilizace (úkol
 - **UI ve vysílači** (EdgeTX, TX16S bez dotyku a Pocket 128×64, včetně
   selfcheck) je hotové jako spec v [vysilac-ui-spec.md](vysilac-ui-spec.md).
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
+  Hotový je jen **zobrazovací telemetrický skript pro Pocket**
+  (`transmitter/SCRIPTS/TELEMETRY/fcstat.lua`, otestováno 2026-12-07
+  na EdgeTX 2.10.5). **Příště (na pokyn): stejný přehled jako widget
+  pro TX16S** (barevný 480×272, bez dotyku, verzi EdgeTX zjistit).
 - **Konfigurace Mateku** z web UI i z vysílače.
 - **10kanálový Matek**: projekt na něj není připravený.
 - **Navigace podle GPS** (držení pozice při ztrátě signálu, návrat
