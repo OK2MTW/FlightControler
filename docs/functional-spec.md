@@ -65,8 +65,8 @@ Jediný 10-DOF modul na I2C sběrnici (400 kHz Fast Mode):
   web UI ho ukáže jako nefunkční).
 - **MS5611** (0x77/0x76) – barometr, neblokující stavový automat
   (konverze OSR4096 trvá ~9ms), čte se ~50 Hz. Nahrazuje dřívější
-  BMP280 - zbytek chování (nulová referenční výška ze selfcheck,
-  klesavá rychlost, výškový strop) je beze změny.
+  BMP280. Nulová výška se nastaví po zapnutí a při každém ARM (od FW
+  1.4.0), výška je relativní k místu ARM a může být záporná.
 
 Hlavní smyčka běží na **500 Hz** (dt=2ms) místo původních 250 Hz.
 
@@ -103,8 +103,9 @@ web UI** – žádné pevné přiřazení čísel kanálů ve firmware.
   vypnutý); spojení funguje, pilot Záchranu kdykoli ukončí. Při ztrátě
   signálu je motor vypnutý vždy. Při aktivaci přepíše aktuální
   CH7 režim, po deaktivaci návrat k CH7 (motor podle plynu pilota).
-- **CH9 (2-poloha, -100/+100)** – spuštění selfcheck sekvence. Povoleno
-  pouze pokud throttle == -100 (motor vypnutý) a modul je v DISARM.
+- **CH9 (2-poloha, -100/+100)** – Auto Trim (od FW 1.4.0, dřív selfcheck):
+  přepnutí nahoru za letu spustí jednorázový běh, viz sekce Auto Trim.
+  Kanál je nastavitelný (`ch_autotrim`).
 - **CH5 (2-poloha) – ARM / DISARM** (od FW 1.3.0, kanál nastavitelný,
   výchozí CH5 = ELRS AUX1, který ELRS posílá v každém paketu a bere jako
   ARM – [expresslrs.org, Switch Configs](https://www.expresslrs.org/software/switch-config/)),
@@ -164,9 +165,8 @@ rudder sám vyvolává náklon a ailerony nejsou potřeba):
 
 ## Selfcheck (vyrovnání nulových referencí)
 
-Spouští se CH9 = +100 při throttle = -100, **nebo tlačítkem ve web UI**
-(stejná podmínka throttle = -100 platí i pro ruční spuštění), jen
-v DISARM. Model musí stát vodorovně, v klidu, na zemi po celou dobu,
+Spouští se **tlačítkem ve web UI** (od FW 1.4.0 už ne z CH9) při
+throttle = -100, jen v DISARM. Model musí stát vodorovně, v klidu, na zemi po celou dobu,
 kniply puštěné.
 
 **Kontrola neutrálů (od FW 1.3.0):** při startu i po celou referenční
@@ -196,6 +196,22 @@ Selfcheck **neobsahuje** kalibraci koncových výchylek gimbalů – ta je
 od něj oddělená, viz níže. Bezpečnostní pojistka: kdykoli během
 selfcheck throttle stick opustí -100, sekvence se okamžitě přeruší.
 
+## Auto Trim (od FW 1.4.0, netestováno v letu)
+
+Přepínač CH9 nahoru za letu spustí krátký (do 12 s) jednorázový běh:
+modul převezme řízení ve Vyrovnání s plnými gainy, srovná model,
+změří průměrnou korekci křidélek (L a P zvlášť) a výškovky, pak
+směrovky, a uloží ji jako korekci k neutrálům gimbalů. Podmínky: ARM,
+spojení, výška aspoň `autotrim_min_alt` (výchozí 30 m), kniply
+v neutrálu, platná kalibrace a selfcheck. Pohyb kniplu nebo přepínač
+dolů běh ukončí. Výsledek hlásí FM (`TRIM`, `TRIM OK`, `TRIM PART`,
+`TRIM ERR`), web UI a LED (pomalé zelené blikání).
+
+Dva body – bez motoru (nezbytný pro větroně) a s motorem při daném
+výkonu; mezi nimi se korekce interpoluje podle výkonu, chybí-li bod
+s motorem, platí bod bez motoru. Výchozí korekce je 0. Korekce platí ve
+všech režimech, maže ji nová kalibrace neutrálů/gimbalů a tlačítko ve
+web UI. Do paměti se ukládá po DISARM. Motor Auto Trim nikdy neovládá.
 ## Kalibrace koncových výchylek gimbalů a neutrálů
 
 Samostatný web UI průvodce (**ne** CH9, jen tlačítko ve web UI), oddělený
@@ -354,18 +370,18 @@ pilot nestáhne plyn na minimum.
 
 ## Maximální letová výška (geofence)
 
-Web UI umožní nastavit maximální výšku v metrech od místa startu
-(relativně k nulové výšce z MS5611 zjištěné při selfcheck), výchozí
-hodnota 200 m, nastavitelný rozsah 0–600 m. Vyžaduje platnou nulovou
-referenci ze selfcheck – bez ní neaktivní. Funguje nezávisle na CH7
+Web UI umožní nastavit maximální výšku v metrech nad místem ARM
+(relativně k nulové výšce z MS5611 nastavené při ARM), výchozí
+hodnota 200 m, nastavitelný rozsah 0–600 m. Vyžaduje platný selfcheck
+– bez něj neaktivní. Funguje nezávisle na CH7
 režimu (podobně jako failsafe) a lze ji ve web UI zcela vypnout.
 
-**Zobrazená výška** (telemetrie, web UI) je nezávislá na tomhle - nuluje
-se automaticky na aktuální tlak při každém zapnutí modulu (bez nutnosti
-selfcheck), případně kdykoli ručně tlačítkem "Vynulovat výšku" ve
-web UI. Je to čistě zobrazovací/orientační hodnota pro pozemní testy a
-pilota - jakmile proběhne selfcheck, výškový strop a failsafe používají
-svou vlastní persistentní referenci nezávisle na tomhle zobrazení.
+**Výška** (telemetrie, web UI, strop, Auto Trim) se od FW 1.4.0 nuluje
+na aktuální tlak po zapnutí modulu, při každém ARM (i opakovaném za
+letu), při selfchecku a ručně tlačítkem "Vynulovat výšku". Dřívější persistentní tlak ze selfchecku se už nepoužívá
+(změna počasí o 1 hPa dělala ~8 m). Výška může být záporná (let ze
+svahu dolů): strop zasahuje jen nad maximem, failsafe ani Záchrana
+výšku nepoužívají, Auto Trim pod svou minimální výškou nezačne.
 
 - **Měkký strop**: jakmile výška dosáhne nastaveného maxima, stabilizátor
   nedovolí další stoupání – ani pilotovi, ani vlivem mírného termického

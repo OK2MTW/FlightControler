@@ -16,7 +16,7 @@ bool SelfcheckSequence::checkNeutrals(const uint16_t chIn[CRSF_NUM_CHANNELS], co
     return true;
 }
 
-void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePercent,
+void SelfcheckSequence::update(uint32_t nowMs, int16_t throttlePercent,
                                 const uint16_t chIn[CRSF_NUM_CHANNELS], bool armed,
                                 const AhrsState &ahrsState, const float rawGyroDps[3], float baroPressurePa,
                                 Settings &settingsOut, bool &settingsChanged) {
@@ -33,18 +33,16 @@ void SelfcheckSequence::update(uint32_t nowMs, bool ch9High, int16_t throttlePer
         return;
     }
 
-    bool ch9Rising = ch9High && !_prevCh9High;
-    _prevCh9High = ch9High;
-
+    // Od FW 1.4.0 jen z web UI (CH9 je Auto Trim)
     bool manualTrigger = _manualTriggerPending;
     _manualTriggerPending = false; // jednorázový příznak - spotřebuje se bez ohledu na výsledek
 
     if (_phase == SC_IDLE) {
-        if ((ch9Rising || manualTrigger) && armed) {
+        if (manualTrigger && armed) {
             _lastError = SC_ERR_ARMED;
             return;
         }
-        if ((ch9Rising || manualTrigger) && throttlePercent <= -95) {
+        if (manualTrigger && throttlePercent <= -95) {
             // Kniply musí být puštěné (vlastní neutrály) po celou REFERENCE
             // fázi - kontroluje se hned při startu i v každém cyklu níže.
             if (!checkNeutrals(chIn, settingsOut)) {

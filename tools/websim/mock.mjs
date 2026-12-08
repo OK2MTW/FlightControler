@@ -11,13 +11,14 @@ export const LIMITS = {
   rudder_alt_limit: [20, 100], alt_hysteresis: [1, 20], failsafe_pitch: [-15, 0],
   rudder_failsafe: [5, 20],
   pilot_priority: [0.1, 1], return_time: [0.5, 10], pitch_limit: [10, 60], hdg_max_bank: [0, 15], rescue_pitch: [-15, 0], rescue_throttle: [0, 100],
+  autotrim_min_alt: [0, 100],
   batt_r1: [0, 1000], batt_r2: [0.1, 1000],
 };
 
 // VĂ˝chozĂ­ hodnoty = firmware/settings.h
 const DEFAULT_SETTINGS = {
   gain_rudder: 0.4, gain_elevator: 0.4, gain_aileron: 0.4, kd_angle: 0.1, gain_roll_to_rudder: 0,
-  max_correction: 1, pilot_priority: 0.5, return_time: 3, pitch_limit: 30, hdg_max_bank: 10, rescue_pitch: -3, rescue_throttle: 40,
+  max_correction: 1, pilot_priority: 0.5, return_time: 3, pitch_limit: 30, hdg_max_bank: 10, rescue_pitch: -3, rescue_throttle: 40, autotrim_min_alt: 30,
   max_altitude_m: 200, k_alt: 0.5, alt_climb_thresh: 5, alt_time_budget: 10, kp_descent: 0.3,
   rudder_alt_limit: 60, alt_hysteresis: 5, failsafe_pitch: -3, rudder_failsafe: 20,
   batt_r1: 10, batt_r2: 1,
@@ -27,13 +28,16 @@ const DEFAULT_SETTINGS = {
   rev_aL: false, rev_aR: false, rev_el: false, rev_ru: false,
   mode_low: 0, mode_mid: 1, mode_high: 2,
   ch_throttle: 3, ch_aileronL: 1, ch_aileronR: 6, ch_elevator: 2, ch_rudder: 4,
-  ch_mode: 7, ch_emergency: 8, ch_selfcheck: 9, ch_arm: 5,
+  ch_mode: 7, ch_emergency: 8, ch_autotrim: 9, ch_arm: 5,
   ep_min_aL: -100, ep_max_aL: 100, ep_min_aR: -100, ep_max_aR: 100,
   ep_min_el: -100, ep_max_el: 100, ep_min_ru: -100, ep_max_ru: 100,
+  // Auto Trim (jen ke cteni, null = osa bez korekce) - ukazka: bez motoru hotovo, s motorem jen kridelka a vyskovka
+  at_g_aL: 1.4, at_g_aR: -1.2, at_g_el: 3.1, at_g_ru: -0.6, at_p_aL: 1.8, at_p_aR: -1.5, at_p_el: 1.2, at_p_ru: null,
+  at_pe_aL: 45, at_pe_aR: 45, at_pe_el: 45, at_pe_ru: null,
   nt_aL: 0, nt_aR: 0, nt_el: 4, nt_ru: -2, // neutrĂˇly gimbalĹŻ (jen ke ÄŤtenĂ­, null = nekalibrovĂˇno)
 };
 
-export const MODULE_VERSION = '1.3.7';
+export const MODULE_VERSION = '1.4.0';
 export const NEWER_VERSION = '1.3.0';
 
 // FaleĹˇnĂ˝ "firmware" pro simulovanĂ© staĹľenĂ­ z GitHubu (ovÄ›Ĺ™uje se SHA-256)
@@ -111,6 +115,7 @@ export function postAction(action) {
     case 'wifi_keep_on': st.wifiKeepOn = true; break;
     case 'wifi_keep_off': st.wifiKeepOn = false; break;
     case 'zero_altitude': st.altOffset = lastAlt; break;
+    case 'autotrim_clear': for (const k of Object.keys(st.settings)) if (k.startsWith('at_')) st.settings[k] = null; break;
     case 'factory_reset': resetState(); break;
     default: break;
   }
@@ -228,6 +233,7 @@ export function getTelemetry(scenario, frozen) {
       corrRoll: r1(sin(4, 6)), corrPitch: r1(sin(6, 3)), corrRud: r1(sin(5, 4)),
       rollTarget: 0, hdgHold: Math.abs(ch[0]) < 5, hdgErr: r1(sin(7, 2)), rescueMotor: false,
     },
+    autotrim: { phase: 0, result: 3, detail: 12, seq: 1, power: true, applied: [1.4, -1.2, 3.1, -0.6] },
     landDetected: landed, landStillMs: landed ? 7000 : 0, landProof: landed ? 1 : 0,
     selfcheckPhase: scPhase, selfcheckValid, selfcheckErr: 0, selfcheckErrAxis: 0,
     armed, armBlock, calReady, neutralsVerified,

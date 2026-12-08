@@ -6,7 +6,8 @@
 --
 -- Zdroje dat:
 --   FM    - text z modulu (CRSF 0x21): NO SC, ARM/DIS + MAN/STAB/HDG/RESCUE
---           (ARM/DISARM a režim podle mapování CH7 v modulu), NO LINK,
+--           (ARM/DISARM a režim podle mapování CH7 v modulu), od FW 1.4.0
+--           i TRIM / TRIM OK / TRIM PART / TRIM ERR (Auto Trim), NO LINK,
 --           FAILSAFE, ALT LIMIT, SELFCHECK. Režim při DISARM posílá FW 1.3.4+,
 --           starší FW posílá jen "DISARM" (režim pak "?").
 --   RxBt  - napětí baterie (z Mateku, jinak z děliče na GP0 modulu)
@@ -16,8 +17,10 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 
 -- Texty režimů podle kódu z FM (pořadí poloh CH7 určuje modul)
+-- Auto Trim (FW 1.4.0+, CH9): běh a 3 s po konci výsledek
 local MODES = { MAN = "VYPNUTO", STAB = "VYROVNANI", HDG = "VYROVN+SMER",
-  RESCUE = "ZACHRANA" }
+  RESCUE = "ZACHRANA", TRIM = "AUTO TRIM", ["TRIM OK"] = "TRIM HOTOVO",
+  ["TRIM PART"] = "TRIM CASTECNE", ["TRIM ERR"] = "TRIM CHYBA" }
 
 local W = LCD_W
 local ids = {}            -- id zdrojů (getFieldInfo), nil = zatím není
@@ -52,10 +55,11 @@ local function splitFm(fm)
   return fm, nil
 end
 
--- Text režimu pro řádek "Rezim"; druhá hodnota = inverzně (Záchrana)
+-- Text režimu pro řádek "Rezim"; druhá hodnota = inverzně (Záchrana,
+-- Auto Trim a jeho výsledek)
 local function modeText(code, fm)
   if code then
-    return MODES[code] or code, code == "RESCUE"
+    return MODES[code] or code, code == "RESCUE" or string.sub(code, 1, 4) == "TRIM"
   end
   if fm == "FAILSAFE" or fm == "NO LINK" or fm == "ALT LIMIT"
       or fm == "SELFCHECK" then

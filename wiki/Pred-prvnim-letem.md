@@ -30,7 +30,10 @@ Všechno dělejte **bez vrtule**.
 ## Na letišti před každým létáním
 
 - [ ] Model vodorovně, plyn na minimu, kniply puštěné, DISARM,
-      **selfcheck** (CH9). Telemetrie FM musí ukázat `DIS …` (např. `DIS STAB`), ne `NO SC`.
+      **selfcheck** (v aplikaci, od FW 1.4.0 už ne CH9). Telemetrie FM musí ukázat `DIS …` (např. `DIS STAB`), ne `NO SC`.
+- [ ] Po prvních letech s novým modelem: **Auto Trim** (CH9) ve výšce –
+      nejdřív bez motoru, u motorového modelu i v cestovním plynu
+      (Netestováno, viz [Stabilizace a režimy](Stabilizace-a-rezimy#auto-trim-ch9-od-fw-140)).
 - [ ] ARM až těsně před startem.
 - [ ] Aplikace: spojení OK, IMU OK, baro OK, režim podle přepínače.
 - [ ] Rychlá kontrola směru korekce (naklonit model).

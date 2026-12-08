@@ -36,6 +36,17 @@ na pokyn). Nové chování ve wiki označit Netestováno.
 
 ## Stav projektu (stručně)
 
+- **FW 1.4.0** (8. session, 2026-12-08, vydáno, netestováno):
+  - Auto Trim na CH9 (`firmware/autotrim.cpp`): jednorázový běh za letu
+    v jakémkoli režimu, korekce k neutrálům gimbalů (výchozí 0, maže se
+    s kalibrací), body bez motoru / s motorem s interpolací podle výkonu,
+    křidélka L/P zvlášť, směrovka nakonec; ukládá se po DISARM; FM
+    `TRIM/TRIM OK/TRIM PART/TRIM ERR`, blok v aplikaci, `fcstat.lua`;
+  - selfcheck už jen z aplikace (`ch_selfcheck` → `ch_autotrim`);
+  - výška se nuluje po zapnutí a při každém ARM (oprava ~30 m po zapnutí),
+    může být záporná.
+  - **Auto Tune** (po vzoru INAV, ladí FF/rate) – otevřené téma na
+    některou příští session, nevyvíjet bez pokynu.
 - **FW 1.3.5–1.3.7** (7. session, 2026-12-08, vydáno, v modulu):
   - 1.3.5: nové chování režimů – priorita pilota (`pilot_priority`,
     50 %), plynulý návrat náklonu (`return_time`, 3 s), výškovka
@@ -115,6 +126,10 @@ na pokyn). Nové chování ve wiki označit Netestováno.
 
 ## Na čem se pracuje / další krok
 
+0. **Test 1.4.0 na zemi** (čeká na uživatele): po zapnutí a ARM výška
+   ~0 m; Auto Trim na stole s `autotrim_min_alt = 0` bez vrtule (CH9
+   nahoru, model v klidu → `TRIM OK`, korekce v aplikaci, po DISARM
+   uloženo; pohyb kniplu → `TRIM ERR`); selfcheck tlačítkem v aplikaci.
 1. **Test 1.3.5–1.3.7 na zemi** (čeká na uživatele): Monitor →
    „Stabilizace živě“ – ve Vyrovnání priorita náklonu 100 % s puštěnými
    kniply a 0 % s křidélky vychýlenými o polovinu, návrat do vodorovné

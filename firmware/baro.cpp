@@ -16,8 +16,17 @@ bool AltitudeTracker::begin() {
 
 void AltitudeTracker::setZeroReference(float zeroPressurePa) {
     _zeroPressurePa = zeroPressurePa;
-    _autoZeroPending = false; // explicitní nastavení (selfcheck/web UI) má přednost před auto-zero
+    _autoZeroPending = false; // explicitní nastavení (selfcheck/web UI/ARM) má přednost před auto-zero
     _filteredPressurePa = zeroPressurePa; // vyhne se krátkému přechodovému skoku výšky, viz update()
+    // Výška skočí na 0 - o stejný kus posunout i výchozí bod pro stoupání,
+    // jinak by stoupavá rychlost na chvíli ukázala falešný pád/stoupání.
+    _lastAltitudeForRate -= _altitudeM;
+    _altitudeM = 0.0f;
+}
+
+void AltitudeTracker::zeroNow() {
+    if (!_sensorOk) return;
+    setZeroReference(_filterInit ? _filteredPressurePa : _lastPressurePa);
 }
 
 bool AltitudeTracker::update(uint32_t nowMs) {

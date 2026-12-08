@@ -61,7 +61,9 @@ ztrátu nepoznal – pak změňte nastavení failsafe přijímače.
 ## Výškový strop (geofence)
 
 Maximální výška od místa startu (výchozí 200 m, rozsah 0–600 m),
-měřená barometrem od reference ze selfchecku.
+měřená barometrem od místa ARM (od FW 1.4.0 se výška nuluje při každém
+ARM; dřív od reference ze selfchecku, takže změna počasí posunula
+strop o desítky metrů).
 
 - **Měkký strop:** nad maximem modul sklápí příď dolů úměrně překročení
   a nedovolí dál stoupat – ani pilotovi, ani mírné termice.

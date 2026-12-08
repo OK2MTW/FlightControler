@@ -7,6 +7,7 @@
 #include "accel_cal.h"
 #include "mag_cal.h"
 #include "landing.h"
+#include "autotrim.h"
 #include <string.h>
 #include <math.h>
 
@@ -194,14 +195,21 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // akcelerometru (senzor je zamerne naklopeny do neletovych poloh) i
     // kalibrace koncovych vychylek gimbalu (pilot vychyluje gimbaly mimo
     // normalni rozsah) nesmi stabilizace zasahovat do rizeni.
-    if (scActive || accelCalWizard.active() || magCalWizard.active() || gimbalCalWizard.active()) mode = MODE_OFF;
+    const bool calBusy = scActive || accelCalWizard.active() || magCalWizard.active() || gimbalCalWizard.active();
+    if (calBusy) mode = MODE_OFF;
+
+    // Auto Trim (CH9, autotrim.h): bez ohledu na rezim CH7 jako Zachrana
+    // (kniply na neutraly, plne gainy, drzi naklon a sklon), ale plyn
+    // zustava pilotovi. Zachrana i ztrata signalu maji prednost.
+    const bool trimRun = autoTrim.active() && !linkLost && !emergency && !calBusy;
+    if (trimRun) mode = MODE_FULL;
 
     // --- Ztrata signalu a Zachrana (CH8): kniply na vlastni neutraly ---
     // Pri ztrate signalu se posledni polohy kniplu nepouzivaji (pilot mohl
     // drzet plnou vychylku). Zachrana ignoruje vsechny povely pilota krome
     // CH8 (od FW 1.3.5). Motor se v obou pripadech vypina nize.
     const bool rescue = emergency && mode == MODE_FULL;
-    if (linkLost || rescue) {
+    if (linkLost || rescue || trimRun) {
         pilotAileronL = neutralPercent(s, AXIS_AILERON_L);
         pilotAileronR = neutralPercent(s, AXIS_AILERON_R);
         pilotElevator = neutralPercent(s, AXIS_ELEVATOR);
@@ -209,16 +217,17 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     }
     // Automaticka stabilizace (bez pilota): drzi naklon i sklon, bez
     // priority pilota. Jinak pilotovane rezimy (Vyrovnani, Vyrovnani + smer).
-    const bool autoStab = linkLost || rescue;
+    const bool autoStab = linkLost || rescue || trimRun;
     const bool stabOn = (mode == MODE_FULL || mode == MODE_ALT_BANK);
 
-    // CH8 Záchrana se hlásí zvlášť (jen zobrazení, mixer jede MODE_FULL)
-    flightModeOut = rescue ? FLIGHT_MODE_RESCUE : (uint8_t)mode;
+    // CH8 Záchrana a Auto Trim se hlásí zvlášť (jen zobrazení, mixer jede MODE_FULL)
+    flightModeOut = rescue ? FLIGHT_MODE_RESCUE : (trimRun ? FLIGHT_MODE_AUTOTRIM : (uint8_t)mode);
 
     // --- gainy a autorita ---
-    float gainAil = emergency ? EMERGENCY_GAIN : s.gainAileron;
-    float gainElev = emergency ? EMERGENCY_GAIN : s.gainElevator;
-    float gainRud = emergency ? EMERGENCY_GAIN : s.gainRudder;
+    const bool fullGain = emergency || trimRun;
+    float gainAil = fullGain ? EMERGENCY_GAIN : s.gainAileron;
+    float gainElev = fullGain ? EMERGENCY_GAIN : s.gainElevator;
+    float gainRud = fullGain ? EMERGENCY_GAIN : s.gainRudder;
     // Spodni mez gainu pri ztrate signalu - jen s kalibraci akcelerometru
     // (bez ni neni poloha spolehliva a tvrdsi zasah by mohl skodit).
     if (linkLost && s.linkLostGainFloor && s.cal.accelValid) {
@@ -226,8 +235,8 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         if (gainElev < LINK_LOST_GAIN_FLOOR) gainElev = LINK_LOST_GAIN_FLOOR;
         if (gainRud < LINK_LOST_GAIN_FLOOR) gainRud = LINK_LOST_GAIN_FLOOR;
     }
-    // Max. korekce (autorita stabilizace) v % vychylky; Zachrana ji ignoruje.
-    float maxCorrPct = emergency ? 100.0f : s.maxCorrection * 100.0f;
+    // Max. korekce (autorita stabilizace) v % vychylky; Zachrana a Auto Trim ji ignoruji.
+    float maxCorrPct = fullGain ? 100.0f : s.maxCorrection * 100.0f;
 
     // --- vychylky kniplu od vlastnich neutralu (priorita pilota) ---
     float devAil = fmaxf(fabsf((float)(pilotAileronL - neutralPercent(s, AXIS_AILERON_L))),
@@ -296,6 +305,21 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         hdgCalm = false;
     }
 
+    // Auto Trim, faze smerovky: drzi smer z integrace gyra jen smerovkou
+    // (kridelka drzi model vodorovne), ustalena vychylka = trim smerovky.
+    static bool trimHdgSet = false;
+    static float trimHdgTargetDeg = 0.0f;
+    const bool trimRud = trimRun && autoTrim.rudderPhase();
+    if (trimRud) {
+        if (!trimHdgSet) {
+            trimHdgSet = true;
+            trimHdgTargetDeg = headingIntDeg;
+        }
+        hdgErr = wrap180(trimHdgTargetDeg - headingIntDeg);
+    } else {
+        trimHdgSet = false;
+    }
+
     // --- Naklon (kridelka) ---
     float rollTargetDeg = s.cal.refRollDeg;
     if (!autoStab && stabOn) {
@@ -329,8 +353,14 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     float pitchError;
     float pitchCorrection;
     if (autoStab) {
-        // Zachrana a ztrata signalu: drzi uhel sklonu
-        pitchError = (s.cal.refPitchDeg + pitchTargetOffsetDeg) - ahrsState.pitchDeg;
+        // Zachrana a ztrata signalu: drzi uhel sklonu. Auto Trim drzi sklon
+        // z okamziku zapnuti (autotrim.h), vyskovy strop ho smi jen snizit.
+        float pitchTargetDeg = s.cal.refPitchDeg + pitchTargetOffsetDeg;
+        if (trimRun) {
+            pitchTargetDeg = autoTrim.pitchTargetDeg();
+            if (pitchTargetOffsetDeg < 0.0f) pitchTargetDeg = fminf(pitchTargetDeg, s.cal.refPitchDeg + pitchTargetOffsetDeg);
+        }
+        pitchError = pitchTargetDeg - ahrsState.pitchDeg;
         pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
                         - s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
     } else {
@@ -360,7 +390,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         yawRateForDamping = ahrsState.yawRateDps - yawRateLowPassDps;
     }
     float rudderRateCorrection = -kYaw * gainRud * (yawRateForDamping / GAIN_FULL_YAW_RATE_DPS) * 100.0f;
-    float rudderHdgCorrection = hdgHold ? gainRud * (hdgErr / HDG_FULL_ERR_DEG) * 100.0f : 0.0f;
+    float rudderHdgCorrection = (hdgHold || trimRud) ? gainRud * (hdgErr / HDG_FULL_ERR_DEG) * 100.0f : 0.0f;
 
     // Model bez aileronu (viz settings.h hasAilerons) - cast roll korekce
     // (jen proporcionalni slozka, ne rate/D clen) se primicha do rudder
@@ -400,6 +430,12 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         float rud = rudderApplied * (s.reverse[AXIS_RUDDER] ? -1.0f : 1.0f);
         outRudder = clampPercent((int32_t)(pilotRudder + rud));
     }
+    // Korekce stabilizace na vystupu kazdeho kanalu (pro Auto Trim: v jeho
+    // behu jsou kniply na neutralech, takze je to presne chybejici trim)
+    stabDebug.trimCorrPct[AXIS_AILERON_L] = (float)(outAileronL - pilotAileronL);
+    stabDebug.trimCorrPct[AXIS_AILERON_R] = (float)(outAileronR - pilotAileronR);
+    stabDebug.trimCorrPct[AXIS_ELEVATOR] = (float)(outElevator - pilotElevator);
+    stabDebug.trimCorrPct[AXIS_RUDDER] = (float)(outRudder - pilotRudder);
 
     // --- Test serv (web UI, jen na zemi) - prepise normalni mix pro 4
     // servo kanaly. Throttle se NIKDY netyka. Bezpecnostni prepisy nize
@@ -421,10 +457,8 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         outRudder = clampPercent(failsafeController.rudderOverridePercent());
     }
 
-    chOut[s.map.aileronL - 1] = clampToEndpoint(outAileronL, s, AXIS_AILERON_L);
-    chOut[s.map.aileronR - 1] = clampToEndpoint(outAileronR, s, AXIS_AILERON_R);
-    chOut[s.map.elevator - 1] = clampToEndpoint(outElevator, s, AXIS_ELEVATOR);
-    chOut[s.map.rudder - 1]   = clampToEndpoint(outRudder, s, AXIS_RUDDER);
+    // (servo kanaly se zapisi az nize - Auto Trim korekce zavisi na
+    // vyslednem vykonu motoru)
 
     // --- Throttle: selfcheck > DISARM / ztrata signalu / vyskovy strop (motor vypnut) > Zachrana (omezeni) > pilot ---
     int16_t outThrottle = pilotThrottle;
@@ -485,6 +519,19 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     if (motorLockAfterLanding) outThrottle = -100;
     if (scActive) outThrottle = selfcheckSequence.throttleOverridePercent();
     chOut[s.map.throttle - 1] = percentToCrsf(clampPercent(outThrottle));
+
+    // --- Auto Trim: korekce kanalu ve vsech rezimech (autotrim.h) ---
+    // Podle skutecneho vykonu motoru na vystupu: pri vypnutem motoru
+    // (ztrata signalu, Zachrana pri srovnavani, DISARM) bod bez motoru.
+    // Test serv ji nepouziva (ukazuje presne zadane hodnoty).
+    const float trimEnginePct = stickPercentToEnginePercent(clampPercent(outThrottle));
+    for (uint8_t a = 0; a < AXIS_COUNT; a++) {
+        stabDebug.trimAppliedPct[a] = servoTest.active ? 0.0f : autoTrimPct(s, a, trimEnginePct);
+    }
+    chOut[s.map.aileronL - 1] = clampToEndpoint(clampPercent(lroundf(outAileronL + stabDebug.trimAppliedPct[AXIS_AILERON_L])), s, AXIS_AILERON_L);
+    chOut[s.map.aileronR - 1] = clampToEndpoint(clampPercent(lroundf(outAileronR + stabDebug.trimAppliedPct[AXIS_AILERON_R])), s, AXIS_AILERON_R);
+    chOut[s.map.elevator - 1] = clampToEndpoint(clampPercent(lroundf(outElevator + stabDebug.trimAppliedPct[AXIS_ELEVATOR])), s, AXIS_ELEVATOR);
+    chOut[s.map.rudder - 1]   = clampToEndpoint(clampPercent(lroundf(outRudder + stabDebug.trimAppliedPct[AXIS_RUDDER])), s, AXIS_RUDDER);
 
     // --- stav pro telemetrii/web UI ---
     if (scActive) sysStateOut = SYS_SELFCHECK;

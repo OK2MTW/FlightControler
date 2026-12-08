@@ -33,6 +33,7 @@
 #include "selfcheck.h"
 #include "gimbal_cal.h"
 #include "arming.h"
+#include "autotrim.h"
 #include "accel_cal.h"
 #include "mag_cal.h"
 #include "telemetry.h"
@@ -172,13 +173,9 @@ static void rtTaskFunc(void *) {
     settingsLoad(g_settings);
     Serial.println("[rt] settings loaded");
     sharedSettingsPublishApplied(g_settings);
-    // Persistentní (selfcheck) referenci použij jen pokud selfcheck
-    // skutečně proběhl - jinak necháme AltitudeTracker auto-zero se
-    // na první čerstvé čtení (viz baro.cpp), aby výška ukazovala ~0m
-    // hned po startu i bez provedeného selfcheck.
-    if (g_settings.cal.selfcheckValid) {
-        altitudeTracker.setZeroReference(g_settings.cal.baroZeroPressurePa);
-    }
+    // Výška se po zapnutí vždy nuluje na první čtení (auto-zero, baro.cpp)
+    // a znovu při každém ARM - tlak uložený selfcheckem se od FW 1.4.0
+    // nepoužívá (změna počasí mezi dny = desítky metrů chyby).
     initReceiverUart(g_settings.inputProtocol);
     dshotEscApply(g_settings.dshotMode);
     dshotEscSetReversed(g_settings.dshotReversed);
@@ -220,7 +217,11 @@ static void rtTaskFunc(void *) {
             ServoOutputMode oldOutputMode = g_settings.outputMode;
             DshotMode oldDshotMode = g_settings.dshotMode;
             bool oldDshotReversed = g_settings.dshotReversed;
+            // Korekce Auto Trimu mění jen RT task - převzít aktuální, smazat
+            // u os se změněným kanálem / inverzí / koncovými výchylkami.
+            const bool trimCleared = autoTrimCarryOver(g_settings, pending);
             g_settings = pending;
+            if (trimCleared) settingsSave(g_settings);
             if (g_settings.outputMode != oldOutputMode) {
                 // GP2/GP3/GP5/GP6 mění typ periferie (UART <-> LEDC PWM) -
                 // nelze bezpečně přepnout za běhu, vyžaduje čistý restart.
@@ -250,7 +251,8 @@ static void rtTaskFunc(void *) {
             (act == ACTION_START_ACCEL_CAL || act == ACTION_ACCEL_CAL_CAPTURE_STEP ||
              act == ACTION_START_MAG_CAL || act == ACTION_START_GIMBAL_CAL ||
              act == ACTION_GIMBAL_CAL_NEXT_STEP || act == ACTION_FACTORY_RESET ||
-             act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK)) {
+             act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK ||
+             act == ACTION_AUTOTRIM_CLEAR)) {
             if (act == ACTION_NEUTRALS_SAVE || act == ACTION_NEUTRALS_CHECK) {
                 ntResult = NT_RES_NOT_ALLOWED;
                 ntResultSeq++;
@@ -271,7 +273,11 @@ static void rtTaskFunc(void *) {
         } else if (act == ACTION_MAG_CAL_CANCEL) {
             magCalWizard.cancel();
         } else if (act == ACTION_ZERO_ALTITUDE) {
-            altitudeTracker.setZeroReference(altitudeTracker.lastPressurePa());
+            altitudeTracker.zeroNow();
+        } else if (act == ACTION_AUTOTRIM_CLEAR) {
+            autoTrimClearAxes(g_settings, (uint8_t)((1u << AXIS_COUNT) - 1));
+            settingsSave(g_settings);
+            sharedSettingsPublishApplied(g_settings);
         } else if (act == ACTION_FACTORY_RESET) {
             bool outputModeChanged = (g_settings.outputMode != OUTPUT_CRSF_CONVERTER);
             g_settings = Settings();
@@ -486,6 +492,14 @@ static void rtTaskFunc(void *) {
             armingController.update(ai, g_settings);
             if (armingController.armed() != wasArmed) {
                 Serial.printf("[rt] %s\n", armingController.armed() ? "ARM" : "DISARM");
+                if (armingController.armed()) {
+                    // výška relativně k místu ARM (při každém ARM, i opakovaném)
+                    altitudeTracker.zeroNow();
+                } else if (autoTrim.takeDirty()) {
+                    // korekce Auto Trimu do flash až po DISARM (ne za letu)
+                    settingsSave(g_settings);
+                    Serial.println("[rt] auto trim ulozen");
+                }
             }
         }
 
@@ -525,14 +539,14 @@ static void rtTaskFunc(void *) {
         uint8_t flightMode = 0;
 
         if (haveChannels) {
-            bool ch9High = crsfToPercent(chIn[g_settings.map.chSelfcheck - 1]) > 50;
             int16_t throttlePercent = crsfToPercent(chIn[g_settings.map.throttle - 1]);
 
             // 7) selfcheck sekvence (jen vyrovnani nulovych referenci -
             // roll/pitch, gyro bias, nulova vyska; NEobsahuje kalibraci
-            // koncovych vychylek gimbalu, viz gimbal_cal.h/krok 7b nize)
+            // koncovych vychylek gimbalu, viz gimbal_cal.h/krok 7b nize).
+            // Od FW 1.4.0 jen z web UI.
             bool scChanged = false;
-            selfcheckSequence.update(nowMs, ch9High, throttlePercent,
+            selfcheckSequence.update(nowMs, throttlePercent,
                                       chIn, armingController.armed(),
                                       ahrs.state(), rawSample.gyroDps, altitudeTracker.lastPressurePa(),
                                       g_settings, scChanged);
@@ -558,6 +572,28 @@ static void rtTaskFunc(void *) {
             const bool imuValid = imuOk && rawSample.valid;
             stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid,
                               armingController.armed(), sysState, flightMode);
+
+            // 8a) Auto Trim (CH9, autotrim.h) - z korekci tohoto cyklu; nove
+            // korekce plati od pristiho cyklu, do flash az po DISARM (6c)
+            {
+                AutoTrimInputs at;
+                at.switchHigh = crsfToPercent(chIn[g_settings.map.chAutotrim - 1]) > 50;
+                at.armed = armingController.armed();
+                at.linkOk = linkOk;
+                at.rescue = linkOk && crsfToPercent(chIn[g_settings.map.chEmergency - 1]) > 50;
+                at.altLimitActive = altitudeLimitController.aggressiveActive();
+                at.imuOk = imuValid;
+                at.calOk = g_settings.cal.accelValid && g_settings.cal.selfcheckValid && g_settings.cal.neutralsVerified;
+                at.baroOk = altitudeTracker.valid();
+                at.altitudeM = altitudeTracker.altitudeM();
+                at.sticksCentered = autoTrimSticksCentered(chIn, g_settings);
+                at.enginePct = stickPercentToEnginePercent(throttlePercent);
+                at.ahrs = ahrs.state();
+                for (int i = 0; i < AXIS_COUNT; i++) at.corrPct[i] = stabDebug.trimCorrPct[i];
+                bool atChanged = false;
+                autoTrim.update(nowMs, at, g_settings, atChanged);
+                if (atChanged) sharedSettingsPublishApplied(g_settings);
+            }
 
             // 8b) detekce dosednuti pri ztrate signalu (landing.h) - stinovy
             // rezim: jen hlasi, stabilizer.cpp ji pouzije az s LAND_DETECT_ACT
@@ -636,7 +672,7 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -650,7 +686,10 @@ static void rtTaskFunc(void *) {
                           (unsigned long)telemetryStats().dropped, (unsigned long)telemetryStats().suppressed,
                           (int)landingDetector.landed(), landingDetector.stillMs() / 1000.0f,
                           (unsigned)landingDetector.proofMask(), diagGyroMaxDps, diagAccDevMaxG,
-                          (int)armingController.armed(), (unsigned)armingController.block());
+                          (int)armingController.armed(), (unsigned)armingController.block(),
+                          altitudeTracker.altitudeM(), (unsigned)autoTrim.phase(), (unsigned)autoTrim.lastResult(),
+                          stabDebug.trimAppliedPct[AXIS_AILERON_L], stabDebug.trimAppliedPct[AXIS_AILERON_R],
+                          stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER]);
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }
@@ -677,6 +716,7 @@ static void rtTaskFunc(void *) {
             ti.flightMode = flightMode;
             ti.armed = armingController.armed();
             ti.calReady = armingController.calibrationReady();
+            ti.autotrimFm = autoTrim.fmState(nowMs);
             telemetryUpdate(SerialRx, ti, nowMs);
         }
 
@@ -723,6 +763,12 @@ static void rtTaskFunc(void *) {
         snap.stabHdgHold = stabDebug.hdgHold;
         snap.stabHdgErrDeg = stabDebug.hdgErrDeg;
         snap.stabRescueMotorOn = stabDebug.rescueMotorOn;
+        snap.autotrimPhase = (uint8_t)autoTrim.phase();
+        snap.autotrimResult = (uint8_t)autoTrim.lastResult();
+        snap.autotrimDetail = (uint8_t)autoTrim.lastDetail();
+        snap.autotrimSeq = autoTrim.resultSeq();
+        snap.autotrimPower = autoTrim.lastWasPower();
+        for (int i = 0; i < AXIS_COUNT; i++) snap.trimAppliedPct[i] = stabDebug.trimAppliedPct[i];
         snap.loopCount = loopCount;
         snap.lastLoopDurationUs = micros() - loopStartUs;
         snap.selfcheckPhase = (uint8_t)selfcheckSequence.phase();

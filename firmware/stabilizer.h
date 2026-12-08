@@ -20,6 +20,8 @@
 //      LINK_LOST_GAIN_FLOOR, motor vypnut
 //   2. rozsireny failsafe (ztrata spojeni, lze vypnout) navic prepisuje
 //      pitch/rudder - rizeny sestup v kruzich (motor vypnuty)
+//   1c. Auto Trim (CH9, autotrim.h): jako Zachrana, ale plyn pilota beze
+//      zmeny; kanaly vsech rezimu navic dostanou korekci Auto Trimu
 //   DISARM (arming.h): plyn -100, serva a stabilizace beze zmeny
 //   3. vyskovy strop muze pitch jen zpritnit (MIN), pri agresivnim
 //      sestupu navic prepisuje throttle a rudder
@@ -49,5 +51,8 @@ struct StabilizerDebug {
     bool hdgHold = false;         // Vyrovnani + smer drzi smer
     float hdgErrDeg = 0;          // odchylka od drzeneho smeru
     bool rescueMotorOn = false;   // Zachrana: model srovnany, motor smi (do rescue_throttle)
+    // od FW 1.4.0 (Auto Trim, autotrim.h) - index StabAxis
+    float trimCorrPct[AXIS_COUNT] = {0, 0, 0, 0};    // korekce stabilizace na vystupu kanalu
+    float trimAppliedPct[AXIS_COUNT] = {0, 0, 0, 0}; // prictena Auto Trim korekce
 };
 extern StabilizerDebug stabDebug;

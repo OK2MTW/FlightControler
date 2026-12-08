@@ -65,6 +65,12 @@ const SHOTS = [
   // blok Chování režimů je delší než obrazovka - dva výřezy (pilotované režimy / Záchrana)
   { name: 'stabilizace-rezimy',   page: 'gains', clip: '[data-shot]', run: p => modesPart(p, [0, 1, 2, 3], false) },
   { name: 'stabilizace-zachrana', page: 'gains', clip: '[data-shot]', run: p => modesPart(p, [4, 5], true) },
+  { name: 'stabilizace-autotrim', page: 'gains', clip: '[data-shot]', run: async p => {
+      await onlyFold(p, '#at-table'); await markCard(p, '#at-table');
+      // úvodní nápovědy jsou ve wiki v textu - výřez se vejde na obrazovku
+      await p.evaluate(() => document.querySelectorAll('#at-table ~ .hint, #autotrim-list ~ .hint').length &&
+        document.querySelector('#autotrim-list').closest('.card').querySelectorAll(':scope > .hint').forEach((h, i, a) => { if (i < a.length - 1) h.style.display = 'none'; }));
+    } },
   { name: 'monitor-stabilizace',  page: 'monitor',  clip: '[data-shot]', run: p => markCard(p, '#mon-stab') },
   { name: 'rizeni-vysky',         page: 'altlimit' },
   { name: 'rizeni-vysky-aktivni', page: 'status',   scenario: 'altlimit' },

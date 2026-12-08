@@ -52,6 +52,7 @@ struct TelemetryInputs {
     uint8_t flightMode = 0;      // FlightMode (settings.h)
     bool armed = false;          // arming.h
     bool calReady = false;       // kalibrace pro ARM OK (jinak "NO SC")
+    uint8_t autotrimFm = 0;      // AutoTrimController::fmState (0 nic, 1 běží, 2 OK, 3 částečně, 4 chyba)
 };
 
 struct TelemetryStats {

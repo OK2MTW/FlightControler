@@ -26,7 +26,8 @@ s neutrály z kalibrace gimbalů (±5 %).
 
 1. Postavte model **vodorovně** (v letové poloze) a nechte ho v klidu.
 2. Plyn na minimum (−100), přepínač ARM dole (DISARM), kniply puštěné.
-3. Přepněte **CH9** nahoru, nebo v aplikaci *Spustit selfcheck ručně*.
+3. V aplikaci klepněte na *Spustit selfcheck*. Od FW 1.4.0 se selfcheck
+   spouští jen z aplikace, CH9 je [Auto Trim](Stabilizace-a-rezimy#auto-trim-ch9-od-fw-140).
 4. ~5 s nehýbat. Když se plyn pohne z minima nebo se pohne knipl,
    selfcheck se přeruší a aplikace napíše proč. Když nesedí neutrál
    (třeba po změně trimu), kalibrujte znovu gimbaly.
@@ -109,8 +110,15 @@ nepoužívá, je citlivý na rušení od motoru.
 
 ## Nulování výšky
 
-Zobrazená výška se nuluje při každém zapnutí. Tlačítko ji vynuluje
-kdykoli ručně. Na výškový strop to nemá vliv, ten počítá od reference
-ze selfchecku.
+Výška se nuluje při zapnutí, při každém **ARM** a při selfchecku
+(od FW 1.4.0) – je to výška nad místem ARM, podle ní pracuje výškový
+strop i Auto Trim. Tlačítko ji vynuluje kdykoli ručně. Dřív se po
+zapnutí brala nula ze selfchecku a výška pak kvůli změně počasí
+ukazovala i desítky metrů na zemi.
+
+Pod místem ARM (svah, kopec) je výška záporná. Ztrátu signálu,
+Záchranu ani failsafe to neovlivní, výškový strop hlídá jen výšku
+nad maximem. Pozor: ARM ve vzduchu (po DISARM za letu) výšku vynuluje
+v té výšce.
 
 <img src="img/kalibrace-vyska.png" alt="Nulování výšky" width="260">

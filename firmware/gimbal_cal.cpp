@@ -1,4 +1,5 @@
 #include "gimbal_cal.h"
+#include "autotrim.h"
 
 GimbalCalWizard gimbalCalWizard;
 
@@ -32,6 +33,8 @@ NeutralResult neutralsSave(const uint16_t chIn[CRSF_NUM_CHANNELS], Settings &s, 
     }
     s.cal.neutralValidMask |= req;
     s.cal.neutralsVerified = true;
+    // nové neutrály = korekce Auto Trimu k původním už neplatí
+    autoTrimClearAxes(s, req);
     return NT_RES_SAVED;
 }
 
@@ -87,6 +90,7 @@ void GimbalCalWizard::update(const uint16_t chIn[CRSF_NUM_CHANNELS], const Chann
     settingsOut.cal.endpointMax[_step] = _epMax;
     settingsOut.cal.neutral[_step] = v;
     settingsOut.cal.neutralValidMask |= (uint8_t)(1u << _step);
+    autoTrimClearAxes(settingsOut, (uint8_t)(1u << _step)); // nová kalibrace osy = bez korekce Auto Trimu
     // Během průvodce (rozpracovaná kalibrace) neutrály neplatí jako
     // ověřené; po posledním kroku ano - každý byl zaznamenán s puštěnou
     // pákou, stejně jako "Uložit středy" (neutralsSave).

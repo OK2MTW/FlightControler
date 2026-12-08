@@ -219,6 +219,15 @@
   <div class="card fold"><h2>Chování režimů</h2><div id="modes-list"></div>
     <div class="hint">Netestováno v letu. Priorita, návrat, mez sklonu a držení směru platí pro Vyrovnání a Vyrovnání + směr. Záchrana (CH8) a ztráta signálu prioritu pilota nemají: kniply ignorují a drží náklon i sklon. Při ztrátě signálu je motor vždy vypnutý, v Záchraně do srovnání modelu.</div>
   </div>
+  <div class="card fold"><h2>Auto Trim (CH9)</h2>
+    <div class="hint"><b>Netestováno v letu.</b> Ve vzduchu, s puštěnými kniply, přepněte CH9 nahoru. Modul na pár sekund převezme kormidla (plyn zůstává vám), srovná model a změří, kolik výchylky na každém kanálu chybí do rovného letu. Nejdřív křidélka (každé servo zvlášť) a výškovka, pak směrovka. Výsledek hned platí ve všech režimech jako korekce ke středům z kalibrace gimbalů, do paměti se uloží po DISARM. Pohyb kniplem nebo vypnutí CH9 Auto Trim přeruší.</div>
+    <div class="hint">Trimujte dvakrát: <b>bez motoru</b> (plyn na nule, klouzání - nezbytné, platí při ztrátě signálu a v Záchraně) a <b>s motorem</b> v cestovním plynu. Mezi nimi se korekce dopočítá podle plynu; dokud jeden chybí, platí ten druhý.</div>
+    <div id="autotrim-list"></div>
+    <div class="row"><label>Stav</label><span class="val" id="at-result">-</span></div>
+    <div id="at-table"></div>
+    <button id="btn-at-clear" class="secondary">Smazat Auto Trim</button>
+    <div class="hint">Korekce se smaže i sama: kalibrací gimbalů, uložením středů a změnou kanálu, inverze nebo koncových výchylek osy.</div>
+  </div>
   <div class="card fold"><h2>Reakce kanálů</h2><div id="rev-list"></div></div>
 </section>
 
@@ -248,8 +257,8 @@
     <div class="row"><label>Neutrály ověřené</label><span class="badge" id="cal-ntver">-</span></div>
     <div class="row"><label>Aktuální fáze</label><span class="val" id="cal-scphase">-</span></div>
     <div class="hint" id="cal-scerr"></div>
-    <div class="hint">Vyrovnání referenční orientace, nulového driftu gyra a nulové výšky a kontrola, že kniply v klidu sedí s neutrály z kalibrace gimbalů (±5 %). Spouští se přepínačem CH9 NEBO tlačítkem níže - jen v DISARM a s plynem na -100. Model musí stát vodorovně a v klidu na zemi po celou dobu (~5 s), kniply puštěné.</div>
-    <button id="btn-selfcheck-start">Spustit selfcheck ručně</button>
+    <div class="hint">Vyrovnání referenční orientace, nulového driftu gyra a nulové výšky a kontrola, že kniply v klidu sedí s neutrály z kalibrace gimbalů (±5 %). Spouští se tlačítkem níže (CH9 je od FW 1.4.0 Auto Trim) - jen v DISARM a s plynem na -100. Model musí stát vodorovně a v klidu na zemi po celou dobu (~5 s), kniply puštěné.</div>
+    <button id="btn-selfcheck-start">Spustit selfcheck</button>
     <div id="sc-boot"></div>
     <div class="hint">Zapnuto = ARM jde až po selfchecku v tomto zapnutí modulu (uložený selfcheck z dřívějška nestačí).</div>
   </div>
@@ -286,7 +295,7 @@
     <h2>Nulování výšky</h2>
     <div class="row"><label>Aktuální výška</label><span class="val" id="cal-alt">-</span></div>
     <button id="btn-zero-alt">Vynulovat výšku teď</button>
-    <div class="hint">Výška se automaticky nuluje při zapnutí modulu (aktuální tlak = 0 m). Toto tlačítko ji přenuluje kdykoli ručně - dočasné, netýká se persistentní reference ze selfcheck.</div>
+    <div class="hint">Výška se nuluje při zapnutí modulu, při každém ARM a při selfchecku - je to výška nad místem ARM. Pod ním (svah, kopec) je záporná; ztrátu signálu, Záchranu ani failsafe to neovlivní. Toto tlačítko ji přenuluje kdykoli ručně.</div>
   </div>
 </section>
 
@@ -509,7 +518,7 @@ $('#tabNext').addEventListener('click',()=>showTab(tabIndex+1));
 function chLabel(n){
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 záchrana'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM']];
+    ['ch_emergency','CH8 záchrana'],['ch_autotrim','CH9 Auto Trim'],['ch_arm','ARM']];
   for(const [k,l] of map){ if(settings[k]==n) return 'CH'+n+' · '+l; }
   return 'CH'+n;
 }
@@ -599,6 +608,49 @@ function hintHdgBank(d){
   if(!(d>0)) return 'Směr opravuje jen směrovka.';
   return 'Větší odchylku směru opravuje i náklonem, nejvýš '+fmtNum(d)+'°.';
 }
+function hintAtAlt(m){
+  if(!(m>0)) return 'Auto Trim se spustí v jakékoli výšce nad místem ARM - jen pro test na zemi bez vrtule!';
+  return 'Auto Trim se spustí jen nejméně '+fmtNum(m)+' m nad místem ARM a přeruší se pod '+fmtNum(Math.max(0,m-5))+' m. Pod místem ARM (svah) se nespustí.';
+}
+// Auto Trim: korekce po kanálech (jen ke čtení, měří modul za letu)
+const AT_AXES=[['aL','Křidélko L'],['aR','Křidélko P'],['el','Výškovka'],['ru','Směrovka']];
+function fmtTrim(v){ return v==null?'—':((v>0?'+':'')+fmtNum(v)+' %'); }
+function renderAtTable(){
+  let h='<table class="stabt"><tr><th></th><th>Bez motoru</th><th>S motorem</th></tr>';
+  AT_AXES.forEach(([k,l],i)=>{
+    if(i<2 && settings.has_ailerons===false) return;
+    const pe=settings['at_pe_'+k];
+    h+='<tr><td>'+l+'</td><td>'+fmtTrim(settings['at_g_'+k])+'</td><td>'+fmtTrim(settings['at_p_'+k])+
+      (pe==null?'':' <small>('+pe+' % plynu)</small>')+'</td></tr>';
+  });
+  $('#at-table').innerHTML=h+'</table>';
+}
+const AT_PHASE=['','srovnává model','měří křidélka a výškovku','srovnává směr','měří směrovku'];
+const AT_RES={1:'✓ Hotovo',2:'✓ Hotovo, korekce oříznutá mezí - zopakujte Auto Trim',
+  3:'Částečně: křidélka a výškovka hotové, směrovka ne',
+  10:'Nespustil se: model musí být ARM, se signálem, bez Záchrany a výškového stropu, s puštěnými kniply',
+  11:'Nespustil se / přerušen: model je níž než min. výška (nebo chyba barometru)',
+  12:'Přerušen: pohyb kniplem',13:'Přerušen: CH9 vypnut před koncem',
+  14:'Přerušen: ztráta signálu, Záchrana, DISARM nebo výškový strop',
+  15:'Přerušen: model se neustálil (poryvy) - zkuste v klidnějším vzduchu',
+  16:'Přerušen: velký náklon nebo rychlá rotace',17:'Přerušen: změna plynu během měření'};
+function atText(a){
+  if(!a) return '-';
+  if(a.phase>0) return 'Běží: '+AT_PHASE[a.phase];
+  if(!a.result) return 'Zatím neproběhl';
+  let s=AT_RES[a.result]||('Výsledek '+a.result);
+  if(a.result<=3) s+=a.power?' (s motorem)':' (bez motoru)';
+  if(a.result===3&&a.detail) s+=' - '+(AT_RES[a.detail]||a.detail).replace(/^Přerušen: /,'');
+  return s;
+}
+// Po novém výsledku Auto Trimu načíst korekce z modulu (neuložené změny zůstanou)
+let lastAtSeq=-1;
+function refreshTrimFromModule(){
+  fetch('/api/settings').then(r=>r.json()).then(s=>{
+    for(const k in s) if(k.startsWith('at_')) settings[k]=s[k];
+    renderAtTable();
+  }).catch(()=>{});
+}
 function toggleRow(key,label){
   const v=settings[key];
   return `<div class="row"><label>${label}</label><div class="toggle">
@@ -660,7 +712,7 @@ function renderChannels(){
 
   const map=[['ch_throttle','Throttle'],['ch_aileronL','Aileron L'],['ch_aileronR','Aileron R'],
     ['ch_elevator','Elevator'],['ch_rudder','Rudder'],['ch_mode','CH7 režim'],
-    ['ch_emergency','CH8 záchrana'],['ch_selfcheck','CH9 selfcheck'],['ch_arm','ARM (motor)']];
+    ['ch_emergency','CH8 záchrana'],['ch_autotrim','CH9 Auto Trim'],['ch_arm','ARM (motor)']];
   $('#ch-map').innerHTML=map.map(([k,l])=>numRow(k,l,1,16,'')).join('');
 
   const modeOpts=[{v:0,l:'Vypnuto'},{v:1,l:'Vyrovnání + směr'},{v:2,l:'Vyrovnání'}];
@@ -704,6 +756,9 @@ function renderGains(){
     sliderRow('hdg_max_bank','Vyrovnání + směr: max. náklon',1,' °',{hint:hintHdgBank})+
     sliderRow('rescue_pitch','Záchrana: sklon přídě',0.5,' °',{hint:hintRescuePitch})+
     sliderRow('rescue_throttle','Záchrana: max. výkon motoru',5,' %',{hint:hintRescueThr});
+  $('#autotrim-list').innerHTML =
+    sliderRow('autotrim_min_alt','Auto Trim: min. výška',5,' m',{hint:hintAtAlt});
+  renderAtTable();
   $('#rev-list').innerHTML =
     toggleRow('rev_aL','Inverze aileron L')+
     toggleRow('rev_aR','Inverze aileron R')+
@@ -789,7 +844,7 @@ $('#saveBtn').addEventListener('click',()=>{
 });
 
 function fmtLink(ok){return ok?'<span class="badge ok">OK</span>':'<span class="badge bad">Ztraceno</span>';}
-function fmtMode(m){return ['Vypnuto','Vyrovnání + směr','Vyrovnání','Záchrana (CH8)'][m]||m;}
+function fmtMode(m){return ['Vypnuto','Vyrovnání + směr','Vyrovnání','Záchrana (CH8)','Auto Trim (CH9)'][m]||m;}
 function fmtSys(t){
   const n=['<span class="badge ok">Normální</span>','<span class="badge warn">Selfcheck</span>',
     '<span class="badge bad">Failsafe – sestup</span>','<span class="badge bad">Výškový strop</span>',
@@ -862,6 +917,9 @@ function renderMonStab(t){
     row('Cílový náklon',fmtNum(st.rollTarget)+'°');
   if(t.flightMode===3) h+=row('Záchrana: motor',st.rescueMotor?('podle plynu, nejvýš '+fmtNum(settings.rescue_throttle||0)+' %'):'vypnutý (model se srovnává)');
   if(t.flightMode===1) h+=row('Držení směru',st.hdgHold?('drží, odchylka '+fmtNum(st.hdgErr)+'°'):'nedrží (kniply nebo náklon)');
+  if(t.flightMode===4&&t.autotrim) h+=row('Auto Trim',AT_PHASE[t.autotrim.phase]||'-');
+  if(t.autotrim&&t.autotrim.applied&&t.autotrim.applied.some(v=>v!==0))
+    h+=row('Auto Trim (L / P / výšk. / směr.)',t.autotrim.applied.map(v=>(v>0?'+':'')+fmtNum(v)).join(' / ')+' %');
   $('#mon-stab').innerHTML=h;
 }
 function fmtLand(t){
@@ -887,6 +945,10 @@ function pollStatus(){
     $('#st-armwhy').textContent=armWhy(t);
     $('#fs-land').textContent=fmtLand(t);
     renderMonStab(t);
+    if(t.autotrim){
+      $('#at-result').textContent=atText(t.autotrim);
+      if(t.autotrim.seq!==lastAtSeq){ if(lastAtSeq>=0&&settingsLoaded) refreshTrimFromModule(); lastAtSeq=t.autotrim.seq; }
+    }
     $('#st-alt').textContent=t.altitudeM.toFixed(1)+' m';
     // přepínač WiFi: chvíli po kliknutí ho stav z modulu nepřepisuje (než dorazí odpověď)
     if(Date.now()>wifiKeepHoldUntil) $('#wifikeep').checked=!!t.wifiKeepOn;
@@ -906,7 +968,8 @@ function pollStatus(){
         $('#nt-result').textContent=ntResultText(t);
         if(t.ntResult===1) fetch('/api/settings').then(r=>r.json()).then(s=>{
           for(const [k] of NT_AXES) settings['nt_'+k]=s['nt_'+k];
-          renderChannels();
+          for(const k in s) if(k.startsWith('at_')) settings[k]=s[k]; // nové středy smažou Auto Trim
+          renderChannels(); renderAtTable();
         }).catch(()=>{});
       }
       lastNtSeq=t.ntResultSeq;
@@ -935,7 +998,8 @@ function pollStatus(){
       // nové neutrály do bloku koncových výchylek (ostatní neuložené změny zůstanou)
       fetch('/api/settings').then(r=>r.json()).then(s=>{
         for(const k of ['nt_aL','nt_aR','nt_el','nt_ru','ep_min_aL','ep_max_aL','ep_min_aR','ep_max_aR','ep_min_el','ep_max_el','ep_min_ru','ep_max_ru']) settings[k]=s[k];
-        renderChannels();
+        for(const k in s) if(k.startsWith('at_')) settings[k]=s[k]; // kalibrace gimbalů smaže Auto Trim
+        renderChannels(); renderAtTable();
       }).catch(()=>{});
       bindGimbalCalStartButton();
     }
@@ -1078,6 +1142,11 @@ $('#accel-wizard').addEventListener('click',e=>{
 
 $('#btn-selfcheck-start').addEventListener('click',(e)=>postAction('start_selfcheck', e.target));
 $('#btn-zero-alt').addEventListener('click',(e)=>postAction('zero_altitude', e.target));
+$('#btn-at-clear').addEventListener('click',(e)=>{
+  if(!confirm('Smazat všechny korekce Auto Trimu (bez motoru i s motorem)? Jde jen v DISARM.')) return;
+  postAction('autotrim_clear', e.target);
+  setTimeout(refreshTrimFromModule,800);
+});
 $('#btn-nt-check').addEventListener('click',(e)=>postAction('neutrals_check', e.target));
 $('#btn-nt-save').addEventListener('click',(e)=>{
   if(confirm('Uložit současné polohy kniplů jako nové středy? Kniply musí být puštěné.')) postAction('neutrals_save', e.target);

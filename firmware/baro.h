@@ -9,14 +9,14 @@
 // nastavení baroRateHz - to teď řídí jen periodu ODESÍLÁNÍ telemetrie
 // (1/5/10 Hz), ne samotné měření. Viz docs/functional-spec.md.
 //
-// Nulová reference: při prvním platném čtení po begin() se automaticky
-// nastaví na aktuální tlak (auto-zero - letadlo na zemi při zapnutí),
-// takže výška ukazuje ~0m ihned po startu bez nutnosti selfcheck.
-// Jakmile proběhne selfcheck (cal.selfcheckValid), firmware.ino tuto
-// hodnotu přepíše persistentní referencí ze selfcheck - viz tam.
-// setZeroReference() lze volat i kdykoli ručně (web UI tlačítko
-// "vynulovat výšku") - je to čistě session/dočasná hodnota, netýká se
-// bezpečnostně kritické selfcheck reference.
+// Nulová reference (od FW 1.4.0): při prvním platném čtení po begin() se
+// automaticky nastaví na aktuální tlak (auto-zero - letadlo na zemi při
+// zapnutí) a znovu při každém ARM (firmware.ino) a selfchecku. Tlak
+// uložený selfcheckem se po zapnutí už nepoužívá - atmosférický tlak se
+// mezi dny mění (1 hPa ~ 8 m), výška by po zapnutí ukazovala desítky m.
+// Výška je relativní k místu ARM a může být i záporná (svah, kopec).
+// setZeroReference() / zeroNow() lze volat i ručně (web UI "vynulovat
+// výšku") - čistě dočasná hodnota do příštího zapnutí.
 // ---------------------------------------------------------------------
 class AltitudeTracker {
 public:
@@ -30,6 +30,8 @@ public:
     // Nastaví aktuální tlak jako nulovou výškovou referenci (volá selfcheck
     // nebo ruční "vynulovat výšku" akce z web UI).
     void setZeroReference(float zeroPressurePa);
+    // Nula = současný (filtrovaný) tlak - volá se při ARM.
+    void zeroNow();
     // Znovu zapne auto-zero na příští čerstvé čtení (volá se např. po
     // factory reset, aby se nepoužila výchozí "hladina moře" konstanta).
     void requestAutoZero() { _autoZeroPending = true; }

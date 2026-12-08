@@ -6,7 +6,7 @@
 |---|---|
 | **CH7** (3 polohy) | režim letu – výchozí: −100 *Vypnuto*, 0 *Vyrovnání + směr*, +100 *Vyrovnání* (lze přeřadit v Konfiguraci; do FW 1.3.2 se jmenovaly *Plná stabilizace* a *Výška a náklon*) |
 | **CH8** (2 polohy) | **Záchrana** – nahoře přebije CH7: kniply ignoruje, nejtvrdší stabilizací srovná model; motor vypnutý, dokud se model srovnává, pak omezený (od FW 1.3.7) |
-| **CH9** (2 polohy) | spuštění selfchecku (jen s plynem na minimu, v DISARM) |
+| **CH9** (2 polohy) | **Auto Trim** – za letu změří a uloží trim modelu (od FW 1.4.0, [viz níže](#auto-trim-ch9-od-fw-140); do FW 1.3.x spouštěl selfcheck, ten je teď jen v aplikaci) |
 | **CH5** (2 polohy) | **ARM / DISARM** motoru (od FW 1.3.0, kanál lze změnit v Konfiguraci) |
 
 ## ARM / DISARM (od FW 1.3.0)
@@ -32,7 +32,9 @@ bere jako 2polohový přepínač ARM (~1000 µs DISARM, ~2000 µs ARM; zdroj:
 Telemetrie FM ve vysílači: `NO SC` (chybí kalibrace, nejde ARM),
 `ARM MAN` (Vypnuto) / `ARM STAB` (Vyrovnání) / `ARM HDG` (Vyrovnání + směr) / `ARM RESCUE` (Záchrana),
 v DISARM stejně s `DIS` místo `ARM` (`DIS STAB` …, od FW 1.3.4, dřív jen `DISARM`), dále
-`NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`.
+`NO LINK`, `FAILSAFE`, `ALT LIMIT`, `SELFCHECK`. Od FW 1.4.0 Auto Trim:
+`ARM TRIM` (běží) a 3 s po konci `ARM TRIM OK`, `ARM TRIM PART` (částečně)
+nebo `ARM TRIM ERR` (nespustil se / přerušen).
 
 ## Co dělají režimy (od FW 1.3.5)
 
@@ -104,6 +106,63 @@ Na záložce **Monitor** v bloku *Stabilizace živě* je vidět prioritu
 pilota, korekce a jestli se drží směr – hodí se pro kontrolu na zemi.
 
 <img src="img/monitor-stabilizace.png" alt="Stabilizace živě" width="260">
+
+## Auto Trim (CH9, od FW 1.4.0)
+
+**Netestováno** – Auto Trim zatím nebyl vyzkoušený v letu.
+
+Středy kniplů z kalibrace gimbalů jsou jen „předtrimování“ na zemi.
+Auto Trim za letu změří, kolik výchylky ve skutečnosti chybí k rovnému
+letu, a uloží to jako **korekci ke středům**. Korekce pak platí ve
+**všech režimech**, včetně Vypnuto, Záchrany a ztráty signálu. Dřív
+Záchrana a ztráta signálu létaly se středy z kalibrace bez pozdějšího
+trimu z vysílače.
+
+**Jak na to:**
+
+1. Vystoupejte do bezpečné výšky, výchozí nejméně **30 m nad místem
+   ARM** (nastavení *Auto Trim: min. výška*). Pod 25 m se Auto Trim
+   přeruší.
+2. Nastavte plyn, pusťte kniply a přepněte **CH9 nahoru**. Režim CH7
+   nehraje roli.
+3. Modul na pár sekund (obvykle 6–8 s, nejvýš 12 s) převezme kormidla
+   jako Záchrana, ale **plyn zůstává vám**:
+   - srovná model a drží sklon, který měl při zapnutí, a změří
+     **křidélka** (každé servo zvlášť) a **výškovku**;
+   - korekci hned použije a pak s drženým směrem změří **směrovku**.
+4. FM ukáže `ARM TRIM`, pak `TRIM OK`. CH9 můžete vrátit dolů.
+5. Korekce se do paměti uloží po **DISARM**. Když modul vypnete bez
+   DISARM, korekce z tohoto letu se neuloží.
+
+**Trimujte dvakrát:**
+
+- **bez motoru** – plyn na nule, model klouže. **Nezbytné**: tento trim
+  platí při ztrátě signálu a na začátku Záchrany, kdy je motor vypnutý.
+- **s motorem** – v cestovním plynu (motor mění vztlak a tah).
+
+Mezi oběma body se korekce dopočítá podle plynu. Dokud je změřený jen
+jeden bod, platí pro všechen plyn – chybějící měření s motorem tedy
+nevadí, použije se trim bez motoru. Větroň stačí trimovat bez motoru.
+
+**Auto Trim se přeruší** pohybem kniplu, vypnutím CH9, Záchranou,
+ztrátou signálu, DISARM, výškovým stropem, velkým náklonem nebo když
+se model v poryvech neustálí. Korekce se pak nemění. Když se přeruší až
+při směrovce, křidélka a výškovka zůstanou změřené (`TRIM PART`).
+Jeden běh posune korekci nejvýš o 10 %, celkem smí být korekce
+nejvýš ±20 % – když je trim mimo, Auto Trim zopakujte.
+
+**Korekce se smaže** tlačítkem *Smazat Auto Trim* (jen DISARM),
+kalibrací gimbalů, uložením středů a změnou kanálu, inverze nebo
+koncových výchylek osy. Výchozí stav je bez korekce (0). Po změně trimu
+ve vysílači středy znovu uložte (Kalibrace → Středy) a Auto Trim
+zopakujte.
+
+<img src="img/stabilizace-autotrim.png" alt="Auto Trim" width="260">
+
+Výška pro Auto Trim se měří od místa ARM (nuluje se při každém ARM).
+Pod místem ARM, třeba na svahu, je výška záporná a Auto Trim se
+nespustí; ztrátu signálu, Záchranu ani failsafe záporná výška
+neovlivní.
 
 ## Co znamenají gainy
 

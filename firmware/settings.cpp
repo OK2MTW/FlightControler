@@ -88,6 +88,7 @@ const ParamDesc PARAM_TABLE[] = {
     {"hdg_max_bank",     &Settings::hdgMaxBankDeg,            0.0f,   15.0f},
     {"rescue_pitch",     &Settings::rescuePitchDeg,           -15.0f, 0.0f},
     {"rescue_throttle",  &Settings::rescueThrottleMaxPct,     0.0f,   100.0f},
+    {"autotrim_min_alt", &Settings::autotrimMinAltM,          0.0f,   100.0f},
     {"max_altitude_m",   &Settings::maxAltitudeM,             0.0f,   600.0f},
     {"k_alt",            &Settings::kAlt,                     0.1f,   2.0f},
     {"alt_climb_thresh", &Settings::altLimitClimbThresholdMs, 1.0f,   15.0f},
@@ -143,7 +144,7 @@ void settingsClampAll(Settings &s) {
     s.map.rudder      = clampChannel(s.map.rudder);
     s.map.chMode      = clampChannel(s.map.chMode);
     s.map.chEmergency = clampChannel(s.map.chEmergency);
-    s.map.chSelfcheck = clampChannel(s.map.chSelfcheck);
+    s.map.chAutotrim  = clampChannel(s.map.chAutotrim);
     s.map.chArm       = clampChannel(s.map.chArm);
 
     // endpointy - min musí být < max, jinak reset na plný rozsah (bezpečný fallback)
@@ -158,6 +159,22 @@ void settingsClampAll(Settings &s) {
         }
     }
     s.cal.neutralValidMask &= (1u << AXIS_COUNT) - 1;
+
+    // Auto Trim: korekce platí jen pro osu s platným neutrálem; nesmyslná
+    // hodnota (NaN, mimo mez) se zahodí - bezpečná strana je korekce 0.
+    {
+        AutoTrimData &t = s.trim;
+        t.glideMask &= s.cal.neutralValidMask;
+        t.powerMask &= s.cal.neutralValidMask;
+        for (int i = 0; i < AXIS_COUNT; i++) {
+            const uint8_t bit = (uint8_t)(1u << i);
+            if (!(t.glidePct[i] >= -AUTOTRIM_MAX_PCT && t.glidePct[i] <= AUTOTRIM_MAX_PCT)) t.glideMask &= (uint8_t)~bit;
+            if (!(t.powerPct[i] >= -AUTOTRIM_MAX_PCT && t.powerPct[i] <= AUTOTRIM_MAX_PCT) ||
+                !(t.powerEnginePct[i] > 0.0f && t.powerEnginePct[i] <= 100.0f)) t.powerMask &= (uint8_t)~bit;
+            if (!(t.glideMask & bit)) t.glidePct[i] = 0.0f;
+            if (!(t.powerMask & bit)) { t.powerPct[i] = 0.0f; t.powerEnginePct[i] = 0.0f; }
+        }
+    }
 
     if (s.battCapacityMah > 30000) s.battCapacityMah = 30000;
 

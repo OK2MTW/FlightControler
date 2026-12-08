@@ -73,6 +73,11 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   se aktualizací nesmazalo, nový blok v aplikaci, motor se při ztrátě
   signálu vypne; 1.3.7 motor v Záchraně (vypnutý při srovnávání, pak
   omezený plyn) na zemi funguje dle očekávání. Viz [algorithm.md](algorithm.md#pilotované-režimy-od-fw-135-netestováno-v-letu).
+- **FW 1.4.0 – Auto Trim a nulová výška při ARM** (8. 12. 2026,
+  netestováno): CH9 spouští za letu Auto Trim (korekce k neutrálům
+  gimbalů, body bez motoru a s motorem, křidélka L/P zvlášť, směrovka
+  nakonec), selfcheck jen z aplikace; výška se nuluje po zapnutí a při
+  každém ARM (opravuje ~30 m po zapnutí). Viz [algorithm.md](algorithm.md#auto-trim-od-fw-140-netestováno-v-letu).
 - Zapojení bez Mateku (přímé PWM, ESC s DShot na GP4) – ve FW je, na HW
   netestováno ([wiki](https://github.com/OK2MTW/FlightControler/wiki/Zapojeni-bez-Mateku)).
 - Celá stabilizace, failsafe, výškový strop za letu – viz „Co ověřit
@@ -100,6 +105,13 @@ Flash 61 % (~1,24 MB z 1,98 MB OTA oddílu, zbývá ~790 kB), volná RAM
   8. 12. 2026), i za cenu ztráty modelu – model nesmí s motorem
   pokračovat mezi lidi, do zástavby nebo nad letiště. Motor pro záchranu
   až s GPS navigací (odloženo, GPS přes Matek má jen 1 Hz).
+- **Auto Trim místo selfchecku na CH9** (FW 1.4.0, 8. 12. 2026):
+  jednorázový běh v jakémkoli režimu, korekce výchozí 0 a maže se
+  s kalibrací neutrálů/gimbalů; bod bez motoru je nezbytný, bez bodu
+  s motorem platí bod bez motoru. Selfcheck jen z aplikace. Auto Tune
+  (po vzoru INAV) zůstává otevřený na další session.
+- **Výška od místa ARM** (FW 1.4.0): nula při každém ARM, může být
+  záporná (svah); failsafe ani Záchrana výšku nepoužívají.
 - **Napájení modulu z pinu 5V Mateku** (střední piny servo konektorů,
   BEC z ESC), ne z plošky 4V5 (malý proud). GY-86 napájený do pinu
   3.3V desky, VCC_IN volný.

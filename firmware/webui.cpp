@@ -65,7 +65,7 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     doc["ch_rudder"] = s.map.rudder;
     doc["ch_mode"] = s.map.chMode;
     doc["ch_emergency"] = s.map.chEmergency;
-    doc["ch_selfcheck"] = s.map.chSelfcheck;
+    doc["ch_autotrim"] = s.map.chAutotrim;
     doc["ch_arm"] = s.map.chArm;
 
     doc["ep_min_aL"] = crsfToPercent(s.cal.endpointMin[AXIS_AILERON_L]);
@@ -83,6 +83,19 @@ static void settingsToJson(const Settings &s, JsonDocument &doc) {
     for (int i = 0; i < AXIS_COUNT; i++) {
         if (s.cal.neutralValidMask & (1u << i)) doc[NT_KEYS[i]] = crsfToPercent(s.cal.neutral[i]);
         else doc[NT_KEYS[i]] = nullptr;
+    }
+
+    // Auto Trim - jen ke čtení (měří modul za letu), null = osa bez korekce.
+    // at_g_* bez motoru, at_p_* s motorem, at_pe_* výkon motoru měření.
+    static const char *AX[AXIS_COUNT] = {"aL", "aR", "el", "ru"};
+    for (int i = 0; i < AXIS_COUNT; i++) {
+        char k[12];
+        snprintf(k, sizeof(k), "at_g_%s", AX[i]);
+        if (s.trim.glideMask & (1u << i)) doc[k] = roundf(s.trim.glidePct[i] * 10) / 10; else doc[k] = nullptr;
+        snprintf(k, sizeof(k), "at_p_%s", AX[i]);
+        if (s.trim.powerMask & (1u << i)) doc[k] = roundf(s.trim.powerPct[i] * 10) / 10; else doc[k] = nullptr;
+        snprintf(k, sizeof(k), "at_pe_%s", AX[i]);
+        if (s.trim.powerMask & (1u << i)) doc[k] = roundf(s.trim.powerEnginePct[i]); else doc[k] = nullptr;
     }
 }
 
@@ -134,7 +147,8 @@ static void settingsFromJson(const JsonDocument &doc, Settings &s) {
     if (!doc["ch_rudder"].isNull()) s.map.rudder = clampChNum(doc["ch_rudder"].as<long>());
     if (!doc["ch_mode"].isNull()) s.map.chMode = clampChNum(doc["ch_mode"].as<long>());
     if (!doc["ch_emergency"].isNull()) s.map.chEmergency = clampChNum(doc["ch_emergency"].as<long>());
-    if (!doc["ch_selfcheck"].isNull()) s.map.chSelfcheck = clampChNum(doc["ch_selfcheck"].as<long>());
+    if (!doc["ch_autotrim"].isNull()) s.map.chAutotrim = clampChNum(doc["ch_autotrim"].as<long>());
+    else if (!doc["ch_selfcheck"].isNull()) s.map.chAutotrim = clampChNum(doc["ch_selfcheck"].as<long>()); // aplikace z FW 1.3.x
     if (!doc["ch_arm"].isNull()) s.map.chArm = clampChNum(doc["ch_arm"].as<long>());
 
     if (!doc["ep_min_aL"].isNull()) s.cal.endpointMin[AXIS_AILERON_L] = percentToCrsf(doc["ep_min_aL"].as<int>());
@@ -294,6 +308,16 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
         st["hdgErr"] = t.stabHdgErrDeg;
         st["rescueMotor"] = t.stabRescueMotorOn;
     }
+    {
+        JsonObject at = doc["autotrim"].to<JsonObject>();
+        at["phase"] = t.autotrimPhase;
+        at["result"] = t.autotrimResult;
+        at["detail"] = t.autotrimDetail;
+        at["seq"] = t.autotrimSeq;
+        at["power"] = t.autotrimPower;
+        JsonArray ap = at["applied"].to<JsonArray>();
+        for (int i = 0; i < AXIS_COUNT; i++) ap.add(roundf(t.trimAppliedPct[i] * 10) / 10);
+    }
     doc["selfcheckPhase"] = t.selfcheckPhase;
     doc["selfcheckValid"] = t.selfcheckValid;
     doc["selfcheckErr"] = t.selfcheckErr;
@@ -362,6 +386,7 @@ static esp_err_t handlePostAction(httpd_req_t *req) {
     else if (action == "gimbal_cal_cancel") sharedRequestAction(ACTION_GIMBAL_CAL_CANCEL);
     else if (action == "neutrals_save") sharedRequestAction(ACTION_NEUTRALS_SAVE);
     else if (action == "neutrals_check") sharedRequestAction(ACTION_NEUTRALS_CHECK);
+    else if (action == "autotrim_clear") sharedRequestAction(ACTION_AUTOTRIM_CLEAR);
     else if (action == "wifi_keep_on") sharedSetWifiKeepOn(true);
     else if (action == "wifi_keep_off") sharedSetWifiKeepOn(false);
     return sendJsonRaw(req, "200 OK", "{\"ok\":true}");

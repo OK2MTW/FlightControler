@@ -102,6 +102,14 @@ static const char *flightModeText(const TelemetryInputs &in) {
     // ARM i DISARM nesou rezim (od FW 1.3.4 "DIS xxx" misto "DISARM"),
     // aby skript ve vysilaci ukazal rezim podle mapovani CH7 v modulu.
     const bool a = in.armed;
+    // Auto Trim (od FW 1.4.0): běh a 3 s po konci výsledek
+    switch (in.autotrimFm) {
+    case 1: return a ? "ARM TRIM"      : "DIS TRIM";
+    case 2: return a ? "ARM TRIM OK"   : "DIS TRIM OK";
+    case 3: return a ? "ARM TRIM PART" : "DIS TRIM PART";
+    case 4: return a ? "ARM TRIM ERR"  : "DIS TRIM ERR";
+    default: break;
+    }
     switch (in.flightMode) {
     case MODE_OFF:           return a ? "ARM MAN"    : "DIS MAN";    // Vypnuto
     case MODE_FULL:          return a ? "ARM HDG"    : "DIS HDG";    // Vyrovnání + směr

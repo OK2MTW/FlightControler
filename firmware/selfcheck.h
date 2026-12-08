@@ -7,8 +7,8 @@
 
 // ---------------------------------------------------------------------
 // Selfcheck sekvence - viz docs/functional-spec.md a docs/algorithm.md.
-// Spouští se CH9=+100 při throttle=-100 (motor vypnutý), model musí
-// stát vodorovně a v klidu na zemi.
+// Spouští se z web UI (od FW 1.4.0 už ne CH9 - ten je Auto Trim) při
+// throttle=-100 (motor vypnutý), model musí stát vodorovně a v klidu na zemi.
 //   REFERENCE (5s prumerovani roll/pitch, gyro bias, nulova vyska)
 //   -> 3x kratke pipnuti
 //   -> ulozeni do NVS
@@ -35,8 +35,7 @@ enum SelfcheckPhase : uint8_t {
 
 class SelfcheckSequence {
 public:
-    // Volat kazdy RT cyklus. throttlePercent a ch9High jsou aktualni
-    // pilotni vstupy (uz po pripadnem failsafe override neni relevantni -
+    // Volat kazdy RT cyklus. throttlePercent je aktualni pilotni vstup (uz po pripadnem failsafe override neni relevantni -
     // volat jen kdyz je spojeni v poradku, viz firmware.ino).
     // Pri dokonceni (SC_BEEP_SHORT->IDLE) nastavi settingsChanged=true a
     // volajici musi settingsSave() zavolat.
@@ -47,7 +46,7 @@ public:
     // Neprošlá kontrola neutrálů nastaví cal.neutralsVerified=false
     // (settingsChanged=true) - nejde ARM, dokud selfcheck neprojde.
     // Reference senzorů (selfcheckValid) zůstává z posledního úspěchu.
-    void update(uint32_t nowMs, bool ch9High, int16_t throttlePercent,
+    void update(uint32_t nowMs, int16_t throttlePercent,
                 const uint16_t chIn[CRSF_NUM_CHANNELS], bool armed,
                 const AhrsState &ahrsState, const float rawGyroDps[3], float baroPressurePa,
                 Settings &settingsOut, bool &settingsChanged);
@@ -58,9 +57,8 @@ public:
     uint8_t errorAxis() const { return _errAxis; }       // StabAxis pro SC_ERR_NEUTRAL
     bool doneThisBoot() const { return _doneThisBoot; } // úspěšný selfcheck od zapnutí
 
-    // Ruční spuštění z web UI (jednorázový příznak). Stejná bezpečnostní
-    // podmínka platí jako pro CH9 - throttle musí být <= -95 v okamžiku
-    // zpracování, jinak se požadavek beze změny stavu jen zahodí.
+    // Spuštění z web UI (jednorázový příznak). Throttle musí být <= -95
+    // v okamžiku zpracování, jinak se požadavek beze změny stavu jen zahodí.
     void requestManualStart() { _manualTriggerPending = true; }
 
     // Behem aktivni sekvence ma prednost pred normalnim throttle vystupem.
@@ -70,7 +68,6 @@ public:
 private:
     SelfcheckPhase _phase = SC_IDLE;
     uint32_t _phaseStartMs = 0;
-    bool _prevCh9High = false;
     bool _manualTriggerPending = false;
     int16_t _throttleOverride = -100;
     SelfcheckError _lastError = SC_ERR_NONE;

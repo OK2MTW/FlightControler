@@ -47,6 +47,13 @@ struct TelemetrySnapshot {
     bool stabHdgHold = false;
     float stabHdgErrDeg = 0;
     bool stabRescueMotorOn = false;
+    // Auto Trim (od FW 1.4.0) - viz autotrim.h
+    uint8_t autotrimPhase = 0;    // AutoTrimPhase
+    uint8_t autotrimResult = 0;   // AutoTrimResult (poslední pokus)
+    uint8_t autotrimDetail = 0;   // důvod u částečného výsledku
+    uint8_t autotrimSeq = 0;      // roste s každým výsledkem
+    bool autotrimPower = false;   // poslední měření s motorem (jinak bez motoru)
+    float trimAppliedPct[AXIS_COUNT] = {0, 0, 0, 0}; // právě přičtená korekce
     uint32_t loopCount = 0;
     uint32_t lastLoopDurationUs = 0;
     uint8_t selfcheckPhase = 0;   // viz selfcheck.h SelfcheckPhase
@@ -119,7 +126,7 @@ enum RequestedAction : uint8_t {
     ACTION_ACCEL_CAL_CAPTURE_STEP = 2,
     ACTION_FACTORY_RESET = 3,
     ACTION_ACCEL_CAL_CANCEL = 4,
-    ACTION_START_SELFCHECK = 5,     // ruční spuštění (vyžaduje throttle <= -95, stejně jako CH9)
+    ACTION_START_SELFCHECK = 5,     // spuštění z web UI (vyžaduje throttle <= -95; od FW 1.4.0 jediný způsob)
     ACTION_START_MAG_CAL = 6,
     ACTION_MAG_CAL_CANCEL = 7,
     ACTION_ZERO_ALTITUDE = 8,       // okamžité (nepersistentní) vynulování zobrazené výšky
@@ -128,6 +135,7 @@ enum RequestedAction : uint8_t {
     ACTION_GIMBAL_CAL_CANCEL = 11,
     ACTION_NEUTRALS_SAVE = 12,          // uložit středy (gimbal_cal.h neutralsSave)
     ACTION_NEUTRALS_CHECK = 13,         // ověřit středy (gimbal_cal.h neutralsCheck)
+    ACTION_AUTOTRIM_CLEAR = 14,         // smazat korekce Auto Trimu (jen DISARM)
 };
 void sharedRequestAction(RequestedAction a);
 RequestedAction sharedTakeAction(); // RT task - neblokující, vrátí a vynuluje pending akci

@@ -22,6 +22,8 @@ enum FlightMode : uint8_t {
 // Jen pro zobrazení (telemetrie, LED, web UI): aktivní CH8 Záchrana.
 // Mixer v ní jede automatickou stabilizaci (viz stabilizer.cpp).
 #define FLIGHT_MODE_RESCUE 3
+// Jen pro zobrazení: právě běží Auto Trim (CH9, autotrim.h).
+#define FLIGHT_MODE_AUTOTRIM 4
 
 // Vstupní protokol od přijímače - viz docs/functional-spec.md
 enum RxProtocol : uint8_t {
@@ -57,7 +59,7 @@ struct ChannelMap {
     uint8_t rudder      = 4;
     uint8_t chMode      = 7;   // 3-poloha
     uint8_t chEmergency = 8;   // 2-poloha
-    uint8_t chSelfcheck = 9;   // 2-poloha
+    uint8_t chAutotrim  = 9;   // 2-poloha, Auto Trim (do FW 1.3.x selfcheck)
     uint8_t chArm       = 5;   // 2-poloha ARM/DISARM (ELRS AUX1 = ARM), viz arming.h
 };
 
@@ -105,6 +107,20 @@ struct CalibrationData {
     // Smaže se při nové kalibraci gimbalů nebo neprošlé kontrole neutrálů.
     // Reference senzorů (selfcheckValid) tím zůstává platná - jen nejde ARM.
     bool     neutralsVerified = false;
+};
+
+// Auto Trim (od FW 1.4.0, autotrim.h): korekce výstupu každého kanálu
+// v % výchylky, přičtená ve všech režimech. Dva body podle výkonu motoru:
+// bez motoru (klouzání) a s motorem (výkon měření v powerEnginePct). Bit
+// masky = osa (StabAxis) má změřenou korekci. Výchozí stav = vše 0,
+// neplatné (bez korekce). Platí jen pro osu s platným neutrálem.
+#define AUTOTRIM_MAX_PCT 20.0f   // největší korekce osy [% výchylky]
+struct AutoTrimData {
+    float glidePct[AXIS_COUNT] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float powerPct[AXIS_COUNT] = {0.0f, 0.0f, 0.0f, 0.0f};
+    float powerEnginePct[AXIS_COUNT] = {0.0f, 0.0f, 0.0f, 0.0f}; // výkon motoru 0..100 při měření
+    uint8_t glideMask = 0;
+    uint8_t powerMask = 0;
 };
 
 // Osy, které musí mít platný neutrál (bez aileronů jen elevator + rudder).
@@ -247,6 +263,13 @@ struct Settings {
     // podle plynu pilota, nejvýš do této meze. 0 = motor vypnutý celou dobu.
     // Při ztrátě signálu je motor vypnutý vždy (nezávisle na této mezi).
     float rescueThrottleMaxPct = 40.0f;
+
+    // --- od FW 1.4.0: Auto Trim (CH9, autotrim.h) ---
+    // Nejnižší výška [m] nad místem ARM, od které se Auto Trim spustí.
+    float autotrimMinAltM = 30.0f;
+    // Naměřené korekce. Mění je jen RT task (Auto Trim, smazání,
+    // zneplatnění) - web UI je jen zobrazuje (settingsFromJson je nečte).
+    AutoTrimData trim;
 };
 
 // Délka bloku nastavení FW 1.3.0-1.3.1 (konec = pole magic).

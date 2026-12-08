@@ -241,7 +241,10 @@ znamená jen dál pracující serva. Prahy jsou odhad – ověřit na HW
 
 ## Výškový strop (geofence)
 
-Vyžaduje platnou nulovou výškovou referenci ze selfcheck. Běží
+Výška je relativní k místu ARM: nula se nastaví po zapnutí a při každém
+ARM (od FW 1.4.0, dřív tlakem uloženým v selfchecku, což kvůli změně
+počasí dávalo desítky metrů). Výška může být záporná (svah), strop
+zasahuje jen nad `max_altitude`. Běží
 paralelně s CH7 režimy i failsafe (má přednost před pilotním vstupem
 na ose elevator).
 
@@ -282,11 +285,40 @@ tunable parametry – přesný poloměr zatáčky nelze bez GPS/airspeed
 zaručit, doladí se letovým testem. Viz otevřené body ve funkční
 specifikaci.
 
+## Auto Trim (od FW 1.4.0, netestováno v letu)
+
+Jednorázový běh na CH9 (náběžná hrana), v kterémkoli režimu. Regulátor
+nemá I-složku, takže ustálená průměrná korekce stabilizace
+(výstup − neutrál) při vodorovném letu s kniply v neutrálu je přesně
+chybějící trim. Ten se ukládá jako korekce k neutrálům z kalibrace
+gimbalů (výstupní prostor, každý kanál zvlášť, křidélka L a P nezávisle).
+
+```
+start: ARM, spojení, ne Záchrana/strop, IMU+kalibrace+selfcheck+baro OK,
+       výška >= autotrim_min_alt, kniply v neutrálu ±5 %
+LEVEL (vynucené Vyrovnání s plnými gainy, kniply na neutrály,
+       sklon = reference vzletu, směrovka drží směr) --(klid 0,7 s)-->
+MEASURE (průměr korekcí křidélek L/P a výškovky, 2,5 s klidu, max 4 s)
+       --> zápis křidélek + výškovky
+RUD_LEVEL --> RUD_MEASURE (průměr korekce směrovky, stejný plyn ±10 %)
+       --> zápis směrovky --> IDLE (TRIM OK)
+přerušení: přepínač dolů, pohyb kniplu, DISARM, ztráta spojení,
+       Záchrana, strop, výška < min − 5 m, náklon 30°/sklon 25°/60 °/s,
+       změna plynu, celkem > 12 s; chyba ve fázi směrovky = TRIM PART
+```
+
+Dva body: bez motoru (výkon <= 5 %) a s motorem (uloží i výkon bodu).
+Použitá korekce se interpoluje podle výkonu motoru (po všech omezeních)
+od bodu bez motoru k bodu s motorem; chybí-li jeden bod, platí ten
+druhý, chybí-li oba, je 0. Nový běh přičte změřenou korekci k aktuálně
+použité (nejvýš ±10 % za běh, celkem ±20 %). Korekce platí ve všech
+režimech včetně failsafe a se zapnutou stabilizací i bez ní; neplatí
+v testu serv. Do NVS se zapíše po DISARM.
 ## Selfcheck / kalibrace stavový automat
 
 ```
-IDLE --(CH9=+100 nebo web UI & throttle=-100 & DISARM & kniply v neutrálech)--> REFERENCE (5s)
-  průměruje se roll/pitch/gyro-zero a baro nulová výška
+IDLE --(tlačítko ve web UI & throttle=-100 & DISARM & kniply v neutrálech)--> REFERENCE (5s)
+  průměruje se roll/pitch/gyro-zero a baro nulová výška (výška se pak nuluje i při ARM)
   každý cyklus: kniply v neutrálech (±5 %), jinak přerušit, neutrály neověřené
 REFERENCE --(timeout 5s)--> BEEP_SHORT (3x DShot BEACON na GP4, throttle stále -100)
 BEEP_SHORT --> uložení do NVS (selfcheckValid, neutralsVerified) --> IDLE

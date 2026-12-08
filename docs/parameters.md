@@ -98,11 +98,31 @@ směru se zapne po 0,5 s v neutrálu a náklonu do 5°, plná směrovka při
 odchylce směru 15° / Gain_rudder, náklon od odchylky 5° po 0,5°/°,
 washout směrovky τ 1,5 s.
 
+## Auto Trim (od FW 1.4.0, CH9) – viz [algorithm.md](algorithm.md#auto-trim-od-fw-140-netestováno-v-letu)
+
+| Parametr (klíč API) | Popis | Výchozí | Min | Max | Jednotka |
+|---|---|---|---|---|---|
+| autotrim_min_alt | nejnižší výška nad místem ARM pro spuštění Auto Trimu (pod ní −5 m běh skončí) | 30 | 0 | 100 | m |
+| ch_autotrim | kanál přepínače Auto Trimu (dřív `ch_selfcheck`, starý klíč se ještě přijme) | 9 | 1–16 | | |
+
+Naučené korekce (jen ke čtení, `at_g_*` bez motoru, `at_p_*` s motorem,
+`at_pe_*` výkon motoru bodu s motorem; osy `ail_l`, `ail_r`, `ele`, `rud`)
+jsou výchozí 0 a ukládají se za `magic` spolu s maskami platnosti. Maže
+je nová kalibrace neutrálů nebo gimbalů dané osy, změna kanálu, reverzu,
+krajních poloh nebo křidélek a tlačítko „Smazat Auto Trim“ (ne v ARM).
+
+Pevné konstanty (`autotrim.cpp`): kniply v neutrálu ±5 %, klid náklon
+i sklon do 8° a rychlosti do 15 °/s, přerušení při náklonu 30°, sklonu
+25° nebo rychlosti 60 °/s, ustálení 0,7 s, vyrovnání nejvýš 2,5 s,
+měření 2,5 s klidu (nejvýš 4 s), celý běh nejvýš 12 s, korekce na osu
+nejvýš ±20 % a za jeden běh změna nejvýš ±10 %, bod „bez motoru“ při
+výkonu do 5 %, směrovka musí běžet na stejném plynu ±10 %.
+
 ## Výškový strop – měkký limit – viz [algorithm.md](algorithm.md)
 
 | Parametr | Popis | Výchozí | Min | Max | Jednotka |
 |---|---|---|---|---|---|
-| max_altitude | maximální výška od startu | 200 | 0 | 600 | m |
+| max_altitude | maximální výška nad místem ARM (od FW 1.4.0 nula při každém ARM) | 200 | 0 | 600 | m |
 | Kalt | P zesílení měkkého stropu (o kolik stupňů sklopit příď na každý metr nad stropem) | 0.5 | 0.1 | 2.0 | °/m |
 
 ## Výškový strop – razantní sestup
