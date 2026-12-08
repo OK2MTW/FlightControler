@@ -4,9 +4,9 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-08 (7. session). Poslední commit před handoffem:
-`1b7d0bc` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.3.7
-vydán a v modulu (aktualizace z GitHubu), wiki zveřejněná.
+**Poslední aktualizace:** 2026-12-08 (8. session). Poslední commit před handoffem:
+`7cf2494` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
+vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná.
 
 ## Start další session
 
@@ -14,24 +14,21 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Modul má FW 1.3.7: nové chování režimů (priorita pilota, plynulý
-návrat náklonu, výškovka jen tlumí a hlídá mez sklonu, Vyrovnání + směr
-drží směr z gyra), Záchrana CH8 ignoruje kniply a motor má vypnutý do
-srovnání modelu, pak plyn pilota do 40 % (rescue_throttle). Na zemi
-ověřeno: nastavení po aktualizaci zůstává, motor při ztrátě signálu
-i v Záchraně podle návrhu.
-1) Zeptej se, jestli uživatel otestoval na zemi zbytek 1.3.5
-   (Monitor → Stabilizace živě: priorita pilota a návrat ve Vyrovnání,
-   držení směru ve Vyrovnání + směr, výškovka v Záchraně drží příď
-   mírně dolů); případné chyby oprav jako 1.3.x.
-2) Pak úkol 3 v HANDOFF.md: GPS z Mateku – rozbalit rámec CRSF 0x02,
-   dál ho přeposílat do vysílače beze změny, Home pozice jen při
-   >= 10 satelitech, zamknout při vzletu, jen v RAM, zobrazit
-   v aplikaci a [diag]; řízení ani failsafe Home nepoužívají.
-   Nejdřív ověř formát rámce 0x02 ve zdrojích (ELRS/CRSF), navrhni
-   řešení a zeptej se.
+Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9 (za letu najde
+korekci k neutrálům gimbalů, bod bez motoru a s motorem), selfcheck jen
+z aplikace, výška se nuluje po zapnutí a při každém ARM.
+1) Hlavní úkol této session: práce s uloženými záznamy dřívějších
+   sessions v C:\Users\marti\.claude\projects\c--Dev-MyFlightControler\*.jsonl
+   (10 souborů, 5.–8. 12. 2026, dohromady přes 60 MB – nečíst celé,
+   hledat cíleně: Grep/Select-String a pak číst jen okolí; PowerShell
+   je čte v UTF-8 přes -Encoding UTF8). Zeptej se uživatele, co v nich
+   má hledat nebo k čemu je chce využít, a pak to udělej. Obsah záznamů
+   je soukromý: nic z nich necommituj do veřejného repa bez souhlasu.
+2) Pak se zeptej na test 1.4.0 na zemi (úkol 0 v HANDOFF.md) a případné
+   chyby oprav jako 1.4.x.
 Každý hotový build = commit, push, release.ps1, wiki (FW přes USB jen
-na pokyn). Nové chování ve wiki označit Netestováno.
+na pokyn). Nové chování ve wiki označit Netestováno. Auto Tune je
+otevřené téma, nevyvíjet bez pokynu.
 ```
 
 ## Stav projektu (stručně)
@@ -158,10 +155,18 @@ na pokyn). Nové chování ve wiki označit Netestováno.
 5. Po změně UI přegenerovat snímky wiki (`node tools\websim\wiki-shots.mjs`)
    a zveřejnit (`& .\tools\publish-wiki.ps1`).
 6. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
-   ručně – při vydání nové verze nezapomenout (záhlaví snímků).
+   ručně – při vydání nové verze nezapomenout (záhlaví snímků; pro
+   1.4.0 hotovo).
+7. **Práce se záznamy sessions** (příští session, zadání upřesní
+   uživatel): `C:\Users\marti\.claude\projects\c--Dev-MyFlightControler\*.jsonl`,
+   10 souborů (5.–8. 12.), největší 18 MB – hledat cíleně, ne číst celé.
 
 ## Otevřené body (čekají na uživatele / HW)
 
+- `fcstat.lua` s texty Auto Trimu není na SD kartě vysílače (D: nebyl
+  připojen) – nahrát do `D:\SCRIPTS\TELEMETRY\`, smazat starý `.luac`.
+- Auto Trim: konstanty (klid 8°/15 °/s, měření 2,5 s, krok ±10 %, max
+  ±20 %) jsou odhad, ověřit v letu; v Monitoru sledovat korekce.
 - Kapacita baterie Mateku se senzorem proudu (zbývající %) – ověřeno
   jen bez senzoru.
 - **Záloha `certs/private/ca.key` – NEVYŘEŠENO**, vrátit se k tomu
@@ -184,6 +189,9 @@ na pokyn). Nové chování ve wiki označit Netestováno.
 
 ## Odloženo – nevyvíjet bez pokynu
 
+- **Auto Tune** (po vzoru INAV `autotune`, ladí FF a rate, ne P/I):
+  rozbor proveden v 8. session (přínos hlavně pro failsafe a Záchranu),
+  uživatel ho nechal otevřený na některou příští session.
 - **UI ve vysílači** (EdgeTX, TX16S bez dotyku a Pocket 128×64, včetně
   selfcheck) je hotové jako spec v [vysilac-ui-spec.md](vysilac-ui-spec.md).
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
@@ -203,6 +211,11 @@ na pokyn). Nové chování ve wiki označit Netestováno.
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-08 (8.):** rozbor INAV Auto Trim / Auto Tune; FW 1.4.0
+  (Auto Trim na CH9 s body bez motoru / s motorem, selfcheck jen
+  z aplikace, výška nulovaná po zapnutí a při ARM, oprava ~30 m);
+  `fcstat.lua` s texty Auto Trimu (na SD kartu zatím nenahrán).
 
 - **2026-12-08 (7.):** FW 1.3.5–1.3.7 (nové chování režimů: priorita
   pilota, návrat, výškovka jen tlumí a meze, držení směru z gyra,
