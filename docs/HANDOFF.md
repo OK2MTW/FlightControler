@@ -4,9 +4,10 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-08 (8. session). Poslední commit před handoffem:
-`7cf2494` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
-vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná.
+**Poslední aktualizace:** 2026-12-08 (9. session). Poslední commit před handoffem:
+`fcbe3ac` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
+vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná. V 9. session
+se kód neměnil (jen podklad pro článek na blog mimo repo).
 
 ## Start další session
 
@@ -17,15 +18,16 @@ Přečti si CLAUDE.md a docs/HANDOFF.md.
 Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9 (za letu najde
 korekci k neutrálům gimbalů, bod bez motoru a s motorem), selfcheck jen
 z aplikace, výška se nuluje po zapnutí a při každém ARM.
-1) Hlavní úkol této session: práce s uloženými záznamy dřívějších
-   sessions v C:\Users\marti\.claude\projects\c--Dev-MyFlightControler\*.jsonl
-   (10 souborů, 5.–8. 12. 2026, dohromady přes 60 MB – nečíst celé,
-   hledat cíleně: Grep/Select-String a pak číst jen okolí; PowerShell
-   je čte v UTF-8 přes -Encoding UTF8). Zeptej se uživatele, co v nich
-   má hledat nebo k čemu je chce využít, a pak to udělej. Obsah záznamů
-   je soukromý: nic z nich necommituj do veřejného repa bez souhlasu.
-2) Pak se zeptej na test 1.4.0 na zemi (úkol 0 v HANDOFF.md) a případné
-   chyby oprav jako 1.4.x.
+1) Zeptej se uživatele na výsledek testu 1.4.0 na zemi (úkol 0
+   v HANDOFF.md) a případně i 1.3.5–1.3.7 (úkol 1). Nalezené chyby
+   oprav jako 1.4.x.
+2) Připomeň nahrání fcstat.lua (texty Auto Trimu) na SD kartu vysílače
+   (D:\SCRIPTS\TELEMETRY\, smazat starý .luac), pokud je D: připojen.
+3) Když test nečeká, nabídni další úkoly z HANDOFF.md (GPS Home z Mateku
+   – úkol 3, ladění vzhledu web UI v simulátoru – úkol 4).
+Podklad pro článek na blog je hotový mimo repo
+(C:\Dev\BlogPublish\clanky\flightcontroler-vibecoding-podklad.md);
+na pokyn ho doplň nebo uprav.
 Každý hotový build = commit, push, release.ps1, wiki (FW přes USB jen
 na pokyn). Nové chování ve wiki označit Netestováno. Auto Tune je
 otevřené téma, nevyvíjet bez pokynu.
@@ -157,9 +159,18 @@ otevřené téma, nevyvíjet bez pokynu.
 6. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
    ručně – při vydání nové verze nezapomenout (záhlaví snímků; pro
    1.4.0 hotovo).
-7. **Práce se záznamy sessions** (příští session, zadání upřesní
-   uživatel): `C:\Users\marti\.claude\projects\c--Dev-MyFlightControler\*.jsonl`,
-   10 souborů (5.–8. 12.), největší 18 MB – hledat cíleně, ne číst celé.
+7. **Záznamy sessions** (`C:\Users\marti\.claude\projects\c--Dev-MyFlightControler\*.jsonl`,
+   5.–8. 12., největší 18 MB): v 9. session využity pro podklad článku
+   na blog. Postup: Python skript vytáhne jen zprávy uživatele
+   (`type == "user"`, textové části, bez `tool_result`) a odkazy –
+   výsledek ~44 kB místo 60 MB. Obsah je soukromý, do repa nic.
+8. **Podklad pro článek na blog** (hotovo, mimo repo):
+   `C:\Dev\BlogPublish\clanky\flightcontroler-vibecoding-podklad.md`
+   – motivace (FrSky S8R), HW ze šuplíku, Cursor + Claude Code,
+   časová osa, vývoj myšlenek a bezpečnosti s citacemi, odkazy
+   a inspirace, obrázky z wiki. Článek se bude psát v jiném prostředí.
+   Autor má doplnit: ceny modulů, začátek projektu (v1 před 10/2026),
+   zda zmínit AI model.
 
 ## Otevřené body (čekají na uživatele / HW)
 
@@ -211,6 +222,10 @@ otevřené téma, nevyvíjet bez pokynu.
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-08 (9.):** odbočka bez vývoje – podklad pro článek na blog
+  o vibecodingu (z dokumentace a všech uložených sessions), uložen mimo
+  repo v `C:\Dev\BlogPublish\clanky\`.
 
 - **2026-12-08 (8.):** rozbor INAV Auto Trim / Auto Tune; FW 1.4.0
   (Auto Trim na CH9 s body bez motoru / s motorem, selfcheck jen
