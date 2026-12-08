@@ -33,6 +33,12 @@ příkazem `/predani`.
 - Skript do vysílače je v `transmitter/SCRIPTS/TELEMETRY/fcstat.lua`.
   SD karta vysílače se hlásí jako disk `D:`, při nahrání smaž
   i starý `.luac`. Lua pro vysílač piš se skillem `edgetx-lua`.
+- **Test na HW podle protokolu:** k nové verzi FW připrav interaktivní
+  artifact (postup, co má být vidět, připravené odpovědi + vlastní
+  poznámka, tlačítko Kopírovat výsledky); uživatel vloží výsledky do
+  chatu.
+- **Vzhled web UI** se plošně neladí (UI je funkční); upravuje se hned
+  na konkrétní komentář uživatele.
 - **Nevyvíjej, co uživatel odložil**, dokud k tomu nedá pokyn. Seznam je
   v HANDOFF.md, sekce „Odloženo“.
 - Ověřuj tvrzení o cizích systémech (ELRS, EdgeTX, Matek) ve zdrojích

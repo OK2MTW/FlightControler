@@ -4,10 +4,13 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-08 (9. session). Poslední commit před handoffem:
-`fcbe3ac` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
-vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná. V 9. session
-se kód neměnil (jen podklad pro článek na blog mimo repo).
+**Poslední aktualizace:** 2026-12-08 (10. session). Poslední commit před handoffem:
+`6928643` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
+vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná. V 10. session
+se kód neměnil: vznikl testovací protokol (artifact) a upravil se plán.
+Mezi 9. a 10. session přibyly z jiné session (blog) jen fotky ve
+`wiki/img/` (`f142f5f`, `b72362f`, `6928643`; Eclipson Model A, pouzdra
+modulů) – ve stránkách wiki zatím nejsou použité.
 
 ## Start další session
 
@@ -15,22 +18,22 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9 (za letu najde
-korekci k neutrálům gimbalů, bod bez motoru a s motorem), selfcheck jen
+Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9, selfcheck jen
 z aplikace, výška se nuluje po zapnutí a při každém ARM.
-1) Zeptej se uživatele na výsledek testu 1.4.0 na zemi (úkol 0
-   v HANDOFF.md) a případně i 1.3.5–1.3.7 (úkol 1). Nalezené chyby
-   oprav jako 1.4.x.
+1) Uživatel testuje na zemi podle interaktivního protokolu „Test FW
+   1.4.0 na zemi“ (https://claude.ai/artifact/8y9QWfLFZpE4sQkPoAqwed,
+   úkol 3 v HANDOFF.md) a výsledky vloží do chatu. Projdi je bod po
+   bodu, u „Částečně / Nefunguje“ dohledej příčinu v kódu
+   (firmware/autotrim.cpp, firmware/stabilizer.cpp, firmware/web/)
+   a oprav jako FW 1.4.x. Když se uživatel nejdřív ptá, jestli protokol
+   funguje na telefonu, oprav artifact (edit_version).
 2) Připomeň nahrání fcstat.lua (texty Auto Trimu) na SD kartu vysílače
    (D:\SCRIPTS\TELEMETRY\, smazat starý .luac), pokud je D: připojen.
-3) Když test nečeká, nabídni další úkoly z HANDOFF.md (GPS Home z Mateku
-   – úkol 3, ladění vzhledu web UI v simulátoru – úkol 4).
-Podklad pro článek na blog je hotový mimo repo
-(C:\Dev\BlogPublish\clanky\flightcontroler-vibecoding-podklad.md);
-na pokyn ho doplň nebo uprav.
+3) GPS Home a Auto Tune jsou odložené. Vzhled web UI se plošně neladí,
+   jen hned na konkrétní komentář uživatele.
 Každý hotový build = commit, push, release.ps1, wiki (FW přes USB jen
-na pokyn). Nové chování ve wiki označit Netestováno. Auto Tune je
-otevřené téma, nevyvíjet bez pokynu.
+na pokyn). Nové chování ve wiki označit Netestováno. Pro test další
+verze FW připrav stejný protokol (nový artifact).
 ```
 
 ## Stav projektu (stručně)
@@ -141,19 +144,13 @@ otevřené téma, nevyvíjet bez pokynu.
    po 1 s) – zatím jen odhad, v letu neověřeno.
 2. Hotové úkoly (failsafe 1.2.0, FW 1.3.0, nové režimy 1.3.5–1.3.7):
    zadání v historii gitu (HANDOFF před `85c70df` a před `af4488a`).
-3. **GPS z Mateku – jen načíst a uložit Home** (schváleno 2026-12-07,
-   nezačato, po bodu 2). Rozbalit rámec CRSF 0x02 od Mateku (lat/lon
-   int32 °×1e7, rychlost, kurz °×100, výška m+1000, počet satelitů;
-   big-endian, škálování rychlosti ověřit na HW), dál ho přeposílat do
-   vysílače beze změny. **Home pozice** se zaznamená před startem jen
-   při **≥ 10 satelitech**; průběžně se zpřesňuje na zemi, zamkne se
-   při vzletu (plyn nad prahem), jen v RAM (každý let nová). Bez 10 sat
-   Home neplatná. Zobrazit v aplikaci (počet satelitů, Home platná /
-   neplatná), `[diag]`. Řízení ani failsafe Home zatím **nepoužívají**.
-   GPS je dostupná jen ve výstupním režimu přes Matek.
-4. **Ladění vzhledu web UI v simulátoru** (z minula, nezačato):
-   - sticky lišta má pevné `top:64px` (při zalomení hlavičky překryv);
-   - web UI nemá `@media` breakpointy.
+3. **Testovací protokol** (10. session): interaktivní artifact
+   „Test FW 1.4.0 na zemi“ <https://claude.ai/artifact/8y9QWfLFZpE4sQkPoAqwed>
+   (zdroj jen ve scratchpadu, ne v repu) – postup úkolů 0 a 1, připravené
+   odpovědi + vlastní poznámka, tlačítko Kopírovat výsledky → uživatel
+   vloží výsledky do chatu. Pro další verze FW stejný formát.
+4. **Vzhled web UI** se neladí plošně (zrušeno 2026-12-08, UI je
+   funkční); upravuje se hned, jak ho uživatel okomentuje.
 5. Po změně UI přegenerovat snímky wiki (`node tools\websim\wiki-shots.mjs`)
    a zveřejnit (`& .\tools\publish-wiki.ps1`).
 6. Nápad: `MODULE_VERSION` v `tools/websim/mock.mjs` srovnávat s `VERSION`
@@ -202,7 +199,17 @@ otevřené téma, nevyvíjet bez pokynu.
 
 - **Auto Tune** (po vzoru INAV `autotune`, ladí FF a rate, ne P/I):
   rozbor proveden v 8. session (přínos hlavně pro failsafe a Záchranu),
-  uživatel ho nechal otevřený na některou příští session.
+  odloženo (10. session, 2026-12-08).
+- **GPS z Mateku – jen načíst a uložit Home** (schváleno 2026-12-07,
+  odloženo 2026-12-08, nezačato). Rozbalit rámec CRSF 0x02 od Mateku
+  (lat/lon int32 °×1e7, rychlost, kurz °×100, výška m+1000, počet
+  satelitů; big-endian, škálování rychlosti ověřit na HW), dál ho
+  přeposílat do vysílače beze změny. **Home pozice** se zaznamená před
+  startem jen při **≥ 10 satelitech**; průběžně se zpřesňuje na zemi,
+  zamkne se při vzletu (plyn nad prahem), jen v RAM (každý let nová).
+  Bez 10 sat Home neplatná. Zobrazit v aplikaci (počet satelitů, Home
+  platná / neplatná), `[diag]`. Řízení ani failsafe Home zatím
+  **nepoužívají**. GPS je dostupná jen ve výstupním režimu přes Matek.
 - **UI ve vysílači** (EdgeTX, TX16S bez dotyku a Pocket 128×64, včetně
   selfcheck) je hotové jako spec v [vysilac-ui-spec.md](vysilac-ui-spec.md).
   Před začátkem zjistit verze EdgeTX/ELRS u uživatele.
@@ -217,11 +224,15 @@ otevřené téma, nevyvíjet bez pokynu.
   na Home, kroužení nad Home): **zamítnuto pro teď** – GPS přes Matek
   má jen 1 Hz (ověřeno uživatelem), na řízení nestačí. Rozbor rizik
   (uletění, klesání nad pilotem, vítr, testovací přepínač) je
-  v historii 5. session; Home se už ukládá (úkol 3) pro budoucí využití.
+  v historii 5. session; uložení Home (výše, odloženo) je příprava pro budoucí využití.
 - **Obecný mixer pro víceservové modely**: samostatný budoucí projekt
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-08 (10.):** bez vývoje – interaktivní testovací protokol
+  (artifact) pro test 1.4.0 a 1.3.5–1.3.7 na zemi; GPS Home odložena,
+  plošné ladění vzhledu web UI zrušeno (jen na komentář uživatele).
 
 - **2026-12-08 (9.):** odbočka bez vývoje – podklad pro článek na blog
   o vibecodingu (z dokumentace a všech uložených sessions), uložen mimo
