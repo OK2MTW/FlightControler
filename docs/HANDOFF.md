@@ -4,13 +4,14 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-08 (10. session). Poslední commit před handoffem:
-`6928643` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
-vydán na GitHub (v modulu zatím nejspíš 1.3.7), wiki zveřejněná. V 10. session
-se kód neměnil: vznikl testovací protokol (artifact) a upravil se plán.
-Mezi 9. a 10. session přibyly z jiné session (blog) jen fotky ve
-`wiki/img/` (`f142f5f`, `b72362f`, `6928643`; Eclipson Model A, pouzdra
-modulů) – ve stránkách wiki zatím nejsou použité.
+**Poslední aktualizace:** 2026-12-09 (11. session). Poslední commit před handoffem:
+`4d536e6` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
+vydán na GitHub (v modulu zatím nejspíš 1.3.7, test na zemi zatím
+neproběhl), wiki zveřejněná. V 11. session se kód neměnil: rozbor
+ESP32-S3-Zero (sekce „Odloženo“), test náhradního ESP32-C3 modulu
+a globální evidence modulů (artifact). Fotky ve `wiki/img/` z 9.–10.
+session (Eclipson Model A, pouzdra modulů) ve stránkách wiki zatím nejsou
+použité.
 
 ## Start další session
 
@@ -29,8 +30,13 @@ z aplikace, výška se nuluje po zapnutí a při každém ARM.
    funguje na telefonu, oprav artifact (edit_version).
 2) Připomeň nahrání fcstat.lua (texty Auto Trimu) na SD kartu vysílače
    (D:\SCRIPTS\TELEMETRY\, smazat starý .luac), pokud je D: připojen.
-3) GPS Home a Auto Tune jsou odložené. Vzhled web UI se plošně neladí,
-   jen hned na konkrétní komentář uživatele.
+3) GPS Home, Auto Tune a přechod na ESP32-S3-Zero + přímé GPS jsou
+   odložené (sekce „Odloženo“), nezačínat bez pokynu. Vzhled web UI se
+   plošně neladí, jen hned na konkrétní komentář uživatele.
+4) Když se připojí modul stabilizátoru (COM5), zjisti jeho MAC
+   (`USB\VID_303A&PID_1001\<MAC>` ve Windows, bez resetu) a doplň ji do
+   globální evidence modulů jako E2 (skill `evidence-modulu`, artifact
+   https://claude.ai/artifact/JLyQ3znTV9JdNhw7QHdPkT).
 Každý hotový build = commit, push, release.ps1, wiki (FW přes USB jen
 na pokyn). Nové chování ve wiki označit Netestováno. Pro test další
 verze FW připrav stejný protokol (nový artifact).
@@ -168,6 +174,17 @@ verze FW připrav stejný protokol (nový artifact).
    a inspirace, obrázky z wiki. Článek se bude psát v jiném prostředí.
    Autor má doplnit: ceny modulů, začátek projektu (v1 před 10/2026),
    zda zmínit AI model.
+9. **Globální evidence modulů** (11. session, mimo repo, platí pro
+   všechny projekty): artifact „Evidence modulů“
+   <https://claude.ai/artifact/JLyQ3znTV9JdNhw7QHdPkT> s databází
+   (kolekce `moduly`, id = kód E1…, pole `cid` = MAC/UID, `stav`,
+   `projekt`, `overeno`, `pozn`); skill `~/.claude/skills/evidence-modulu`
+   (SKILL.md, `scripts/identify.ps1` – vypíše USB moduly bez resetu).
+   ESP32 s nativním USB hlásí ve Windows MAC jako sériové číslo USB
+   (ověřeno). Zapsáno: E1 = náhradní ESP32-C3-Zero (MAC jen v evidenci;
+   funkční, FW telegrafní klíč `CwKeyC3-0.1`, COM4, volný na pokusy),
+   E2 = stabilizátor (MAC chybí), E3/E4 = dva ESP32 z jiného projektu,
+   nejde zápis přes USB (údaje doplnit). Skill je jen na Windows PC.
 
 ## Otevřené body (čekají na uživatele / HW)
 
@@ -175,6 +192,9 @@ verze FW připrav stejný protokol (nový artifact).
   připojen) – nahrát do `D:\SCRIPTS\TELEMETRY\`, smazat starý `.luac`.
 - Auto Trim: konstanty (klid 8°/15 °/s, měření 2,5 s, krok ±10 %, max
   ±20 %) jsou odhad, ověřit v letu; v Monitoru sledovat korekce.
+- Evidence modulů: doplnit MAC stabilizátoru (E2) a údaje o vadných
+  ESP32 (E3, E4); uživatel si pořídí ESP32-S3-Zero (asi N8R8) – po
+  příchodu zapsat do evidence.
 - Kapacita baterie Mateku se senzorem proudu (zbývající %) – ověřeno
   jen bez senzoru.
 - **Záloha `certs/private/ca.key` – NEVYŘEŠENO**, vrátit se k tomu
@@ -225,10 +245,38 @@ verze FW připrav stejný protokol (nový artifact).
   má jen 1 Hz (ověřeno uživatelem), na řízení nestačí. Rozbor rizik
   (uletění, klesání nad pilotem, vítr, testovací přepínač) je
   v historii 5. session; uložení Home (výše, odloženo) je příprava pro budoucí využití.
+- **ESP32-S3-Zero + přímé GPS** (rozbor 11. session, 2026-12-09; uživatel
+  si modul pořídí na pokusy, vývoj zatím nezačínat):
+  - Waveshare ESP32-S3-Zero: ESP32-S3FH4R2, 4 MB flash + 2 MB PSRAM;
+    varianta **ESP32-S3-Zero-N8R8** (SKU 33879, s lištou -M 33549, podle
+    názvu 8 MB flash + 8 MB PSRAM); 24 GPIO, WS2812 na **GPIO21**, BOOT
+    GPIO0, UART0 GPIO43/44, GPIO33–37 nevyvedené (PSRAM), napájení 5V pin
+    3,7–6 V, LDO 800 mA, nativní USB (první nahrání s BOOT), keramická
+    anténa nezakrývat. Zdroj: docs.waveshare.com/ESP32-S3-Zero,
+    waveshare.com/wiki/ESP32-S3-Zero.
+  - Proti C3: **3 UART** (C3 má 2), **HW FPU** single precision (C3 float
+    emuluje softwarově), 2 jádra 240 MHz, 512 kB SRAM. Zdroj: ESP-IDF
+    docs, stránky `peripherals/uart` a `performance/speed` pro esp32s3/c3.
+  - Přínos: třetí UART pro přímé GPS (rychlejší než 1 Hz přes Matek) →
+    znovu otevírá navigaci / RTH (zamítnuto jen kvůli 1 Hz). Kurz z GPS,
+    kompas zůstává jen telemetrie.
+  - Alternativa bez nového HW: na C3 v režimu „Přímé PWM“ je UART1 volný
+    (piny GP1/GP7) → GPS jde i tam, ale bez Mateku (netestováno).
+  - Náklady: dvě verze FW (C3/S3) → release, `latest.json` a OTA musí
+    rozlišit desku; jiné piny/LED; wiki a schémata dvojí.
+  - RTH s motorem vyžaduje rozhodnutí uživatele o pevném pravidle „motor
+    při ztrátě signálu vypnout“ (pojistky: výška, vzdálenost, baterie, čas).
+  - Navržený postup: 1) současný FW na S3 beze změny funkcí, 2) přímé
+    GPS + Home jen zobrazovat, 3) RTH až po rozhodnutí o motoru.
 - **Obecný mixer pro víceservové modely**: samostatný budoucí projekt
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-09 (11.):** bez vývoje – rozbor ESP32-S3-Zero pro přímé GPS
+  a RTH (odloženo, uživatel si modul pořídí); test náhradního ESP32-C3
+  (funkční); globální evidence modulů jako artifact s databází + skill
+  `evidence-modulu`.
 
 - **2026-12-08 (10.):** bez vývoje – interaktivní testovací protokol
   (artifact) pro test 1.4.0 a 1.3.5–1.3.7 na zemi; GPS Home odložena,
