@@ -4,14 +4,14 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-09 (11. session). Poslední commit před handoffem:
-`4d536e6` (+ commit tohoto předání). Vše je commitnuté a pushnuté, FW 1.4.0
+**Poslední aktualizace:** 2026-12-10 (12. session). Poslední commit před handoffem:
+`f27fc89` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
 vydán na GitHub (v modulu zatím nejspíš 1.3.7, test na zemi zatím
-neproběhl), wiki zveřejněná. V 11. session se kód neměnil: rozbor
-ESP32-S3-Zero (sekce „Odloženo“), test náhradního ESP32-C3 modulu
-a globální evidence modulů (artifact). Fotky ve `wiki/img/` z 9.–10.
-session (Eclipson Model A, pouzdra modulů) ve stránkách wiki zatím nejsou
-použité.
+neproběhl), wiki zveřejněná. 12. session byla věnovaná vedlejšímu
+**lokálnímu podprojektu mimo git** (vlastní FW pro jiný HW; stav a další
+krok jsou v lokálních poznámkách podprojektu, viz paměť
+`io-module-spec-local`; do repa ani wiki se nic z něj nedává). Fotky ve
+`wiki/img/` z 9.–10. session ve stránkách wiki zatím nejsou použité.
 
 ## Start další session
 
@@ -33,7 +33,9 @@ z aplikace, výška se nuluje po zapnutí a při každém ARM.
 3) GPS Home, Auto Tune a přechod na ESP32-S3-Zero + přímé GPS jsou
    odložené (sekce „Odloženo“), nezačínat bez pokynu. Vzhled web UI se
    plošně neladí, jen hned na konkrétní komentář uživatele.
-4) Když se připojí modul stabilizátoru (COM5), zjisti jeho MAC
+4) Lokální podprojekt mimo git (paměť io-module-spec-local) jen na
+   pokyn uživatele; nic z něj necommitovat.
+5) Když se připojí modul stabilizátoru (COM5), zjisti jeho MAC
    (`USB\VID_303A&PID_1001\<MAC>` ve Windows, bez resetu) a doplň ji do
    globální evidence modulů jako E2 (skill `evidence-modulu`, artifact
    https://claude.ai/artifact/JLyQ3znTV9JdNhw7QHdPkT).
@@ -272,6 +274,9 @@ verze FW připrav stejný protokol (nový artifact).
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-10 (12.):** hlavní projekt beze změn; práce na lokálním
+  podprojektu mimo git (stav v jeho lokálních poznámkách).
 
 - **2026-12-09 (11.):** bez vývoje – rozbor ESP32-S3-Zero pro přímé GPS
   a RTH (odloženo, uživatel si modul pořídí); test náhradního ESP32-C3
