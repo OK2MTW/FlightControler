@@ -4,16 +4,21 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-11 (13. session). Poslední commit před handoffem:
-`4675449` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
+**Poslední aktualizace:** 2026-12-11 (14. session). Poslední commit před handoffem:
+`681336f` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
 vydán na GitHub (v modulu zatím nejspíš 1.3.7, test na zemi zatím
-neproběhl), wiki zveřejněná. 12. a 13. session byly věnované vedlejšímu
-**lokálnímu podprojektu mimo git** (vlastní FW pro jiný HW; stav a další
-krok jsou v lokálních poznámkách podprojektu, viz paměť
-`io-module-spec-local`; do repa ani wiki se nic z něj nedává).
-**Příští úloha podle uživatele: další etapa lokálního podprojektu**
-(zadání v jeho lokálních poznámkách, oddíl „Další krok“). Fotky ve
-`wiki/img/` z 9.–10. session ve stránkách wiki zatím nejsou použité.
+neproběhl), wiki zveřejněná. 12.–14. session byly věnované vedlejším
+**lokálním podprojektům mimo git** (do repa ani wiki se z nich nic
+nedává):
+
+- podprojekt 1 (paměť `io-module-spec-local`) – pozastaven, jeho další
+  etapa čeká;
+- **podprojekt 2 (nový, paměť `stab-module-local`)** – založen ve 14.
+  session, zatím jen rozbor (discovery) a rozhodnutí, kód neexistuje.
+
+**Příští úloha podle uživatele: podprojekt 2** (zadání v jeho lokálním
+README, oddíl „Další krok“). Fotky ve `wiki/img/` z 9.–10. session ve
+stránkách wiki zatím nejsou použité.
 
 ## Start další session
 
@@ -21,10 +26,16 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-0) PRIORITA: pokračuj v lokálním podprojektu mimo git (paměť
-   io-module-spec-local): přečti jeho lokální README, oddíl „Další
-   krok (předání 2026-12-11)“, a začni další etapou podle něj. Nic
-   z podprojektu necommituj. Body 1–5 níže jsou hlavní projekt, až
+0) PRIORITA: pokračuj v lokálním podprojektu 2 mimo git (paměť
+   stab-module-local): přečti jeho lokální README celé (výsledek
+   discovery, pevná rozhodnutí, otevřené otázky 1–6, oddíl „Další
+   krok (předání 2026-12-11)“). Nejdřív polož uživateli otevřené
+   otázky, pak sepiš FW-SPEC podprojektu s etapami a nech ho
+   odsouhlasit; kód až potom. Kód smíš převzít z podprojektu 1
+   (paměť io-module-spec-local, pozastaven), ale vývoj a stav veď
+   odděleně. Nahrávání FW jen přes UART2; nahrávání přes ELRS z vysílače
+   je jen přání (neanalyzováno), nezačínat bez pokynu. Nic
+   z podprojektů necommituj. Body 1–5 níže jsou hlavní projekt, až
    na pokyn uživatele.
 Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9, selfcheck jen
 z aplikace, výška se nuluje po zapnutí a při každém ARM.
@@ -280,6 +291,11 @@ verze FW připrav stejný protokol (nový artifact).
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-11 (14.):** hlavní projekt beze změn; rozbor paměti
+  a možností lokálního podprojektu 1, z toho vznikl samostatný lokální
+  podprojekt 2 mimo git (discovery a rozhodnutí v jeho lokálním README);
+  podprojekt 1 pozastaven.
 
 - **2026-12-11 (13.):** hlavní projekt beze změn; lokální podprojekt
   mimo git – dvě etapy hotové a ověřené na HW, vlastní Tools skript do
