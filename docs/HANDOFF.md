@@ -4,13 +4,15 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-10 (12. session). Poslední commit před handoffem:
-`f27fc89` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
+**Poslední aktualizace:** 2026-12-11 (13. session). Poslední commit před handoffem:
+`4675449` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
 vydán na GitHub (v modulu zatím nejspíš 1.3.7, test na zemi zatím
-neproběhl), wiki zveřejněná. 12. session byla věnovaná vedlejšímu
+neproběhl), wiki zveřejněná. 12. a 13. session byly věnované vedlejšímu
 **lokálnímu podprojektu mimo git** (vlastní FW pro jiný HW; stav a další
 krok jsou v lokálních poznámkách podprojektu, viz paměť
-`io-module-spec-local`; do repa ani wiki se nic z něj nedává). Fotky ve
+`io-module-spec-local`; do repa ani wiki se nic z něj nedává).
+**Příští úloha podle uživatele: další etapa lokálního podprojektu**
+(zadání v jeho lokálních poznámkách, oddíl „Další krok“). Fotky ve
 `wiki/img/` z 9.–10. session ve stránkách wiki zatím nejsou použité.
 
 ## Start další session
@@ -19,6 +21,11 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
+0) PRIORITA: pokračuj v lokálním podprojektu mimo git (paměť
+   io-module-spec-local): přečti jeho lokální README, oddíl „Další
+   krok (předání 2026-12-11)“, a začni další etapou podle něj. Nic
+   z podprojektu necommituj. Body 1–5 níže jsou hlavní projekt, až
+   na pokyn uživatele.
 Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9, selfcheck jen
 z aplikace, výška se nuluje po zapnutí a při každém ARM.
 1) Uživatel testuje na zemi podle interaktivního protokolu „Test FW
@@ -33,8 +40,7 @@ z aplikace, výška se nuluje po zapnutí a při každém ARM.
 3) GPS Home, Auto Tune a přechod na ESP32-S3-Zero + přímé GPS jsou
    odložené (sekce „Odloženo“), nezačínat bez pokynu. Vzhled web UI se
    plošně neladí, jen hned na konkrétní komentář uživatele.
-4) Lokální podprojekt mimo git (paměť io-module-spec-local) jen na
-   pokyn uživatele; nic z něj necommitovat.
+4) (Lokální podprojekt – viz bod 0.)
 5) Když se připojí modul stabilizátoru (COM5), zjisti jeho MAC
    (`USB\VID_303A&PID_1001\<MAC>` ve Windows, bez resetu) a doplň ji do
    globální evidence modulů jako E2 (skill `evidence-modulu`, artifact
@@ -274,6 +280,10 @@ verze FW připrav stejný protokol (nový artifact).
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-11 (13.):** hlavní projekt beze změn; lokální podprojekt
+  mimo git – dvě etapy hotové a ověřené na HW, vlastní Tools skript do
+  vysílače (stav v lokálních poznámkách podprojektu).
 
 - **2026-12-10 (12.):** hlavní projekt beze změn; práce na lokálním
   podprojektu mimo git (stav v jeho lokálních poznámkách).
