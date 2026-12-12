@@ -4,21 +4,26 @@ Aktualizuje se na konci každé session příkazem `/predani`. Nová session
 začíná `/navaz` (univerzální start) nebo promptem z oddílu „Start další
 session“ níže.
 
-**Poslední aktualizace:** 2026-12-11 (14. session). Poslední commit před handoffem:
-`681336f` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
+**Poslední aktualizace:** 2026-12-12 (15. session). Poslední commit před handoffem:
+`3c84268` (+ commit tohoto předání). Hlavní projekt beze změn: FW 1.4.0
 vydán na GitHub (v modulu zatím nejspíš 1.3.7, test na zemi zatím
-neproběhl), wiki zveřejněná. 12.–14. session byly věnované vedlejším
-**lokálním podprojektům mimo git** (do repa ani wiki se z nich nic
-nedává):
+neproběhl), wiki zveřejněná.
 
-- podprojekt 1 (paměť `io-module-spec-local`) – pozastaven, jeho další
-  etapa čeká;
-- **podprojekt 2 (nový, paměť `stab-module-local`)** – založen ve 14.
-  session, zatím jen rozbor (discovery) a rozhodnutí, kód neexistuje.
+12.–15. session byly věnované vedlejším podprojektům na desce Matek:
 
-**Příští úloha podle uživatele: podprojekt 2** (zadání v jeho lokálním
-README, oddíl „Další krok“). Fotky ve `wiki/img/` z 9.–10. session ve
-stránkách wiki zatím nejsou použité.
+- podprojekt 1 (I/O modul pro ESP32, paměť `io-module-spec-local`) –
+  lokální, mimo git, pozastaven;
+- **podprojekt 2 „Matek Stabilizátor“ je hotový a veřejný** jako
+  samostatné repo **<https://github.com/OK2MTW/CRSF-PWM-Stabilizer>**
+  (lokálně `c:\Dev\CRSF-PWM-Stabilizer`, paměť `stab-module-local`):
+  vlastní FW pro Matek CRSF-PWM-6 + GY-86 + přijímač ELRS, FW 1.0.0
+  vydán 2026-12-12, wiki, článek na blog hotový. Repo je anglicky
+  (zveřejnění celosvětově), skripty do vysílače en + cs. Uživatel ho
+  prohlásil za dokončený; další iterace = opravy a vylepšení podle
+  testů, které uživatel přinese později.
+
+**Příští úloha podle uživatele: ostatní projekty** – v tomto repu test
+FW 1.4.0 na zemi (úkol 0 níže).
 
 ## Start další session
 
@@ -26,17 +31,14 @@ Zkopíruj do nové session (nebo jen napiš `/navaz`):
 
 ```text
 Přečti si CLAUDE.md a docs/HANDOFF.md.
-0) PRIORITA: pokračuj v lokálním podprojektu 2 mimo git (paměť
-   stab-module-local): přečti jeho lokální README celé (výsledek
-   discovery, pevná rozhodnutí, otevřené otázky 1–6, oddíl „Další
-   krok (předání 2026-12-11)“). Nejdřív polož uživateli otevřené
-   otázky, pak sepiš FW-SPEC podprojektu s etapami a nech ho
-   odsouhlasit; kód až potom. Kód smíš převzít z podprojektu 1
-   (paměť io-module-spec-local, pozastaven), ale vývoj a stav veď
-   odděleně. Nahrávání FW jen přes UART2; nahrávání přes ELRS z vysílače
-   je jen přání (neanalyzováno), nezačínat bez pokynu. Nic
-   z podprojektů necommituj. Body 1–5 níže jsou hlavní projekt, až
-   na pokyn uživatele.
+0) Hlavní projekt má přednost (body 1–5). Podprojekt 2 je hotový
+   a veřejný jako samostatné repo OK2MTW/CRSF-PWM-Stabilizer
+   (c:\Dev\CRSF-PWM-Stabilizer, paměť stab-module-local). Když uživatel
+   přinese výsledky testu jeho FW 1.0.0 (protokol
+   https://claude.ai/artifact/Wp4fgsWki2URrno6zC6QAT) nebo z letu,
+   pracuj v tom repu: anglicky (kód, docs, wiki, commit zprávy), české
+   texty jen v transmitter/cs; opravu vydej jako 1.0.x (tools/build.py
+   --release, commit, push, gh release, wiki push do .wiki.git).
 Na GitHubu je FW 1.4.0 (netestovaný): Auto Trim na CH9, selfcheck jen
 z aplikace, výška se nuluje po zapnutí a při každém ARM.
 1) Uživatel testuje na zemi podle interaktivního protokolu „Test FW
@@ -46,8 +48,7 @@ z aplikace, výška se nuluje po zapnutí a při každém ARM.
    (firmware/autotrim.cpp, firmware/stabilizer.cpp, firmware/web/)
    a oprav jako FW 1.4.x. Když se uživatel nejdřív ptá, jestli protokol
    funguje na telefonu, oprav artifact (edit_version).
-2) Připomeň nahrání fcstat.lua (texty Auto Trimu) na SD kartu vysílače
-   (D:\SCRIPTS\TELEMETRY\, smazat starý .luac), pokud je D: připojen.
+2) (fcstat.lua s texty Auto Trimu je na SD kartě od 2026-12-11.)
 3) GPS Home, Auto Tune a přechod na ESP32-S3-Zero + přímé GPS jsou
    odložené (sekce „Odloženo“), nezačínat bez pokynu. Vzhled web UI se
    plošně neladí, jen hned na konkrétní komentář uživatele.
@@ -207,8 +208,13 @@ verze FW připrav stejný protokol (nový artifact).
 
 ## Otevřené body (čekají na uživatele / HW)
 
-- `fcstat.lua` s texty Auto Trimu není na SD kartě vysílače (D: nebyl
-  připojen) – nahrát do `D:\SCRIPTS\TELEMETRY\`, smazat starý `.luac`.
+- **CRSF-PWM Stabilizer 1.0.0** (samostatné repo): FW a české skripty
+  jsou na SD kartě vysílače (`/FIRMWARE/mstab-1.0.0.bin`), uživatel
+  nahraje přes `msfw` a otestuje podle protokolu
+  <https://claude.ai/artifact/Wp4fgsWki2URrno6zC6QAT>. Pak reálný let
+  a snímky obrazovek vysílače do wiki (anglická sada skriptů). Nové ve
+  1.0.0 a netestované: Restart / Výchozí / Zavaděč jen na zemi.
+
 - Auto Trim: konstanty (klid 8°/15 °/s, měření 2,5 s, krok ±10 %, max
   ±20 %) jsou odhad, ověřit v letu; v Monitoru sledovat korekce.
 - Evidence modulů: doplnit MAC stabilizátoru (E2) a údaje o vadných
@@ -235,6 +241,16 @@ verze FW připrav stejný protokol (nový artifact).
   - heslo WiFi `stabilizer123` je stejné pro všechny moduly.
 
 ## Odloženo – nevyvíjet bez pokynu
+
+- **Zisk stabilizace z vysílače** (nové téma 2026-12-11, nejdřív
+  diskutovat, nevyvíjet): potenciometr ve vysílači na jednom kanálu
+  reguluje zisk stabilizace za letu, chování jako kanál zisku u FrSky
+  SR6 (manuál s. 6). V CRSF-PWM Stabilizeru je hotové a na stole ověřené
+  (CH9, −100 % = zisk 0, +100 % = plný zisk, lineárně; v Záchraně
+  a bez signálu plný zisk) – může sloužit jako vzor.
+  Před diskusí ujasnit: volný kanál (CH9 je Auto Trim), vztah
+  k uloženým ziskům a k `max_correction`, chování v Záchraně
+  a při ztrátě signálu.
 
 - **Auto Tune** (po vzoru INAV `autotune`, ladí FF a rate, ne P/I):
   rozbor proveden v 8. session (přínos hlavně pro failsafe a Záchranu),
@@ -291,6 +307,12 @@ verze FW připrav stejný protokol (nový artifact).
   ([future-multiservo-mixer-project.md](future-multiservo-mixer-project.md)).
 
 ## Historie sessions (nejnovější nahoře)
+
+- **2026-12-12 (15.):** hlavní projekt beze změn; podprojekt 2 dokončen
+  (FW 0.1–0.7: stabilizace, režimy, Lua skripty, baro, proud, kompas,
+  GPS, nahrávání FW přes ELRS) a zveřejněn jako repo
+  OK2MTW/CRSF-PWM-Stabilizer (anglicky, FW 1.0.0, wiki, licence
+  PolyForm NC + CC BY-NC-SA); podklad pro článek, článek hotový.
 
 - **2026-12-11 (14.):** hlavní projekt beze změn; rozbor paměti
   a možností lokálního podprojektu 1, z toho vznikl samostatný lokální

@@ -123,4 +123,5 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 | [docs/vysilac-ui-spec.md](docs/vysilac-ui-spec.md) | plán UI ve vysílači (odloženo) |
 | [docs/future-multiservo-mixer-project.md](docs/future-multiservo-mixer-project.md) | koncept budoucího samostatného projektu |
 | [wiki/](wiki/) | zdroj GitHub wiki (uživatelské návody), snímky `wiki/img/` ze simulátoru (`tools/websim/wiki-shots.mjs`), schémata zapojení `tools/websim/zapojeni.mjs`, zveřejnění `tools/publish-wiki.ps1` |
+| `c:\Dev\CRSF-PWM-Stabilizer` | **sesterský projekt**, samostatné veřejné repo [OK2MTW/CRSF-PWM-Stabilizer](https://github.com/OK2MTW/CRSF-PWM-Stabilizer): stabilizátor jen na Mateku (bez ESP32); vše anglicky, Lua en + cs, licence PolyForm NC + CC BY-NC-SA; do tohoto repa z něj nic nepatří |
 | [LICENSE](LICENSE), [LICENSE-docs.txt](LICENSE-docs.txt), [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | licence: kód GPL-3.0-or-later, dokumentace a wiki CC BY-SA 4.0, cizí knihovny (nová knihovna = doplnit sem, musí být slučitelná s GPL-3.0) |
