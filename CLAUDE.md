@@ -106,6 +106,8 @@ powershell -ExecutionPolicy Bypass -File .\tools\websim.ps1                 # si
 - Fotky modulů od výrobců/obchodů se jen odkazují (hotlink) s uvedením
   zdroje, do repa se nekopírují. Schémata jsou vlastní kresba
   (`tools/websim/zapojeni.mjs`), ne fotky.
+- Vlastní fotky autora (např. `wiki/img/crsf-pwm-6.webp`) se do repa dávají
+  ořezané od pozadí, zmenšené (WebP s průhledností) a nahrazují hotlinky.
 - Netestované věci se ve wiki výslovně označí „Netestováno“.
 
 ## Mapa dokumentace

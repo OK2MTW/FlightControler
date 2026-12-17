@@ -35,10 +35,10 @@ CH5 nechává záměrně volný: v ELRS je to AUX1, který ELRS bere jako
 přepínač ARM ([ExpressLRS – Switch Configs](https://www.expresslrs.org/software/switch-config/)), a modul ho od FW 1.3.0 čte jako ARM / DISARM motoru (viz
 [Stabilizace a režimy](Stabilizace-a-rezimy#arm--disarm-od-fw-130)).
 
-<img src="https://www.mateksys.com/wp-content/uploads/2021/09/CRSF-PWM-6_2.jpg" alt="Matek CRSF-PWM-6" width="320">
+<img src="img/crsf-pwm-6.webp" alt="Matek CRSF-PWM-6, horní a spodní strana" width="400">
 
-*Foto: © Matek Systems, zobrazeno přímo ze
-[stránky výrobce](https://www.mateksys.com/?portfolio=crsf-pwm).*
+*Foto: autor projektu (horní strana, spodní strana s pady pro ST-Link C, G, D, 3).
+Popis výrobce: [stránka Matek](https://www.mateksys.com/?portfolio=crsf-pwm).*
 
 ### GY-86 (senzorová deska)
 
