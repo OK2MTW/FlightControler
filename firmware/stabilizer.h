@@ -51,6 +51,9 @@ struct StabilizerDebug {
     bool hdgHold = false;         // Vyrovnani + smer drzi smer
     float hdgErrDeg = 0;          // odchylka od drzeneho smeru
     bool rescueMotorOn = false;   // Zachrana: model srovnany, motor smi (do rescue_throttle)
+    // od FW 1.8.0
+    bool spinRecovery = false;    // automaticka stabilizace zastavuje vyvrtku
+    float launchFactor = 0;       // asistence startu 0..1
     // od FW 1.4.0 (Auto Trim, autotrim.h) - index StabAxis
     float trimCorrPct[AXIS_COUNT] = {0, 0, 0, 0};    // korekce stabilizace na vystupu kanalu
     float trimAppliedPct[AXIS_COUNT] = {0, 0, 0, 0}; // prictena Auto Trim korekce

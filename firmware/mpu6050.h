@@ -20,10 +20,17 @@ public:
     // Provede i bypass mód pro HMC5883L (INT_PIN_CFG.BYPASS_EN) - musí
     // proběhnout před Hmc5883l::begin().
     bool begin();
-    ImuSample read();
+    // Čtení každý RT cyklus. Vzorek je neplatný i tehdy, když senzor vrací
+    // samé nuly (po výpadku napájení se MPU-6050 probudí uspaný a I2C jinak
+    // vypadá v pořádku). Při opakované chybě senzor sám znovu nastaví
+    // (bez čekání, nejvýš 1x za REINIT_PERIOD_MS) - i za letu.
+    ImuSample read(uint32_t nowMs);
 
 private:
-    bool _ok = false;
+    bool configure();        // zápis registrů bez resetu a bez delay()
+    void noteBad(uint32_t nowMs);
+    uint8_t _badCount = 0;
+    uint32_t _lastReinitMs = 0;
 };
 
 extern Mpu6050 mpu6050;

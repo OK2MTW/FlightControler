@@ -50,6 +50,17 @@ magnetometru a GPS.
   zrychlení 27° → 4°, pád po ocase 50° → 3,4°, hozený větroň 60° →
   0,4°, 5 min 26° → 2,5°. Při 3× větší
   zbytkové nule gyra (0,9 °/s) do ~10° (pád po ocase).
+- **Nejistota odhadu** (od FW 1.8.0): filtr si zvlášť pro náklon a sklon
+  počítá, o kolik se mohl splést – 2 % otočeného úhlu (chyba měřítka
+  gyra, nejvýš do 30°), zahlcené gyro, výpadek senzoru, zapnutí za
+  pohybu a trvalý rozpor s akcelerometrem (> 25° déle než 1,5 s).
+  Od 4° do 20° nejistoty se oprava plynule zrychlí (náklon P 1,5, sklon
+  P 0,6) a odečte se odstředivé zrychlení s typickou rychlostí 13 m/s,
+  jinak by chybný náklon v zatáčce nebyl vidět. V klidném letu a při
+  hodu zůstává nejistota malá a oprava slabá. Nad 30° nejistoty slábne
+  regulace úhlu, nad 60° se jen tlumí rotace.
+- **Rozsahy senzoru** od FW 1.8.0 ±2000 °/s a ±8 g (dřív ±500 °/s a ±4 g:
+  ve vývrtce se gyro zahltilo a odhad ujel o 106°).
 - Kompas se ani tady nepoužívá (pravidlo projektu). Rychlost (GPS,
   odloženo) by dovolila odečíst zrychlení přímo; bez ní se akcelerometr
   při zrychlení ignoruje.
@@ -162,6 +173,44 @@ kniplu ho vypne (cíl se posouvá s modelem). Oprava je kombinovaná:
 směrovka úměrně odchylce, od odchylky 5° navíc náklon 0,5° na každý
 další stupeň, nejvýš `hdg_max_bank` (0 = jen směrovka; model bez
 křidélek jen směrovkou).
+
+## Celý let od hodu po přistání (od FW 1.8.0, netestováno v letu)
+
+Oba pilotované režimy mají jít použít od startu do přistání.
+`flight_phase.h/.cpp` pozná fázi letu, zbytek je ve `stabilizer.cpp`:
+
+- **Držení směru jen za letu.** „Letí“ = 1,5 s po hodu s motorem, nebo
+  výška 4 m od místa ARM (bez motoru 8 m). Zruší to nový ARM nebo 3 s
+  klidu bez motoru. Dřív si model zapamatoval směr už v ruce a po
+  otočení pilota dal po hodu plnou směrovku. Držení se pustí a chytí nový
+  směr při odchylce nad 30° nebo náklonu / sklonu nad 45°; směrovka pro
+  držení směru nejvýš 40 %.
+- **Asistence startu.** Hod = zrychlení vpřed nad 0,5 g (bez složky tíže)
+  déle než 60 ms při výkonu nad 20 %. Pak 3 s (do 5 s plynule končí)
+  výškovka drží příď aspoň 6° nad vodorovnou (nahoru nejvýš 30 %,
+  s prioritou pilota) a dolů smí stabilizace nejvýš o 15 %. Bez motoru
+  příď nezvedá. Plyn se nikdy nemění.
+- **Mez sklonu** tlumí i povel pilota, který vede dál ven (na 10° za mezí
+  až na 0). Přemet proto jde jen v režimu Vypnuto.
+- **Na zádech a na boku** se úhel sklonu nereguluje (`cos` náklonu),
+  nejdřív se srovná náklon. Při skoro svislém letu se nereguluje náklon.
+- **Přetížení:** korekce výškovky nahoru slábne od 3 g (nebo 60 °/s) do
+  4,5 g (140 °/s), rychle ubere a vrací se 1,5 za s; při přídi 25–60°
+  dolů začíná s menší výchylkou. Povel pilota se neomezuje.
+- **Vývrtka** (jen Záchrana a ztráta signálu): otáčení nad 120 °/s déle
+  než 0,3 s → křidélka na střed, výškovka netahá, směrovka proti rotaci
+  (i místo kroužení řízeného sestupu), dokud neklesne pod 60 °/s.
+- **Výpadek senzoru** nad 100 ms: řídí pilot, i v Záchraně (motor v ní
+  zůstane vypnutý). Senzor se každých 250 ms znovu nastavuje, pozná se
+  i senzor, který po výpadku napájení vrací nuly. Bez senzoru nejde ARM.
+
+**Co neumí:** bez měření rychlosti nepozná blížící se pád. Výškovka
+naplno bez motoru vede k opakovanému propadání.
+
+**Simulace** [tools/stab-sim](../tools/stab-sim/sim.cpp)
+(`sh tools/stab-sim/run.sh [scénář]`, Git Bash a g++): zjednodušený
+model letadla řízený skutečným kódem filtru a regulace, 35 scénářů od
+hodu po přistání. Stejná logika je v CRSF-PWM Stabilizer od FW 1.3.0.
 
 ## Mixování podle režimu
 

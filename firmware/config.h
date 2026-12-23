@@ -52,6 +52,7 @@
 // ---------------------------------------------------------------------
 #define RT_LOOP_HZ         500   // v2: zvýšeno z 250Hz dle požadavku na GY-86
 #define RT_LOOP_PERIOD_MS  (1000 / RT_LOOP_HZ)
+#define IMU_LOST_MS        100   // senzor bez platných dat déle = stabilizace vypnutá, řídí pilot
 #define RT_WATCHDOG_MS     300   // pokud RT task nenakrmí watchdog do 300ms (150x perioda smyčky), dojde k resetu
 
 // Telemetrie (jen v CRSF režimu)

@@ -19,6 +19,8 @@ Všechno dělejte **bez vrtule**.
 - [ ] Režim *Vyrovnání*: s puštěnými kniply srovnává náklon, s plně
       vychýleným kniplem křidélek stabilizace nezasahuje (Monitor →
       *Stabilizace živě*).
+- [ ] *Vyrovnání + směr* v ARM, model v ruce, bez vrtule: po otočení
+      s modelem o 90° zůstane směrovka ve středu (od FW 1.8.0).
 - [ ] Přepínač **ARM** (výchozí CH5): motor se roztočí jen po ARM
       s plynem na minimu; přepínač nahoře už při zapnutí motor
       neodjistí. V DISARM plyn nereaguje.
@@ -42,7 +44,10 @@ Všechno dělejte **bez vrtule**.
 - [ ] Před ARM nechat model aspoň 10 s v klidu – modul si dolaďuje
       nulu gyra (od FW 1.7.0).
 
-**FW starší než 1.7.0 nepoužívat pro start se stabilizací:** při hodu
+**FW starší než 1.8.0 nepoužívat pro start v režimu Vyrovnání + směr:**
+modul si pamatoval směr už z ruky a po hodu dal plnou směrovku.
+
+**FW starší než 1.7.0 nepoužívat pro start se stabilizací vůbec:** při hodu
 a rozletu bral zrychlení vpřed jako zvednutou příď a tlačil výškovku
 dolů. Od 1.7.0 se při zrychlení a v zatáčce řídí gyrem (Netestováno
 v letu).

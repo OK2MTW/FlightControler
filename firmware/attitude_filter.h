@@ -24,6 +24,10 @@
 //        odhad nejvýš o pár stupňů),
 //      * sklon (osa Y) se za letu opravuje slaběji než náklon - zrychlení
 //        vpřed/vzad kazí jen sklon, náklon počítaný z ay/az ne.
+//  - Nejistota (od FW 1.8.0): filtr si počítá, o kolik se mohl splést
+//    (2 % otočeného úhlu, zahlcené gyro, výpadek senzoru, trvalý rozpor
+//    s akcelerometrem). Čím větší, tím rychleji se po akrobacii srovná;
+//    v klidném letu a při hodu zůstává oprava slabá.
 //  - Na zemi (před prvním ARM, nebo DISARM a klid 3 s) rychlá oprava
 //    (0,5 s) a dolaďování nuly gyra (I člen), za letu se nula nemění.
 //
@@ -45,6 +49,12 @@ struct AttitudeOutputs {
     float accelWeight;       // 0..1 jak moc se teď věří akcelerometru (diagnostika)
     bool inFlight;           // letové zesílení (po ARM)
     bool dynHold;            // pauza akcelerometru po zrychlení / plynu
+    // od FW 1.8.0
+    float uncertaintyDeg;    // odhad vlastní chyby polohy (chyba měřítka gyra, zahlcení, výpadek)
+    float confidence;        // 0..1: 1 = poloze lze věřit, 0 = regulovat jen rychlosti
+    float forwardAccG;       // zrychlení vpřed bez složky tíže [g] (rozpoznání hodu)
+    float loadG;             // přetížení v ose Z [g], vodorovně 1
+    bool still;              // klid (jako na zemi)
 };
 
 class AttitudeFilter {
@@ -67,5 +77,11 @@ private:
     bool _still = false;
     bool _inFlight = false;
     bool _init = false;
-    AttitudeOutputs _out = {0, 0, 0, false, false};
+    float _uncDeg = 0.0f;           // nejistota náklonu
+    float _uncPitchDeg = 0.0f;      // nejistota sklonu (srovnává se pomaleji)
+    float _loadLpf = 1.0f;
+    uint32_t _lastValidMs = 0;
+    float _lastRateDps = 0.0f;
+    float _disagreeS = 0.0f;        // jak dlouho akcelerometr trvale nesouhlasí
+    AttitudeOutputs _out = {0, 0, 0, false, false, 0, 1, 0, 1, false};
 };

@@ -27,6 +27,11 @@ struct AhrsState {
     float accelWeight = 0.0f;  // 0..1 důvěra v akcelerometr v tomto kroku
     bool inFlight = false;     // letové zesílení (po ARM)
     bool dynHold = false;      // pauza akcelerometru po zrychlení / přidání plynu
+    float uncertaintyDeg = 0.0f; // od FW 1.8.0, viz AttitudeOutputs
+    float confidence = 1.0f;
+    float forwardAccG = 0.0f;
+    float loadG = 1.0f;
+    bool still = false;
 };
 
 class Ahrs {

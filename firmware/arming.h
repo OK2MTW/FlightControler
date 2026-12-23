@@ -34,11 +34,13 @@ enum ArmBlock : uint8_t {
     ARM_BLOCK_NO_LINK     = 5, // není signál
     ARM_BLOCK_THROTTLE    = 6, // plyn není na minimu
     ARM_BLOCK_WIZARD      = 7, // běží průvodce kalibrace / selfcheck
+    ARM_BLOCK_IMU         = 9, // senzor MPU-6050 neodpovídá (od FW 1.8.0)
     ARM_BLOCK_SWITCH      = 8, // přepínač je nahoře bez platné hrany - přepnout dolů a znovu nahoru
 };
 
 struct ArmInputs {
     bool linkOk = false;
+    bool imuOk = true;           // MPU-6050 dává platná data
     bool switchHigh = false;     // kanál ARM > +50 %
     int16_t throttlePercent = -100;
     bool calibrationBusy = false; // selfcheck / průvodce kalibrace

@@ -857,7 +857,8 @@ function fmtSys(t){
 const ARM_WHY=['','Chybí kalibrace akcelerometru (záložka Kalibrace).','Chybí selfcheck (záložka Kalibrace).',
   'Chybí nebo nesedí středy gimbalů - projděte kalibraci gimbalů, nebo v bloku Středy dejte Ověřit (po změně trimu Uložit).',
   'Je zapnutý selfcheck po každém zapnutí - spusťte selfcheck.','Není signál z vysílače.',
-  'Plyn není na minimu.','Běží kalibrace nebo selfcheck.','Přepínač ARM je nahoře - přepněte ho dolů a znovu nahoru.'];
+  'Plyn není na minimu.','Běží kalibrace nebo selfcheck.','Přepínač ARM je nahoře - přepněte ho dolů a znovu nahoru.',
+  'Senzor polohy (MPU-6050) neodpovídá - zkontrolujte zapojení GY-86.'];
 function fmtArm(t){
   if(t.armed) return '<span class="badge ok">ARM</span>';
   return t.calReady?'<span class="badge warn">DISARM</span>':'<span class="badge bad">NO SC</span>';

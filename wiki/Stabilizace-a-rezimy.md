@@ -63,8 +63,29 @@ koncovými výchylkami.
 - **Výškovka úhel sklonu nedrží**, aby nebojovala s trimem rychlosti
   (hlavně u větroně). Jen tlumí poryvy (parametr *Kd*) a když model
   přejde mez sklonu (výchozí ±30°), vrací ho zpět. Mez platí i při
-  vychýleném kniplu.
+  vychýleném kniplu a od FW 1.8.0 za ní knipl postupně přestává
+  působit. **Přemety a výkruty proto létejte v režimu Vypnuto.**
 - Model bez křidélek srovnává náklon ve Vyrovnání směrovkou.
+
+### Od hodu po přistání (od FW 1.8.0)
+
+**Netestováno v letu**, ověřeno jen v simulaci. Oba režimy jsou udělané
+tak, aby šly nechat zapnuté po celý let:
+
+- **Start z ruky:** modul pozná hod s běžícím motorem a asi 5 s drží příď
+  mírně nad vodorovnou. Knipl výškovky má přednost. Plyn modul nemění.
+- **Držení směru** se zapne až ve vzduchu, takže se s modelem v ruce
+  můžete po ARM otáčet.
+- **Po akrobacii** se poloha srovná během několika sekund.
+- **Vybírání střemhlavého letu** je šetrné ke křídlu, stojí ale o něco víc
+  výšky.
+- **Výpadek senzoru:** řízení převezmete vy (ve vysílači `ARM MAN`), po
+  obnovení se stabilizace vrátí sama.
+- **Přistání:** stabilizace drží křídla vodorovně až do dotyku, podrovnáte
+  vy.
+
+Modul neměří rychlost letu, takže **před pádem vás neochrání**. Bez motoru
+netahejte výškovku naplno.
 
 ### Vyrovnání + směr: držení směru
 

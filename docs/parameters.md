@@ -94,7 +94,8 @@ aktualizaci z 1.3.x nastavení nemaže.
 | rescue_throttle | Záchrana (CH8): nejvyšší výkon motoru po srovnání modelu (do srovnání vypnutý), plyn určuje pilot; 0 = vždy vypnutý (od FW 1.3.7) | 40 | 0 | 100 | % výkonu |
 
 Pevné konstanty (`stabilizer.cpp`): knipl „puštěný“ pod 5 %, držení
-směru se zapne po 0,5 s v neutrálu a náklonu do 5°, plná směrovka při
+směru se zapne po 0,5 s v neutrálu a náklonu do 5° (od FW 1.8.0 jen za
+letu, viz [algorithm.md](algorithm.md#celý-let-od-hodu-po-přistání-od-fw-180-netestováno-v-letu)), plná směrovka při
 odchylce směru 15° / Gain_rudder, náklon od odchylky 5° po 0,5°/°,
 washout směrovky τ 1,5 s.
 

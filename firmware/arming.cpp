@@ -28,7 +28,7 @@ void ArmingController::update(const ArmInputs &in, const Settings &s) {
     if (!in.switchHigh) _armed = false;
 
     // podmínky pro ARM (první nesplněná = důvod pro UI)
-    ArmBlock b = calBlock;
+    ArmBlock b = in.imuOk ? calBlock : ARM_BLOCK_IMU;
     if (b == ARM_BLOCK_NONE && in.calibrationBusy) b = ARM_BLOCK_WIZARD;
     if (b == ARM_BLOCK_NONE && in.throttlePercent > -95) b = ARM_BLOCK_THROTTLE;
 

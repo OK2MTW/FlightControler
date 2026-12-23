@@ -24,6 +24,11 @@ void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, 
     _state.accelWeight = o.accelWeight;
     _state.inFlight = o.inFlight;
     _state.dynHold = o.dynHold;
+    _state.uncertaintyDeg = o.uncertaintyDeg;
+    _state.confidence = o.confidence;
+    _state.forwardAccG = o.forwardAccG;
+    _state.loadG = o.loadG;
+    _state.still = o.still;
 
     // rychlosti pro D členy a směrovku: přímo z gyra (bez dolaďované nuly -
     // ta je jen zbytek desetin °/s po selfchecku)

@@ -131,6 +131,10 @@ Povinné pro všechny modely, motor bez ARM neběží.
 - Důvod, proč nejde ARM, ukazuje web UI (záložka Stav, blok Motor) a
   `[diag]` (`arm=`, `blk=`, viz `ArmBlock` v `arming.h`).
 
+Od FW 1.8.0 ARM nejde ani tehdy, když neodpovídá senzor MPU-6050
+(aplikace ukáže důvod). Výpadek za letu motor nevypne, řízení převezme
+pilot.
+
 ## Stabilizační signály
 
 4 modifikované signály: **Rudder, Elevator, Aileron L, Aileron R**.

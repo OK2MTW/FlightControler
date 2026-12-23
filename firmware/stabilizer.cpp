@@ -8,6 +8,7 @@
 #include "mag_cal.h"
 #include "landing.h"
 #include "autotrim.h"
+#include "flight_phase.h"
 #include <string.h>
 #include <math.h>
 
@@ -41,6 +42,25 @@ StabilizerDebug stabDebug;
 #define RESCUE_LEVEL_PITCH_DEG        15.0f  // sklon do tohoto od cile Zachrany
 #define RESCUE_LEVEL_RATE_DPS         20.0f  // rotace vsech os pod timto
 #define RESCUE_LEVEL_HOLD_MS          1000   // tak dlouho srovnano, nez se motor povoli
+
+// --- Cely let od hodu po pristani (FW 1.8.0), viz docs/algorithm.md ---
+#define HDG_RELEASE_ERR_DEG   30.0f  // vetsi odchylka smeru: drzeni pustit a chytit novy smer
+#define HDG_RELEASE_TILT_DEG  45.0f  // totez pri naklonu / sklonu nad timto (akrobacie)
+#define HDG_MAX_RUDDER_PCT    40.0f  // nejvetsi vychylka smerovky pro drzeni smeru
+#define PITCH_SOFT_DEG        10.0f  // za mezi sklonu se povel pilota ven z meze na teto sirce utlumi na 0
+#define LAUNCH_FLOOR_DEG       6.0f  // asistence startu: prid nad vodorovnou aspon o tolik
+#define LAUNCH_UP_MAX_PCT     30.0f  // ... nejvys takovou vychylkou nahoru
+#define LAUNCH_DOWN_MAX_PCT   15.0f  // po hodu smi stabilizace vyskovku dolu nejvys o tolik
+#define LOAD_SOFT_G            3.0f  // pretizeni, od ktereho korekce vyskovky slabne ...
+#define LOAD_HARD_G            4.5f  // ... a tady konci
+#define PULL_RATE_SOFT_DPS    60.0f  // totez podle rychlosti otaceni (serva a senzor maji zpozdeni)
+#define PULL_RATE_HARD_DPS   140.0f
+#define LOAD_RETURN_PER_S      1.5f  // jak rychle se korekce po odlehceni vraci
+#define DIVE_SOFT_DEG        (-25.0f) // od tohoto sklonu dolu se vybira jemneji ...
+#define DIVE_HARD_DEG        (-60.0f) // ... tady jen podilem DIVE_PULL_MIN
+#define DIVE_PULL_MIN          0.35f
+#define SPIN_RATE_DPS        120.0f  // vyvrtka: otaceni kolem svisle osy nad timto ...
+#define SPIN_HOLD_MS          300    // ... tak dlouho; konci pod polovinou
 
 #define RAD2DEG 57.29577951308232f
 #define DEG2RAD 0.017453292519943295f
@@ -125,6 +145,9 @@ static bool rescueWasActive = false;
 static bool rescueMotorAllowed = false;
 static bool rescueLevelCalm = false;
 static uint32_t rescueLevelSinceMs = 0;
+// Vyvrtka v automaticke stabilizaci (Zachrana, ztrata signalu)
+static bool spinActive = false;
+static uint32_t spinSinceMs = 0;
 
 static void resetPilotState(float yawRateDps) {
     rollStickWasHeld = false;
@@ -197,11 +220,15 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // normalni rozsah) nesmi stabilizace zasahovat do rizeni.
     const bool calBusy = scActive || accelCalWizard.active() || magCalWizard.active() || gimbalCalWizard.active();
     if (calBusy) mode = MODE_OFF;
+    // Bez senzoru neni podle ceho stabilizovat (posledni hodnoty by drzely
+    // stalou vychylku): rizeni ma pilot, i v Zachrane (motor v ni zustava
+    // vypnuty). Po obnoveni senzoru se rezim vrati sam.
+    if (!imuOk) mode = MODE_OFF;
 
     // Auto Trim (CH9, autotrim.h): bez ohledu na rezim CH7 jako Zachrana
     // (kniply na neutraly, plne gainy, drzi naklon a sklon), ale plyn
     // zustava pilotovi. Zachrana i ztrata signalu maji prednost.
-    const bool trimRun = autoTrim.active() && !linkLost && !emergency && !calBusy;
+    const bool trimRun = autoTrim.active() && !linkLost && !emergency && !calBusy && imuOk;
     if (trimRun) mode = MODE_FULL;
 
     // --- Ztrata signalu a Zachrana (CH8): kniply na vlastni neutraly ---
@@ -273,11 +300,38 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
 
     const bool hdgMode = !autoStab && mode == MODE_FULL;
 
+    // Duvera v polohu: po vypadku senzoru nebo zahlceni gyra se nejdriv jen
+    // tlumi rotace, uhel se reguluje az po srovnani odhadu.
+    const float conf = ahrsState.confidence;
+    const float cosRoll = cosf(ahrsState.rollDeg * DEG2RAD);
+    const float cosPitch = cosf(ahrsState.pitchDeg * DEG2RAD);
+    // Skoro svisly let: naklon neni definovany (preskakuje o 180°)
+    const float rollAngleK = conf * clampf(cosPitch / 0.5f, 0.0f, 1.0f);
+    // Vyskovka meni sklon jen u modelu kridly vodorovne; na boku zataci a na
+    // zadech by tahala prid k zemi - nejdriv srovnat naklon.
+    const float pitchAngleK = conf * clampf(cosRoll, 0.0f, 1.0f);
+    const float launch = (!autoStab && stabOn) ? flightPhase.launchFactor() : 0.0f;
+
+    // --- Vyvrtka (jen bez pilota) ---
+    if (!autoStab || trimRun) spinActive = false, spinSinceMs = 0;
+    else {
+        const float yr = fabsf(ahrsState.yawRateDps);
+        if (yr < SPIN_RATE_DPS * 0.5f) { spinActive = false; spinSinceMs = 0; }
+        else if (yr > SPIN_RATE_DPS) {
+            if (spinSinceMs == 0) spinSinceMs = nowMs | 1;
+            else if (nowMs - spinSinceMs >= SPIN_HOLD_MS) spinActive = true;
+        }
+    }
+
     // --- Drzeni smeru (jen Vyrovnani + smer) ---
     float hdgErr = 0.0f;
     float hdgBankDeg = 0.0f;
     if (hdgMode) {
-        bool sticksFree = devRud < STICK_DEADBAND_PCT && (!s.hasAilerons || devAil < STICK_DEADBAND_PCT);
+        // jen za letu: v ruce by se zapamatoval smer pred hodem
+        const bool holdOk = flightPhase.airborne() && conf > 0.5f
+            && fabsf(ahrsState.rollDeg - s.cal.refRollDeg) < HDG_RELEASE_TILT_DEG && fabsf(ahrsState.pitchDeg) < HDG_RELEASE_TILT_DEG
+            && !(hdgHold && fabsf(wrap180(hdgTargetDeg - headingIntDeg)) > HDG_RELEASE_ERR_DEG);
+        bool sticksFree = holdOk && devRud < STICK_DEADBAND_PCT && (!s.hasAilerons || devAil < STICK_DEADBAND_PCT);
         if (!sticksFree) {
             hdgHold = false;
             hdgCalm = false;
@@ -328,9 +382,10 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
                         + hdgBankDeg;
     }
     float rollError = rollTargetDeg - ahrsState.rollDeg;
-    float rollCorrection = kRoll * (gainAil * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
+    float rollCorrection = kRoll * (rollAngleK * gainAil * (rollError / GAIN_FULL_ANGLE_DEG) * 100.0f
                           - s.kdAngle * (ahrsState.rollRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f);
     rollCorrection = clampCorrection(rollCorrection, maxCorrPct);
+    if (spinActive) rollCorrection = 0.0f; // odtrzene kridlo: kridelka vyvrtku zhorsuji
 
     // --- Sklon (vyskovka) ---
     float pitchTargetOffsetDeg = 0.0f; // pricte se k referenci (failsafe / vyskovy strop)
@@ -361,7 +416,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
             if (pitchTargetOffsetDeg < 0.0f) pitchTargetDeg = fminf(pitchTargetDeg, s.cal.refPitchDeg + pitchTargetOffsetDeg);
         }
         pitchError = pitchTargetDeg - ahrsState.pitchDeg;
-        pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
+        pitchCorrection = pitchAngleK * gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
                         - s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
     } else {
         // Pilotovane rezimy: uhel se nedrzi (nebojovat s trimem rychlosti
@@ -376,9 +431,45 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         if (ahrsState.pitchDeg > upper) pitchError = upper - ahrsState.pitchDeg;
         else if (ahrsState.pitchDeg < lower) pitchError = lower - ahrsState.pitchDeg;
         else pitchError = 0.0f;
-        pitchCorrection = gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
+        // Za mezi se tlumi i povel pilota, ktery vede dal ven (ne na zadech),
+        // jinak by plny knipl mez pretlacil az do ztraty rychlosti.
+        if (stabOn && pitchError != 0.0f && pitchAngleK > 0.3f) {
+            const float dev = (float)(pilotElevator - neutralPercent(s, AXIS_ELEVATOR));
+            const float up = s.reverse[AXIS_ELEVATOR] ? -dev : dev;
+            if (up * pitchError < 0.0f) {
+                const float keep = 1.0f - clampf(fabsf(pitchError) / PITCH_SOFT_DEG, 0.0f, 1.0f) * conf;
+                pilotElevator = clampPercent(lroundf(neutralPercent(s, AXIS_ELEVATOR) + dev * keep));
+            }
+        }
+        pitchCorrection = pitchAngleK * gainElev * (pitchError / GAIN_FULL_ANGLE_DEG) * 100.0f
                         - kPitch * s.kdAngle * (ahrsState.pitchRateDps / RATE_FULL_DEFLECTION_DPS) * 100.0f;
     }
+    if (launch > 0.0f) {
+        // Asistence startu: po hodu s motorem neklesnout pridi pod mirne
+        // stoupani (pilot ji kniplem prebije) a netlacit vyskovku dolu.
+        const float floorErr = s.cal.refPitchDeg + LAUNCH_FLOOR_DEG - ahrsState.pitchDeg;
+        if (floorErr > 0.0f && pitchTargetOffsetDeg >= 0.0f)
+            pitchCorrection += launch * kPitch * pitchAngleK
+                             * clampf(EMERGENCY_GAIN * (floorErr / GAIN_FULL_ANGLE_DEG) * 100.0f, 0.0f, LAUNCH_UP_MAX_PCT);
+        const float downMax = 100.0f + launch * (LAUNCH_DOWN_MAX_PCT - 100.0f);
+        if (pitchCorrection < -downMax) pitchCorrection = -downMax;
+    }
+    // Pretizeni: vybirani strmhlaveho letu nesmi ulomit kridlo. Slabne jen
+    // korekce stabilizace, povel pilota ne.
+    // Omezeni rychle ubere a pomalu se vraci, jinak by vyskovka kmitala.
+    {
+        static float loadK = 1.0f;
+        float k = (LOAD_HARD_G - ahrsState.loadG) / (LOAD_HARD_G - LOAD_SOFT_G);
+        if (ahrsState.loadG > 1.5f)
+            k = fminf(k, (PULL_RATE_HARD_DPS - ahrsState.pitchRateDps) / (PULL_RATE_HARD_DPS - PULL_RATE_SOFT_DPS));
+        // strmhlavy let = velka rychlost: zacit s mensi vychylkou
+        k = fminf(k, 1.0f - (1.0f - DIVE_PULL_MIN) * clampf((DIVE_SOFT_DEG - ahrsState.pitchDeg) / (DIVE_SOFT_DEG - DIVE_HARD_DEG), 0.0f, 1.0f));
+        k = clampf(k, 0.0f, 1.0f);
+        if (k < loadK) loadK = k;
+        else loadK = fminf(k, loadK + LOAD_RETURN_PER_S * dtS);
+        if (pitchCorrection > 0.0f) pitchCorrection *= loadK;
+    }
+    if (spinActive && pitchCorrection > 0.0f) pitchCorrection = 0.0f; // nejdriv zastavit rotaci smerovkou, netahat
     pitchCorrection = clampCorrection(pitchCorrection, maxCorrPct);
 
     // --- Smerovka ---
@@ -390,7 +481,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         yawRateForDamping = ahrsState.yawRateDps - yawRateLowPassDps;
     }
     float rudderRateCorrection = -kYaw * gainRud * (yawRateForDamping / GAIN_FULL_YAW_RATE_DPS) * 100.0f;
-    float rudderHdgCorrection = (hdgHold || trimRud) ? gainRud * (hdgErr / HDG_FULL_ERR_DEG) * 100.0f : 0.0f;
+    float rudderHdgCorrection = (hdgHold || trimRud) ? clampf(gainRud * (hdgErr / HDG_FULL_ERR_DEG) * 100.0f, -HDG_MAX_RUDDER_PCT, HDG_MAX_RUDDER_PCT) : 0.0f;
 
     // Model bez aileronu (viz settings.h hasAilerons) - cast roll korekce
     // (jen proporcionalni slozka, ne rate/D clen) se primicha do rudder
@@ -453,7 +544,7 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
         // po dosednuti zadne krouzeni - serva na stred
     } else if (altitudeLimitController.aggressiveActive()) {
         outRudder = clampPercent(altitudeLimitController.rudderOverridePercent());
-    } else if (failsafeController.active()) {
+    } else if (failsafeController.active() && !spinActive) {
         outRudder = clampPercent(failsafeController.rudderOverridePercent());
     }
 
@@ -555,4 +646,6 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     stabDebug.hdgHold = hdgHold;
     stabDebug.hdgErrDeg = hdgErr;
     stabDebug.rescueMotorOn = rescueMotorOn;
+    stabDebug.spinRecovery = spinActive;
+    stabDebug.launchFactor = launch;
 }

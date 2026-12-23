@@ -21,6 +21,25 @@
 #define THR_RISE_WINDOW_MS   500     // ... během tolika ms = rozlet
 #define STILL_RATE_DPS       5.0f    // klid na zemi
 #define STILL_ACC_G          0.05f
+// Nejistota polohy (od FW 1.8.0)
+#define UNC_PER_DEG          0.02f   // chyba měřítka gyra: tolik ° na 1° otočení ...
+#define UNC_ROT_MAX_DEG      30.0f   // ... nejvýš do této nejistoty
+#define UNC_SAT_PER_DEG      0.5f    // zahlcené gyro: polovina otočení je neznámá
+#define UNC_MAX_DEG          90.0f
+#define GYRO_SAT_DPS         1950.0f
+#define UNC_BOOST_LO_DEG     4.0f    // do této nejistoty slabá letová oprava ...
+#define UNC_BOOST_HI_DEG     20.0f   // ... od této rychlá
+#define KP_BOOST             1.5f    // rychlá oprava po akrobacii / ztrátě polohy (~0,7 s)
+#define KP_BOOST_PITCH       0.6f    // sklon pomaleji - kazí ho zrychlení vpřed
+#define MAX_CORR_BOOST_DPS   40.0f
+#define NOMINAL_SPEED_MS     13.0f   // typická rychlost modelu: odečtení odstředivého zrychlení při nejistotě
+#define BOOST_GATE_LO_G      0.10f   // po odečtení zatáčky širší hlídání velikosti (jen náklon)
+#define BOOST_GATE_HI_G      0.35f
+#define DISAGREE_DEG         25.0f   // trvalý rozpor (0,3 g vpřed dá jen 17°) ...
+#define DISAGREE_S           1.5f    // ... tak dlouho = poloha je ztracená
+#define CONF_FULL_DEG        30.0f   // důvěra 1 do této nejistoty, 0 od CONF_ZERO_DEG
+#define CONF_ZERO_DEG        60.0f
+#define LOAD_LPF_TAU_S       0.010f
 #define GROUND_STILL_MS      3000    // DISARM a klid tak dlouho = zase "na zemi"
 
 #define RAD2DEG 57.29577951308232f
@@ -43,6 +62,7 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     const float ax = _accLpf[0], ay = _accLpf[1], az = _accLpf[2];
     const float aN = sqrtf(ax * ax + ay * ay + az * az);
 
+    const bool firstSample = !_init;
     if (!_init) {
         const float r = atan2f(ay, az), p = atan2f(-ax, sqrtf(ay * ay + az * az));
         const float cr = cosf(r * 0.5f), sr = sinf(r * 0.5f), cp = cosf(p * 0.5f), sp = sinf(p * 0.5f);
@@ -54,6 +74,24 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     for (int i = 0; i < 3; i++) g[i] = in.gyroDps[i] - _biasDps[i];
     const float rate = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
     const float accDev = fabsf(aN - 1.0f);
+
+    // --- nejistota polohy ---
+    float uncAdd = 0.0f;
+    if (firstSample) _uncDeg = _uncPitchDeg = rate < STILL_RATE_DPS && accDev < STILL_ACC_G ? 0.0f : 30.0f; // zapnutí za pohybu
+    else if (nowMs - _lastValidMs > 20) { // výpadek senzoru: model se mezitím otáčel neznámo jak
+        const float gapS = (nowMs - _lastValidMs) / 1000.0f;
+        uncAdd += gapS * (20.0f + (rate > _lastRateDps ? rate : _lastRateDps));
+    }
+    _lastValidMs = nowMs;
+    _lastRateDps = rate;
+    if (fabsf(in.gyroDps[0]) > GYRO_SAT_DPS || fabsf(in.gyroDps[1]) > GYRO_SAT_DPS || fabsf(in.gyroDps[2]) > GYRO_SAT_DPS)
+        uncAdd += UNC_SAT_PER_DEG * rate * dtS;
+    else {
+        if (_uncDeg < UNC_ROT_MAX_DEG) _uncDeg += UNC_PER_DEG * rate * dtS;
+        if (_uncPitchDeg < UNC_ROT_MAX_DEG) _uncPitchDeg += UNC_PER_DEG * rate * dtS;
+    }
+    _uncDeg = fminf(_uncDeg + uncAdd, UNC_MAX_DEG);
+    _uncPitchDeg = fminf(_uncPitchDeg + uncAdd, UNC_MAX_DEG);
 
     // --- fáze: na zemi / za letu ---
     const bool still = rate < STILL_RATE_DPS && accDev < STILL_ACC_G;
@@ -84,6 +122,26 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     const float vy = 2.0f * (q[0] * q[1] + q[2] * q[3]);
     const float vz = q[0] * q[0] - q[1] * q[1] - q[2] * q[2] + q[3] * q[3];
     float ex = 0, ey = 0, ez = 0;
+    // Nejistá poloha: model s chybným náklonem sám zatáčí a v zatáčce ukazuje
+    // akcelerometr "vodorovně". Odstředivé zrychlení (0, r*V, -q*V) proto
+    // odečíst s typickou rychlostí letu - náklon pak vidět je.
+    const float boost = clamp01((_uncDeg - UNC_BOOST_LO_DEG) / (UNC_BOOST_HI_DEG - UNC_BOOST_LO_DEG));
+    const float boostP = clamp01((_uncPitchDeg - UNC_BOOST_LO_DEG) / (UNC_BOOST_HI_DEG - UNC_BOOST_LO_DEG));
+    float wRollB = 0.0f, wPitchB = 0.0f, exB = 0.0f, eyB = 0.0f, ezB = 0.0f;
+    if (_inFlight && (boost > 0.0f || boostP > 0.0f) && !dynHold && aN > 0.3f) {
+        const float vg = NOMINAL_SPEED_MS / 9.81f * DEG2RAD;
+        const float by = ay + g[2] * vg, bz = az - g[1] * vg;
+        const float bN = sqrtf(ax * ax + by * by + bz * bz);
+        if (bN > 0.3f) {
+            const float wb = clamp01((BOOST_GATE_HI_G - fabsf(bN - 1.0f)) / (BOOST_GATE_HI_G - BOOST_GATE_LO_G)) *
+                     clamp01((RATE_GATE_HI_DPS - rate) / (RATE_GATE_HI_DPS - RATE_GATE_LO_DPS));
+            wRollB = boost * wb;
+            wPitchB = boostP * wb;
+            eyB = (bz * vx - ax * vz) / bN;
+            exB = (by * vz - bz * vy) / bN;
+            ezB = (ax * vy - by * vx) / bN;
+        }
+    }
     if (w > 0.0f) {
         const float ux = ax / aN, uy = ay / aN, uz = az / aN;
         ex = uy * vz - uz * vy;   // e = a x v (Mahony): otáčí odhad k naměřené tíži
@@ -102,15 +160,25 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
         wTurn = clamp01((TURN_HI_DPS - psiDot) / (TURN_HI_DPS - TURN_LO_DPS));
     }
 
+    // trvalý velký rozpor s akcelerometrem v klidném letu = poloha je ztracená
+    if (w * wTurn > 0.5f && ex * ex + ey * ey + ez * ez > sinf(DISAGREE_DEG * DEG2RAD) * sinf(DISAGREE_DEG * DEG2RAD)) {
+        _disagreeS += dtS;
+        if (_disagreeS > DISAGREE_S) { _uncDeg = fmaxf(_uncDeg, 30.0f); _uncPitchDeg = fmaxf(_uncPitchDeg, 30.0f); }
+    } else _disagreeS = 0.0f;
+
     float cx, cy, cz; // oprava [rad/s]
     // rychlá oprava jen na zemi v klidu; model v ruce (nebo ustálený klouzavý let,
     // který vypadal jako země) dostane slabou letovou opravu
     if (_inFlight || !_still) {
-        const float m = MAX_CORR_FLIGHT_DPS * DEG2RAD;
-        cx = clampAbs(KP_FLIGHT_ROLL * w * wTurn * ex, m);
-        cy = clampAbs(KP_FLIGHT_PITCH * w * ey, m);
-        cz = clampAbs(KP_FLIGHT_ROLL * w * wTurn * ez, m);
+        const float m = (MAX_CORR_FLIGHT_DPS + fmaxf(boost, boostP) * (MAX_CORR_BOOST_DPS - MAX_CORR_FLIGHT_DPS)) * DEG2RAD;
+        cx = clampAbs(KP_FLIGHT_ROLL * w * wTurn * (1.0f - boost) * ex + KP_BOOST * wRollB * exB, m);
+        cy = clampAbs(KP_FLIGHT_PITCH * w * (1.0f - boostP) * ey + KP_BOOST_PITCH * wPitchB * eyB, m);
+        cz = clampAbs(KP_FLIGHT_ROLL * w * wTurn * (1.0f - boost) * ez + KP_BOOST * wRollB * ezB, m);
+        _uncDeg -= _uncDeg * (KP_FLIGHT_ROLL * w * wTurn * (1.0f - boost) + KP_BOOST * wRollB) * dtS;
+        _uncPitchDeg -= _uncPitchDeg * (KP_FLIGHT_PITCH * w * (1.0f - boostP) + KP_BOOST_PITCH * wPitchB) * dtS;
     } else {
+        _uncDeg -= _uncDeg * KP_GROUND * w * dtS;
+        _uncPitchDeg -= _uncPitchDeg * KP_GROUND * w * dtS;
         cx = KP_GROUND * w * ex; cy = KP_GROUND * w * ey; cz = KP_GROUND * w * ez;
         // nula gyra (jen náklon/sklon; svislou osu akcelerometr neurčí)
         _biasDps[0] = clampAbs(_biasDps[0] - KI_GROUND * ex * dtS * RAD2DEG, BIAS_MAX_DPS);
@@ -137,4 +205,10 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     _out.accelWeight = w;
     _out.inFlight = _inFlight;
     _out.dynHold = dynHold;
+    _loadLpf += (in.accelG[2] - _loadLpf) * dtS / (LOAD_LPF_TAU_S + dtS);
+    _out.uncertaintyDeg = fmaxf(_uncDeg, _uncPitchDeg);
+    _out.confidence = clamp01((CONF_ZERO_DEG - _out.uncertaintyDeg) / (CONF_ZERO_DEG - CONF_FULL_DEG));
+    _out.forwardAccG = -ax - sp;
+    _out.loadG = _loadLpf;
+    _out.still = _still;
 }

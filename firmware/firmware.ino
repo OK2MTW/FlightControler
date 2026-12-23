@@ -27,6 +27,7 @@
 #include "baro.h"
 #include "ahrs.h"
 #include "stabilizer.h"
+#include "flight_phase.h"
 #include "failsafe.h"
 #include "landing.h"
 #include "altitude_limit.h"
@@ -165,7 +166,8 @@ static void rtTaskFunc(void *) {
 
     Serial.println("[rt] start");
     i2cBusInit();
-    bool imuOk = mpu6050.begin();  // nastaví i I2C bypass pro HMC5883L
+    bool imuOk = mpu6050.begin(); // dál živý stav senzoru (výpadek > IMU_LOST_MS = false)
+     // nastaví i I2C bypass pro HMC5883L
     Serial.printf("[rt] mpu6050 begin: %d\n", imuOk);
     bool magOk = hmc5883l.begin();
     Serial.printf("[rt] hmc5883l begin: %d\n", magOk);
@@ -308,7 +310,15 @@ static void rtTaskFunc(void *) {
         }
 
         // 3) MPU-6050 - jedno čtení, sdílené pro AHRS (kalibrované) i cal. wizard (surové)
-        ImuSample rawSample = mpu6050.read();
+        ImuSample rawSample = mpu6050.read(nowMs);
+        {
+            // krátký výpadek I2C stabilizaci nevypíná, delší ano (řídí pilot)
+            static uint32_t lastImuMs = 0;
+            if (rawSample.valid) lastImuMs = nowMs;
+            const bool ok = rawSample.valid || (imuOk && nowMs - lastImuMs < IMU_LOST_MS);
+            if (ok != imuOk) Serial.printf("[rt] IMU %s\n", ok ? "obnovena" : "VYPADEK - ridi pilot");
+            imuOk = ok;
+        }
         ImuSample calibratedSample = rawSample;
         applyAccelCalibration(calibratedSample, g_settings);
         applyGyroBias(calibratedSample, g_settings);
@@ -509,6 +519,7 @@ static void rtTaskFunc(void *) {
         {
             ArmInputs ai;
             ai.linkOk = linkOk;
+            ai.imuOk = imuOk;
             ai.switchHigh = haveChannels && crsfToPercent(chIn[g_settings.map.chArm - 1]) > 50;
             ai.throttlePercent = haveChannels ? crsfToPercent(chIn[g_settings.map.throttle - 1]) : -100;
             ai.calibrationBusy = selfcheckSequence.active() || accelCalWizard.active() ||
@@ -595,7 +606,15 @@ static void rtTaskFunc(void *) {
 
             // 8) hlavní mixer
             uint16_t chOut[CRSF_NUM_CHANNELS];
-            const bool imuValid = imuOk && rawSample.valid;
+            const bool imuValid = imuOk;
+            {
+                FlightPhaseInputs fp;
+                fp.armed = armingController.armed();
+                fp.enginePct = linkOk ? stickPercentToEnginePercent(throttlePercent) : 0.0f;
+                fp.baroOk = altitudeTracker.valid();
+                fp.altitudeM = altitudeTracker.altitudeM();
+                flightPhase.update(nowMs, fp, ahrs.state());
+            }
             stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid,
                               armingController.armed(), sysState, flightMode);
 
@@ -626,7 +645,7 @@ static void rtTaskFunc(void *) {
             {
                 LandingInputs li;
                 li.linkOk = linkOk;
-                li.imuOk = imuValid;
+                li.imuOk = imuValid && rawSample.valid;
                 li.accelG = calibratedSample.accelG;
                 li.rollRateDps = ahrs.state().rollRateDps;
                 li.pitchRateDps = ahrs.state().pitchRateDps;
@@ -705,7 +724,7 @@ static void rtTaskFunc(void *) {
             diagLastPrintMs = nowMs;
             char matekTxt[32];
             matekIdentText(matekTxt, sizeof(matekTxt));
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s roll=%.1f pitch=%.1f aw=%.2f fl=%d hold=%d\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s roll=%.1f pitch=%.1f aw=%.2f fl=%d hold=%d unc=%.0f air=%d lch=%.1f\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -724,7 +743,8 @@ static void rtTaskFunc(void *) {
                           stabDebug.trimAppliedPct[AXIS_AILERON_L], stabDebug.trimAppliedPct[AXIS_AILERON_R],
                           stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER], matekTxt,
                           ahrs.state().rollDeg, ahrs.state().pitchDeg, ahrs.state().accelWeight,
-                          (int)ahrs.state().inFlight, (int)ahrs.state().dynHold);
+                          (int)ahrs.state().inFlight, (int)ahrs.state().dynHold,
+                          ahrs.state().uncertaintyDeg, (int)flightPhase.airborne(), flightPhase.launchFactor());
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }
