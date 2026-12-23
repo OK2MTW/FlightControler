@@ -39,6 +39,13 @@ Všechno dělejte **bez vrtule**.
 - [ ] Rychlá kontrola směru korekce (naklonit model).
 - [ ] Přepínač **Nevypínat WiFi** vypnutý.
 - [ ] První vzlet v režimu *Vypnuto*, stabilizaci zapínat až ve výšce.
+- [ ] Před ARM nechat model aspoň 10 s v klidu – modul si dolaďuje
+      nulu gyra (od FW 1.7.0).
+
+**FW starší než 1.7.0 nepoužívat pro start se stabilizací:** při hodu
+a rozletu bral zrychlení vpřed jako zvednutou příď a tlačil výškovku
+dolů. Od 1.7.0 se při zrychlení a v zatáčce řídí gyrem (Netestováno
+v letu).
 
 ## Co sledovat v prvních letech
 
