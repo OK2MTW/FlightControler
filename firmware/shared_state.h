@@ -31,6 +31,11 @@ struct TelemetrySnapshot {
     float matekBattVoltage = 0, matekBattCurrent = 0;
     uint32_t matekBattCapacityMah = 0;
     uint8_t matekBattRemainingPct = 0;
+    // převodník na výstupu (matek_ident.h): druh, verze vlastního FW, FCBL, číslo modulu
+    uint8_t matekKind = 0;
+    uint8_t matekVer[3] = {0, 0, 0};
+    uint8_t matekBl = 0;
+    uint16_t matekId = 0;
     bool imuOk = false, baroOk = false, magOk = false, i2cHealthy = true;
     bool crsfLinkOk = false;
     uint32_t crsfFrameIntervalMs = 0;

@@ -221,6 +221,7 @@ export function getTelemetry(scenario, frozen) {
     headingDeg: Math.round(heading), headingValid: !sens && magValid,
     altitudeM: r1(alt - st.altOffset), climbRateMs: r1(altlim ? 0.4 : sin(9, 0.8)),
     battVoltage: Math.round((11.84 + sin(20, 0.05)) * 100) / 100, battActive: st.settings.batt_adc_enabled,
+    matekKind: 2, matekFw: '0.0.0', matekBl: 0, matekId: 0,   // původní Matek (FC IO je zatím jen lokální)
     matekBattValid: !uncal, matekBattVoltage: 11.8, matekBattCurrent: st.settings.matek_curr ? 3.2 : 0,
     matekBattCapacityMah: st.settings.matek_curr ? 420 : 0, matekBattRemainingPct: st.settings.matek_curr && st.settings.batt_capacity > 0 ? Math.max(0, 100 - Math.floor(42000 / st.settings.batt_capacity)) : 0,
     wifiKeepOn: st.wifiKeepOn,

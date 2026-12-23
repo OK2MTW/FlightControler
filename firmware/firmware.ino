@@ -43,6 +43,7 @@
 #include "pwm_servo.h"
 #include "battery.h"
 #include "matek_bridge.h"
+#include "matek_ident.h"
 
 static HardwareSerial &SerialRx = Serial0;   // vstup od přijímače, GPIO20/21 (CRSF nebo SBUS)
 static HardwareSerial SerialPwm(1);          // UART_PWM, GPIO2/3 (UART1), vždy CRSF
@@ -379,6 +380,7 @@ static void rtTaskFunc(void *) {
                         // a nemusí spojení považovat za platné (skutečný ELRS
                         // přijímač mu LINK_STATISTICS posílá vždy).
                         if (elrsParser.type() == CRSF_FRAMETYPE_LINK_STATISTICS) diagRxLinkStats++;
+                        if (elrsParser.type() == CRSF_FRAMETYPE_COMMAND) matekIdentNoteRadioCommand(nowMs);
                         uint8_t fwd[CRSF_MAX_FRAME_LEN];
                         uint8_t fwdLen = crsfBuildFrame(fwd, CRSF_ADDR_FLIGHT_CONTROLLER, elrsParser.type(),
                                                         elrsParser.payload(), elrsParser.payloadLen());
@@ -404,6 +406,9 @@ static void rtTaskFunc(void *) {
             if (matekTelemetryParser.processByte(b)) {
                 diagMatekRxFrames++;
                 diagMatekLastType = matekTelemetryParser.type();
+                // rozpoznání převodníku (matek_ident.h); odpověď na vlastní PING ESP do vysílače neposílat
+                const bool pingReply = matekIdentOnFrame(matekTelemetryParser.type(), matekTelemetryParser.payload(),
+                                                         matekTelemetryParser.payloadLen(), nowMs);
                 const uint8_t *fwdPayload = matekTelemetryParser.payload();
                 uint8_t fwdLen = matekTelemetryParser.payloadLen();
                 uint8_t battBuf[64]; // CRSF rámec má nejvýš 64 B
@@ -413,7 +418,7 @@ static void rtTaskFunc(void *) {
                     fwdPayload = battBuf;
                     parseMatekBattery(fwdPayload, fwdLen, nowMs);
                 }
-                if (activeProtocol == RX_CRSF && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
+                if (activeProtocol == RX_CRSF && !pingReply && matekTelemetryParser.type() != CRSF_FRAMETYPE_RC_CHANNELS) {
                     // typ od Matek má přednost před vlastním rámcem stejného typu (telemetry.h)
                     telemetryForward(SerialRx, matekTelemetryParser.type(), fwdPayload, fwdLen, nowMs);
                 }
@@ -658,6 +663,9 @@ static void rtTaskFunc(void *) {
                             SerialPwm.write(frame, frameLen);
                             diagMatekTxFrames++;
                         }
+                        // občasný PING pro rozpoznání převodníku (matek_ident.h)
+                        frameLen = matekIdentPoll(nowMs, frame, sizeof(frame));
+                        if (frameLen > 0) SerialPwm.write(frame, frameLen);
                     }
                 } else { // OUTPUT_DIRECT_PWM
                     pwmServoWrite(AXIS_AILERON_L, crsfToPercent(chOut[g_settings.map.aileronL - 1]));
@@ -685,7 +693,9 @@ static void rtTaskFunc(void *) {
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
         if (Serial && !bridge && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f\n",
+            char matekTxt[32];
+            matekIdentText(matekTxt, sizeof(matekTxt));
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -702,7 +712,7 @@ static void rtTaskFunc(void *) {
                           (int)armingController.armed(), (unsigned)armingController.block(),
                           altitudeTracker.altitudeM(), (unsigned)autoTrim.phase(), (unsigned)autoTrim.lastResult(),
                           stabDebug.trimAppliedPct[AXIS_AILERON_L], stabDebug.trimAppliedPct[AXIS_AILERON_R],
-                          stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER]);
+                          stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER], matekTxt);
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }
@@ -754,6 +764,13 @@ static void rtTaskFunc(void *) {
         snap.matekBattCurrent = matekBatt.currentA;
         snap.matekBattCapacityMah = matekBatt.capacityMah;
         snap.matekBattRemainingPct = matekBatt.remainingPct;
+        {
+            const MatekIdent &mi = matekIdent();
+            snap.matekKind = g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? (uint8_t)mi.kind : 0;
+            for (int i = 0; i < 3; i++) snap.matekVer[i] = mi.ver[i];
+            snap.matekBl = mi.bl;
+            snap.matekId = mi.id;
+        }
         snap.imuOk = imuOk;
         snap.baroOk = baroOk;
         snap.magOk = hmc5883l.ok(); // false i po opakovaném selhání čtení za běhu

@@ -10,8 +10,9 @@ hodnoty jsou ukázkové.
 ## Stav
 
 Živý přehled: spojení s přijímačem, senzory, baterie (vlastní měření
-a z Mateku), režim, stav (normální, bez signálu, failsafe, výškový
-strop), výška a **Motor** (`ARM` / `DISARM` / `NO SC`, pod tím proč
+a z Mateku), **Převodník** (původní Matek, nebo vlastní FW s verzí
+a číslem modulu, např. [CRSF-PWM Stabilizer](https://github.com/OK2MTW/CRSF-PWM-Stabilizer)),
+režim, stav (normální, bez signálu, failsafe, výškový strop), výška a **Motor** (`ARM` / `DISARM` / `NO SC`, pod tím proč
 nejde ARM). Přepínač **Nevypínat WiFi** se hodí pro test
 motoru na zemi (WiFi se jinak vypne při plynu nad 15 %). Před letem ho
 vypněte.

@@ -670,6 +670,30 @@ v `/api/version`, stejně se jmenuje balíček. Aplikace porovnává verze
 starší než každou `X.Y.Z`. Vedle verze ukazuje datum kompilace, které
 rozliší buildy se stejným číslem.
 
+### Rozpoznání převodníku (od FW 1.6.0)
+
+Ve výstupním režimu přes Matek posílá modul převodníku každou sekundu
+(po rozpoznání každých 10 s) PING `0x32 / 0xA5 / 0x10`, stejný jako
+`fcfw.lua` ([matek_ident.h](../firmware/matek_ident.h)). Vlastní FW se
+zavaděčem FCBL odpoví verzí, verzí zavaděče, typem zařízení a číslem
+modulu; původní FW Mateku mlčí, ale posílá telemetrii. Výsledek je ve
+web UI (Live stav → Převodník), v `/api/telemetry` (`matekKind`,
+`matekFw`, `matekBl`, `matekId`) a v `[diag]` (`matek=`):
+
+| `matekKind` | Web UI | `[diag]` |
+|---|---|---|
+| 0 | — (nic neposílá 3 s, nebo výstup přímé PWM) | `none` |
+| 1 | zjišťuji… | `?` |
+| 2 | Matek (původní FW) – 3 PINGy bez odpovědi | `orig` |
+| 3 | FC IO 0.4.0 · č. 1 | `fcio0.4.0/bl2/id1` |
+| 4 | Stabilizátor 1.1.0 · č. 3 | `stab1.1.0/bl2/id3` |
+| 5 | vlastní FW (bez typu zařízení, starší) | `own…` |
+| 6 | zavaděč FCBL (nahrání FW nedoběhlo) | `bl2` |
+
+Odpověď na vlastní PING se do vysílače nepřeposílá. Po příkazu 0x32
+z vysílače (např. `fcfw.lua`) modul 2 s nepinguje a odpovědi převodníku
+předává.
+
 ### FW Mateku přes USB modulu (od FW 1.5.0)
 
 Pro Matek s vlastním FW a zavaděčem [FCBL](https://github.com/OK2MTW/FCBL)

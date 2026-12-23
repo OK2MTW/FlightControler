@@ -151,6 +151,7 @@
       <div class="stat"><div class="l">Baro</div><div class="v" id="st-baro">-</div></div>
       <div class="stat"><div class="l">Baterie</div><div class="v" id="st-batt">-</div></div>
       <div class="stat"><div class="l">Baterie (Matek)</div><div class="v" id="st-mbatt">-</div></div>
+      <div class="stat"><div class="l">Převodník</div><div class="v" id="st-matek">-</div></div>
       <div class="stat"><div class="l">Režim</div><div class="v" id="st-mode">-</div></div>
       <div class="stat"><div class="l">Stav</div><div class="v" id="st-sys">-</div></div>
       <div class="stat"><div class="l">Výška</div><div class="v" id="st-alt">-</div></div>
@@ -955,6 +956,9 @@ function pollStatus(){
     $('#st-imu').innerHTML=t.imuOk?'<span class="badge ok">OK</span>':'<span class="badge bad">Chyba</span>';
     $('#st-baro').innerHTML=t.baroOk?'<span class="badge ok">OK</span>':'<span class="badge bad">Chyba</span>';
     $('#st-batt').textContent=t.battActive?(t.battVoltage.toFixed(2)+' V'):'Vypnuto';
+    {const k=t.matekKind|0,v=t.matekFw||'',n=t.matekId?' · č. '+t.matekId:'';
+     $('#st-matek').textContent=k===0?'—':k===1?'zjišťuji…':k===2?'Matek (původní FW)':
+       k===3?'FC IO '+v+n:k===4?'Stabilizátor '+v+n:k===6?'zavaděč FCBL v'+t.matekBl:'vlastní FW '+v+n;}
     $('#st-mbatt').textContent=!t.matekBattValid?'—':
       (t.matekBattVoltage.toFixed(1)+' V'+(t.matekBattCurrent>0?' / '+t.matekBattCurrent.toFixed(1)+' A':'')+
        (t.matekBattCapacityMah>0?' / '+t.matekBattCapacityMah+' mAh':'')+

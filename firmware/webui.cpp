@@ -282,6 +282,16 @@ static esp_err_t handleGetTelemetry(httpd_req_t *req) {
     doc["matekBattCurrent"] = t.matekBattCurrent;
     doc["matekBattCapacityMah"] = t.matekBattCapacityMah;
     doc["matekBattRemainingPct"] = t.matekBattRemainingPct;
+    // převodník (matek_ident.h): 0 nepřipojen, 1 rozpoznává se, 2 původní Matek,
+    // 3 FC IO, 4 CRSF-PWM Stabilizer, 5 vlastní FW jiný, 6 zavaděč FCBL
+    doc["matekKind"] = t.matekKind;
+    {
+        char v[12];
+        snprintf(v, sizeof(v), "%u.%u.%u", t.matekVer[0], t.matekVer[1], t.matekVer[2]);
+        doc["matekFw"] = v;
+    }
+    doc["matekBl"] = t.matekBl;
+    doc["matekId"] = t.matekId;
     doc["wifiKeepOn"] = sharedGetWifiKeepOn();
     doc["imuOk"] = t.imuOk;
     doc["baroOk"] = t.baroOk;
