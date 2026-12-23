@@ -59,7 +59,8 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     const bool still = rate < STILL_RATE_DPS && accDev < STILL_ACC_G;
     if (!still) _still = false;
     else if (!_still) { _still = true; _stillSinceMs = nowMs; }
-    if (in.armed) _inFlight = true;
+    // ARM nebo ráz / hod (i větroň bez motoru a bez ARM)
+    if (in.armed || accDev > DYN_ACC_G) _inFlight = true;
     else if (_inFlight && _still && nowMs - _stillSinceMs >= GROUND_STILL_MS) _inFlight = false;
 
     // --- pauza akcelerometru: ráz / hod, prudké přidání plynu ---
@@ -102,17 +103,18 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     }
 
     float cx, cy, cz; // oprava [rad/s]
-    if (_inFlight) {
+    // rychlá oprava jen na zemi v klidu; model v ruce (nebo ustálený klouzavý let,
+    // který vypadal jako země) dostane slabou letovou opravu
+    if (_inFlight || !_still) {
         const float m = MAX_CORR_FLIGHT_DPS * DEG2RAD;
         cx = clampAbs(KP_FLIGHT_ROLL * w * wTurn * ex, m);
         cy = clampAbs(KP_FLIGHT_PITCH * w * ey, m);
         cz = clampAbs(KP_FLIGHT_ROLL * w * wTurn * ez, m);
     } else {
         cx = KP_GROUND * w * ex; cy = KP_GROUND * w * ey; cz = KP_GROUND * w * ez;
-        if (_still) { // nula gyra (jen náklon/sklon; svislou osu akcelerometr neurčí)
-            _biasDps[0] = clampAbs(_biasDps[0] - KI_GROUND * ex * dtS * RAD2DEG, BIAS_MAX_DPS);
-            _biasDps[1] = clampAbs(_biasDps[1] - KI_GROUND * ey * dtS * RAD2DEG, BIAS_MAX_DPS);
-        }
+        // nula gyra (jen náklon/sklon; svislou osu akcelerometr neurčí)
+        _biasDps[0] = clampAbs(_biasDps[0] - KI_GROUND * ex * dtS * RAD2DEG, BIAS_MAX_DPS);
+        _biasDps[1] = clampAbs(_biasDps[1] - KI_GROUND * ey * dtS * RAD2DEG, BIAS_MAX_DPS);
     }
 
     // integrace kvaternionu: q' = 0,5 q (x) (0, w)

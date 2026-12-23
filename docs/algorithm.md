@@ -29,8 +29,15 @@ magnetometru a GPS.
   - za letu oprava nejvýš 2 °/s, sklon slaběji (P 0,10) než náklon
     (P 0,30): zrychlení vpřed/vzad kazí jen sklon;
   - na zemi (před prvním ARM, nebo DISARM a 3 s klid) rychlá oprava
-    (P 2,0, ~0,5 s) a dolaďování nuly gyra (I člen); za letu se nula
-    nemění. DISARM ve vzduchu (větroň) letové zesílení nechává.
+    (P 2,0, ~0,5 s) a dolaďování nuly gyra (I člen), od FW 1.7.1 jen
+    v klidu; model v ruce mimo klid dostane letovou opravu. Za letu se
+    nula nemění. DISARM ve vzduchu (větroň) letové zesílení nechává.
+  - letová fáze začne ARM nebo rázem / hodem (od FW 1.7.1, větroň
+    hozený bez motoru a bez ARM). Bez toho by ustálený klouzavý let
+    vypadal po 3 s jako „na zemi“ a v zatáčce by filtr věřil
+    akcelerometru silně (simulace: chyba 8° → 0,4°).
+  - Stejná logika je od FW 1.2.0 v sesterském projektu CRSF-PWM
+    Stabilizer (celočíselně, `firmware/attitude.c`).
 - **Proč** (let 2026-12-23): starý komplementární filtr (0,98 při
   500 Hz, časová konstanta 0,1 s) při hodu ukázal sklon +50 až +70°
   (setrvačnost při zrychlení vpřed vypadá jako tíže dozadu) a
@@ -38,9 +45,10 @@ magnetometru a GPS.
 - **Simulace** [tools/ahrs-sim](../tools/ahrs-sim/sim.cpp)
   (`powershell -ExecutionPolicy Bypass -File .\tools\ahrs-sim\run.ps1`):
   hod z ruky, zatáčka 30°, zrychlení 0,3 g a brzdění, pád po ocase,
-  přemet, větroň po DISARM, 5 min smíšeného letu. Max. chyba
-  (starý → nový): hod 68° → 0,3°, zatáčka 31° → 1,1°, zrychlení
-  27° → 4°, pád po ocase 50° → 3,4°, 5 min 26° → 2,5°. Při 3× větší
+  přemet, větroň po DISARM, větroň hozený bez ARM, 5 min smíšeného
+  letu. Max. chyba (starý → nový): hod 68° → 0,3°, zatáčka 31° → 1,1°,
+  zrychlení 27° → 4°, pád po ocase 50° → 3,4°, hozený větroň 60° →
+  0,4°, 5 min 26° → 2,5°. Při 3× větší
   zbytkové nule gyra (0,9 °/s) do ~10° (pád po ocase).
 - Kompas se ani tady nepoužívá (pravidlo projektu). Rychlost (GPS,
   odloženo) by dovolila odečíst zrychlení přímo; bez ní se akcelerometr

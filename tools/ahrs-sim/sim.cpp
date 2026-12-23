@@ -74,6 +74,15 @@ static void scGlide(float t, Truth &s) {
     s.roll = 20 * sinf(t * 0.3f);
 }
 
+// 6b) větroň hozený z ruky bez motoru a bez ARM, pak zatáčka 25°
+static void scGliderThrow(float t, Truth &s) {
+    s.armed = false; s.thr = -100; s.roll = 0; s.yaw = 0;
+    if (t < 1) { s.V = 0; s.pitch = 0; return; }
+    s.V = t < 1.25f ? ramp(t, 1, 1.25f, 0, 12) : ramp(t, 1.25f, 4, 12, 10);
+    s.pitch = t < 1.25f ? ramp(t, 1, 1.25f, 0, 10) : ramp(t, 1.25f, 3, 10, -4);
+    if (t > 8) s.roll = t < 9 ? ramp(t, 8, 9, 0, 25) : (t < 20 ? 25 : ramp(t, 20, 21, 25, 0));
+}
+
 // 7) dlouhý let 5 min: rovně, zatáčky 25°, stoupání s plynem, klesání bez plynu
 static void scLong(float t, Truth &s) {
     s.armed = true; s.yaw = 0;
@@ -161,7 +170,7 @@ int main(int argc, char **argv) {
     printf("zbytkova nula gyra x%.1f, vibrace x%.1f\n", g_biasMul, g_vibMul);
     struct { const char *name; Scenario sc; float T; } list[] = {
         {"hod-z-ruky", scLaunch, 20}, {"zatacka-30", scTurn, 35}, {"zrychleni-brzdeni", scAccel, 20},
-        {"pad-po-ocase", scTailSlide, 18}, {"premet", scLoop, 15}, {"vetron-disarm", scGlide, 90},
+        {"pad-po-ocase", scTailSlide, 18}, {"premet", scLoop, 15}, {"vetron-disarm", scGlide, 90}, {"vetron-hod", scGliderThrow, 30},
         {"dlouhy-let-5min", scLong, 300},
     };
     printf("%-20s | %22s | %22s\n", "manevr", "stary: roll/pitch max", "novy: roll/pitch max");
