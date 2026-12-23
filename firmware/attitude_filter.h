@@ -55,17 +55,22 @@ struct AttitudeOutputs {
     float forwardAccG;       // zrychlení vpřed bez složky tíže [g] (rozpoznání hodu)
     float loadG;             // přetížení v ose Z [g], vodorovně 1
     bool still;              // klid (jako na zemi)
+    float sinRoll, cosRoll, cosPitch; // aby je regulace nemusela znovu počítat
 };
 
 class AttitudeFilter {
 public:
     void reset();
-    void update(const AttitudeInputs &in, float dtS, uint32_t nowMs);
+    // full = i pomalá část (důvěra v akcelerometr, oprava, výstupní úhly);
+    // jinak jen integrace gyra. ESP32-C3 nemá FPU, proto pomalá část běží
+    // každý druhý RT cyklus (250 Hz) a ve zbylých regulace (firmware.ino).
+    void update(const AttitudeInputs &in, float dtS, uint32_t nowMs, bool full = true);
     const AttitudeOutputs &out() const { return _out; }
     const float *gyroBiasDps() const { return _biasDps; } // dolaďovaná nula (na zemi)
     void resetBias() { _biasDps[0] = _biasDps[1] = _biasDps[2] = 0.0f; }
 
 private:
+    void integrate(const AttitudeInputs &in, float dtS);
     float _q[4] = {1, 0, 0, 0};
     float _accLpf[3] = {0, 0, 1};
     float _biasDps[3] = {0, 0, 0};
@@ -77,11 +82,13 @@ private:
     bool _still = false;
     bool _inFlight = false;
     bool _init = false;
+    float _slowDtS = 0.0f;          // čas od poslední pomalé části
+    float _corr[3] = {0, 0, 0};     // oprava [rad/s], platí do další pomalé části
     float _uncDeg = 0.0f;           // nejistota náklonu
     float _uncPitchDeg = 0.0f;      // nejistota sklonu (srovnává se pomaleji)
     float _loadLpf = 1.0f;
     uint32_t _lastValidMs = 0;
     float _lastRateDps = 0.0f;
     float _disagreeS = 0.0f;        // jak dlouho akcelerometr trvale nesouhlasí
-    AttitudeOutputs _out = {0, 0, 0, false, false, 0, 1, 0, 1, false};
+    AttitudeOutputs _out = {0, 0, 0, false, false, 0, 1, 0, 1, false, 0, 1, 1};
 };

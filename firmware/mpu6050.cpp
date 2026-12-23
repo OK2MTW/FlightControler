@@ -66,19 +66,18 @@ ImuSample Mpu6050::read(uint32_t nowMs) {
     ImuSample s = {{0, 0, 0}, {0, 0, 0}, false};
     if (_badCount >= BAD_LIMIT) { noteBad(nowMs); return s; }
 
-    // Dva oddělené 6B burst-ready (accel, gyro) - registr teploty (0x41-0x42)
-    // se vynechává dle zadání, aby se ušetřil I2C čas.
-    uint8_t raw[12];
-    bool ok = i2cReadRegs(MPU6050_ADDR, REG_ACCEL_XOUT_H, raw, 6) &&
-              i2cReadRegs(MPU6050_ADDR, REG_GYRO_XOUT_H, raw + 6, 6);
+    // Jeden burst 14 B (accel, teplota, gyro): po sběrnici stejně dlouhý jako
+    // dva po 6 B, ale s polovinou režie a z jednoho okamžiku (změřeno).
+    uint8_t raw[14];
+    const bool ok = i2cReadRegs(MPU6050_ADDR, REG_ACCEL_XOUT_H, raw, 14);
     bool allZero = true;
-    for (int i = 0; i < 12; i++) if (raw[i]) allZero = false;
+    for (int i = 0; i < 14; i++) if (raw[i]) allZero = false;
     if (!ok || allZero) { noteBad(nowMs); return s; }
     _badCount = 0;
 
     for (int i = 0; i < 3; i++) {
         s.accelG[i] = (int16_t)((raw[2 * i] << 8) | raw[2 * i + 1]) / ACCEL_LSB_PER_G;
-        s.gyroDps[i] = (int16_t)((raw[6 + 2 * i] << 8) | raw[7 + 2 * i]) / GYRO_LSB_PER_DPS;
+        s.gyroDps[i] = (int16_t)((raw[8 + 2 * i] << 8) | raw[9 + 2 * i]) / GYRO_LSB_PER_DPS;
     }
     s.valid = true;
     return s;

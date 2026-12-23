@@ -73,12 +73,30 @@ magnetometru a GPS.
   mít význam leda pro budoucí failsafe funkce (držení kurzu), ne pro
   běžnou stabilizaci.
 
+### Časování (od FW 1.8.1, změřeno na HW 2026-12-23)
+
+ESP32-C3 nemá FPU, výpočty s float jsou drahé. FW 1.8.0 potřeboval se
+signálem z vysílače v průměru 2,12 ms na cyklus 2 ms (smyčka běžela jen
+468× za s). Od 1.8.1:
+
+- gyro se čte a integruje každý cyklus (500 Hz);
+- pomalá část filtru (důvěra v akcelerometr, oprava, úhly) a regulace
+  s výstupem na serva se střídají, každá 250 Hz;
+- úhly pro regulaci se nepočítají znovu přes sin/cos, senzor se čte
+  jedním burstem 14 B.
+
+Výsledek: průměr 1,49 ms (s měřením úseků), plných 500 Hz. Asi 2 % cyklů
+(čtení kompasu a barometru) trvá nad 2 ms, s vypnutou WiFi nejvýš
+2,6 ms; další cyklus to dožene. S WiFi jednou naměřeno 9,3 ms. V `[diag]` je
+`loop=průměr/max`, `n` cyklů za s, `over` = cyklů nad 2 ms, `ahrs`
+a `stab` = doba filtru a regulace (průměr na cyklus / max).
+
 ## I2C sběrnice ke GY-86 - neblokující čtení a auto-recovery
 
 Všechny tři čipy GY-86 sdílí jednu I2C sběrnici (400kHz), blízko
 motoru náchylnou na EMI. Návrh:
 
-- **MPU-6050** (0x68): 12 bajtů (accel+gyro, bez teploty) přímým
+- **MPU-6050** (0x68): 14 bajtů (accel, teplota, gyro) jedním
   burst-readem každý cyklus (500 Hz) - nejrychlejší, nejkritičtější.
 - **HMC5883L** (0x1E): dostupný jen přes bypass mód MPU-6050
   (`INT_PIN_CFG.BYPASS_EN=1` při inicializaci). Čte se jednou za

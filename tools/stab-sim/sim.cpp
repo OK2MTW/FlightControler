@@ -83,19 +83,19 @@ static void run(const char*name, double T, double tick, const Plane &p0, Sc sc) 
             else p.step(out[0]/100,out[1]/100,out[2]/100,(out[3]+100)/200,0.001,false,in.spin,in.rollMom); }
         ImuSample ai; double vib=(out[3]>-95)?0.08:0;
         for(int i=0;i<3;i++){ ai.gyroDps[i]=clampd(p.w[i]*R2D*g_scale+0.1+0.15*n(rng),-g_sat,g_sat); ai.accelG[i]=clampd(-p.f[i]+0.02*n(rng)+vib*sin(t*230+i),-g_acc,g_acc);} // FW konvence: tíže +Z
-        ai.valid=in.imu; flt.update(ai,0.002f,in.armed,in.thr,ms); if(in.imu)lastImu=ms; bool imuOk=in.imu||ms-lastImu<100; st=flt.state();
-        { FlightPhaseInputs fp; fp.armed=in.armed; fp.enginePct=(in.thr+100)/2; fp.baroOk=true; fp.altitudeM=p.h-p0.h+0.3*n(rng)*0; if(p0.h>5)fp.altitudeM=p.h; flightPhase.update(ms,fp,st); }
+        ai.valid=in.imu; flt.update(ai,0.002f,in.armed,in.thr,ms,!(k&1)); if(in.imu)lastImu=ms; bool imuOk=in.imu||ms-lastImu<100; st=flt.state();
+        static uint16_t co[16]; if(k&1||k==0){ { FlightPhaseInputs fp; fp.armed=in.armed; fp.enginePct=(in.thr+100)/2; fp.baroOk=true; fp.altitudeM=p.h-p0.h+0.3*n(rng)*0; if(p0.h>5)fp.altitudeM=p.h; flightPhase.update(ms,fp,st); }
         if(g_truth){st.rollDeg=p.roll();st.pitchDeg=p.pitch();}
-        uint16_t ch[16],co[16]; for(int i=0;i<16;i++)ch[i]=992;
+        uint16_t ch[16]; for(int i=0;i<16;i++)ch[i]=992;
         int m=in.mode; ch[s.map.throttle-1]=percentToCrsf((int16_t)in.thr); ch[s.map.aileronL-1]=ch[s.map.aileronR-1]=percentToCrsf((int16_t)in.ail);
         ch[s.map.elevator-1]=percentToCrsf((int16_t)in.ele); ch[s.map.rudder-1]=percentToCrsf((int16_t)in.rud);
         ch[s.map.chMode-1]=percentToCrsf(m==OFF?-100:m==LVL?100:0); ch[s.map.chEmergency-1]=percentToCrsf(m==RESC?100:-100);
-        SystemState ss; uint8_t fm; stabilizerCompute(ms,0.002f,ch,co,s,st,m!=NOLINK,imuOk,in.armed,ss,fm);
+        SystemState ss; uint8_t fm; stabilizerCompute(ms,0.004f,ch,co,s,st,m!=NOLINK,imuOk,in.armed,ss,fm); }
         double cmd[4]={(double)crsfToPercent(co[s.map.aileronL-1]),(double)crsfToPercent(co[s.map.elevator-1]),(double)crsfToPercent(co[s.map.rudder-1]),(double)crsfToPercent(co[s.map.throttle-1])};
         for(int i=0;i<4;i++) out[i]+=clampd(cmd[i]-out[i],-0.9,0.9); // servo ~0,22 s mezi krajními polohami
         double d[3],e[3];p.down(d); { double r=st.rollDeg*D2R,pt=st.pitchDeg*D2R; e[0]=-sin(pt);e[1]=sin(r)*cos(pt);e[2]=cos(r)*cos(pt);} double er=acos(clampd(d[0]*e[0]+d[1]*e[1]+d[2]*e[2],-1,1))*R2D;
         if(er>maxE)maxE=er; if(p.h<minH)minH=p.h; if(!in.held&&fabs(p.f[2])>maxN)maxN=fabs(p.f[2]);
-        if(t>=rel){ rel+=tick; const char*mn[]={"VYP","SMER","VYR","ZACH","BEZSIG"}; printf("%5.1f %6s | %6.0f %6.0f | %6.0f %6.0f    | %4.1f %6.1f %5.0f %5.1f | %6.0f %8.0f %8.0f %5.0f | %5.0f %4.2f %3.0f\n",t,mn[m],p.roll(),p.pitch(),st.rollDeg,st.pitchDeg,p.speed(),p.h,p.alpha()*R2D,-p.f[2],out[0],out[1],out[2],out[3],stabDebug.hdgErrDeg,st.accelWeight,st.uncertaintyDeg); }
+        if(t>=rel){ rel+=tick; int m=in.mode; const char*mn[]={"VYP","SMER","VYR","ZACH","BEZSIG"}; printf("%5.1f %6s | %6.0f %6.0f | %6.0f %6.0f    | %4.1f %6.1f %5.0f %5.1f | %6.0f %8.0f %8.0f %5.0f | %5.0f %4.2f %3.0f\n",t,mn[m],p.roll(),p.pitch(),st.rollDeg,st.pitchDeg,p.speed(),p.h,p.alpha()*R2D,-p.f[2],out[0],out[1],out[2],out[3],stabDebug.hdgErrDeg,st.accelWeight,st.uncertaintyDeg); }
         if(p.h<0&&!in.held){double dd[3];p.down(dd);printf("%5.1f  ZEM  naklon %.0f sklon %.0f V %.1f klesani %.1f m/s\n",t,p.roll(),p.pitch(),p.speed(),p.v[0]*dd[0]+p.v[1]*dd[1]+p.v[2]*dd[2]);break;}
     }
     printf("   => max. chyba odhadu %.1f deg, min. vyska %.1f m, max |n| %.1f g\n",maxE,minH,maxN);

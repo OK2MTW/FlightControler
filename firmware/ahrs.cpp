@@ -6,7 +6,7 @@
 
 Ahrs ahrs;
 
-void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs) {
+void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs, bool full) {
     if (!s.valid) return; // senzor nedostupný - ponech poslední známý stav (fail-safe: nemění se)
 
     AttitudeInputs in;
@@ -17,7 +17,12 @@ void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, 
     in.valid = true;
     in.armed = armed;
     in.throttlePct = throttlePct;
-    _filter.update(in, dtS, nowMs);
+    _filter.update(in, dtS, nowMs, full);
+    // rychlosti pro D členy vždy čerstvé, úhly z pomalé části (nejvýš o 1 cyklus starší)
+    _state.rollRateDps = s.gyroDps[0];
+    _state.pitchRateDps = s.gyroDps[1];
+    _state.yawRateDps = s.gyroDps[2];
+    if (!full) return;
     const AttitudeOutputs &o = _filter.out();
     _state.rollDeg = o.rollDeg;
     _state.pitchDeg = o.pitchDeg;
@@ -29,12 +34,10 @@ void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, 
     _state.forwardAccG = o.forwardAccG;
     _state.loadG = o.loadG;
     _state.still = o.still;
+    _state.sinRoll = o.sinRoll;
+    _state.cosRoll = o.cosRoll;
+    _state.cosPitch = o.cosPitch;
 
-    // rychlosti pro D členy a směrovku: přímo z gyra (bez dolaďované nuly -
-    // ta je jen zbytek desetin °/s po selfchecku)
-    _state.rollRateDps = s.gyroDps[0];
-    _state.pitchRateDps = s.gyroDps[1];
-    _state.yawRateDps = s.gyroDps[2];
 }
 
 void Ahrs::resetGyroBias() { _filter.resetBias(); }

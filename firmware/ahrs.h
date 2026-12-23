@@ -32,12 +32,13 @@ struct AhrsState {
     float forwardAccG = 0.0f;
     float loadG = 1.0f;
     bool still = false;
+    float sinRoll = 0.0f, cosRoll = 1.0f, cosPitch = 1.0f;
 };
 
 class Ahrs {
 public:
     // armed / throttlePct: fáze letu a detekce rozletu (attitude_filter.h)
-    void update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs);
+    void update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs, bool full = true);
     // Nová nula gyra ze selfchecku - zapomenout dolaďovanou (attitude_filter)
     void resetGyroBias();
     // Volat jen když je nový vzorek z HMC5883L (10-20 Hz) - používá

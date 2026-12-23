@@ -200,6 +200,9 @@ static void rtTaskFunc(void *) {
     uint32_t lastLoopMs = 0;
     uint32_t lastMagReadMs = 0;
     uint32_t loopCount = 0;
+    // vytížení RT smyčky [us] za poslední sekundu do [diag] (perioda 2000 us);
+    // průchod, který sám vypisuje [diag], se nepočítá
+    struct { uint32_t n = 0, sum = 0, max = 0, over = 0, ahrsSum = 0, ahrsMax = 0, stabSum = 0, stabMax = 0; } perf;
     RequestedAction pendingNeutralAction = ACTION_NONE; // Uložit/Ověřit středy, krok 6d
     uint8_t ntResult = 0, ntResultAxis = 0, ntResultSeq = 0;
 
@@ -214,6 +217,11 @@ static void rtTaskFunc(void *) {
         float dtS = (lastLoopMs == 0) ? (1.0f / RT_LOOP_HZ) : ((nowMs - lastLoopMs) / 1000.0f);
         if (dtS <= 0.0f) dtS = 1.0f / RT_LOOP_HZ;
         lastLoopMs = nowMs;
+
+        // ESP32-C3 nemá FPU: regulace a pomalá část filtru se do 2 ms najednou
+        // nevejdou (změřeno), proto se střídají. Gyro se čte a integruje
+        // každý cyklus (500 Hz), regulace a výstup na serva 250 Hz.
+        const bool mixTurn = (loopCount & 1) != 0;
 
         // 1) neblokující převzetí případných nových nastavení z web UI
         Settings pending;
@@ -331,7 +339,11 @@ static void rtTaskFunc(void *) {
             }
             // ARM a plyn (předchozí průchod) - fáze letu a detekce rozletu
             const float thrPct = haveChannels ? (float)crsfToPercent(chIn[g_settings.map.throttle - 1]) : -100.0f;
-            ahrs.update(calibratedSample, dtS, armingController.armed(), thrPct, nowMs);
+            const uint32_t t0 = micros();
+            ahrs.update(calibratedSample, dtS, armingController.armed(), thrPct, nowMs, !mixTurn);
+            const uint32_t us = micros() - t0;
+            perf.ahrsSum += us;
+            if (us > perf.ahrsMax) perf.ahrsMax = us;
         }
 
         bool accelCalJustFinished = false;
@@ -572,8 +584,8 @@ static void rtTaskFunc(void *) {
                           (unsigned)ntResult, (unsigned)axis);
         }
 
-        SystemState sysState = SYS_NORMAL;
-        uint8_t flightMode = 0;
+        static SystemState sysState = SYS_NORMAL; // platí i v cyklu bez regulace
+        static uint8_t flightMode = 0;
 
         if (haveChannels) {
             int16_t throttlePercent = crsfToPercent(chIn[g_settings.map.throttle - 1]);
@@ -604,7 +616,11 @@ static void rtTaskFunc(void *) {
                 sharedSettingsPublishApplied(g_settings);
             }
 
-            // 8) hlavní mixer
+            // 8) hlavní mixer (každý druhý cyklus)
+            if (mixTurn) {
+            static uint32_t lastMixMs = 0;
+            const float mixDtS = lastMixMs && nowMs != lastMixMs ? (nowMs - lastMixMs) / 1000.0f : 2.0f / RT_LOOP_HZ;
+            lastMixMs = nowMs;
             uint16_t chOut[CRSF_NUM_CHANNELS];
             const bool imuValid = imuOk;
             {
@@ -615,8 +631,14 @@ static void rtTaskFunc(void *) {
                 fp.altitudeM = altitudeTracker.altitudeM();
                 flightPhase.update(nowMs, fp, ahrs.state());
             }
-            stabilizerCompute(nowMs, dtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid,
+            const uint32_t stabT0 = micros();
+            stabilizerCompute(nowMs, mixDtS, chIn, chOut, g_settings, ahrs.state(), linkOk, imuValid,
                               armingController.armed(), sysState, flightMode);
+            {
+                const uint32_t us = micros() - stabT0;
+                perf.stabSum += us;
+                if (us > perf.stabMax) perf.stabMax = us;
+            }
 
             // 8a) Auto Trim (CH9, autotrim.h) - z korekci tohoto cyklu; nove
             // korekce plati od pristiho cyklu, do flash az po DISARM (6c)
@@ -715,16 +737,19 @@ static void rtTaskFunc(void *) {
             diagOut[4] = crsfToPercent(chOut[g_settings.map.throttle - 1]);
             diagSysState = (uint8_t)sysState;
             diagFlightMode = flightMode;
+            } // mixTurn
         }
 
         // 9c) diagnostika na USB sériovou linku 1x za sekundu - jen když je
         // připojený host (jinak by zápis do USB CDC mohl zdržet RT smyčku).
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
-        if (Serial && !bridge && nowMs - diagLastPrintMs >= 1000) {
+        const bool diagNow = Serial && !bridge && nowMs - diagLastPrintMs >= 1000;
+        if (diagNow) {
+            const uint32_t pn = perf.n ? perf.n : 1;
             diagLastPrintMs = nowMs;
             char matekTxt[32];
             matekIdentText(matekTxt, sizeof(matekTxt));
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s roll=%.1f pitch=%.1f aw=%.2f fl=%d hold=%d unc=%.0f air=%d lch=%.1f\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s roll=%.1f pitch=%.1f aw=%.2f fl=%d hold=%d unc=%.0f air=%d lch=%.1f loop=%lu/%luus n=%lu over=%lu ahrs=%lu/%lu stab=%lu/%lu\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -744,7 +769,11 @@ static void rtTaskFunc(void *) {
                           stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER], matekTxt,
                           ahrs.state().rollDeg, ahrs.state().pitchDeg, ahrs.state().accelWeight,
                           (int)ahrs.state().inFlight, (int)ahrs.state().dynHold,
-                          ahrs.state().uncertaintyDeg, (int)flightPhase.airborne(), flightPhase.launchFactor());
+                          ahrs.state().uncertaintyDeg, (int)flightPhase.airborne(), flightPhase.launchFactor(),
+                          (unsigned long)(perf.sum / pn), (unsigned long)perf.max, (unsigned long)perf.n, (unsigned long)perf.over,
+                          (unsigned long)(perf.ahrsSum / pn), (unsigned long)perf.ahrsMax,
+                          (unsigned long)(perf.stabSum / pn), (unsigned long)perf.stabMax);
+            perf = {};
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }
@@ -873,6 +902,13 @@ static void rtTaskFunc(void *) {
         sharedStatePublish(snap);
 
         esp_task_wdt_reset();
+        if (!diagNow) {
+            const uint32_t us = micros() - loopStartUs;
+            perf.n++;
+            perf.sum += us;
+            if (us > perf.max) perf.max = us;
+            if (us > RT_LOOP_PERIOD_MS * 1000UL) perf.over++;
+        }
         vTaskDelayUntil(&lastWake, period);
     }
 }

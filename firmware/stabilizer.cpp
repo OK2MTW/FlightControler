@@ -290,11 +290,9 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // nepouziva). Nula gyra je ze selfchecku (applyGyroBias). Drift se
     // neresi - drzi se natoceni, ne trat.
     {
-        float phi = ahrsState.rollDeg * DEG2RAD;
-        float theta = ahrsState.pitchDeg * DEG2RAD;
-        float ct = cosf(theta);
+        float ct = ahrsState.cosPitch;
         if (ct < 0.2f) ct = 0.2f; // svisly let - nepresne, jen nesmi pretect
-        float psiDot = (ahrsState.pitchRateDps * sinf(phi) + ahrsState.yawRateDps * cosf(phi)) / ct;
+        float psiDot = (ahrsState.pitchRateDps * ahrsState.sinRoll + ahrsState.yawRateDps * ahrsState.cosRoll) / ct;
         headingIntDeg = wrap180(headingIntDeg + psiDot * dtS);
     }
 
@@ -303,8 +301,8 @@ void stabilizerCompute(uint32_t nowMs, float dtS,
     // Duvera v polohu: po vypadku senzoru nebo zahlceni gyra se nejdriv jen
     // tlumi rotace, uhel se reguluje az po srovnani odhadu.
     const float conf = ahrsState.confidence;
-    const float cosRoll = cosf(ahrsState.rollDeg * DEG2RAD);
-    const float cosPitch = cosf(ahrsState.pitchDeg * DEG2RAD);
+    const float cosRoll = ahrsState.cosRoll;
+    const float cosPitch = ahrsState.cosPitch;
     // Skoro svisly let: naklon neni definovany (preskakuje o 180°)
     const float rollAngleK = conf * clampf(cosPitch / 0.5f, 0.0f, 1.0f);
     // Vyskovka meni sklon jen u modelu kridly vodorovne; na boku zataci a na

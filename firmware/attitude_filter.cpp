@@ -36,6 +36,7 @@
 #define BOOST_GATE_LO_G      0.10f   // po odečtení zatáčky širší hlídání velikosti (jen náklon)
 #define BOOST_GATE_HI_G      0.35f
 #define DISAGREE_DEG         25.0f   // trvalý rozpor (0,3 g vpřed dá jen 17°) ...
+#define DISAGREE_SIN2        0.1786f // sin²(DISAGREE_DEG)
 #define DISAGREE_S           1.5f    // ... tak dlouho = poloha je ztracená
 #define CONF_FULL_DEG        30.0f   // důvěra 1 do této nejistoty, 0 od CONF_ZERO_DEG
 #define CONF_ZERO_DEG        60.0f
@@ -52,9 +53,17 @@ void AttitudeFilter::reset() {
     *this = AttitudeFilter();
 }
 
-void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs) {
+void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs, bool full) {
     if (!in.valid) return; // senzor nedostupný - poslední známý stav
     if (dtS <= 0.0f || dtS > 0.1f) dtS = 0.002f;
+    const float dtGyroS = dtS;
+    _slowDtS += dtS;
+    if (!full && _init) {
+        integrate(in, dtGyroS);
+        return;
+    }
+    dtS = _slowDtS; // pomalá část: čas od minulé
+    _slowDtS = 0.0f;
 
     // dolní propust akcelerometru (vibrace motoru)
     const float k = dtS / (ACC_LPF_TAU_S + dtS);
@@ -117,6 +126,7 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     if (_inFlight && dynHold) w = 0.0f;
 
     float *q = _q;
+    // (bez goniometrie: ESP32-C3 nemá FPU a každé sin/atan2 stojí desítky us)
     // očekávaný směr tíže v ose těla
     const float vx = 2.0f * (q[1] * q[3] - q[0] * q[2]);
     const float vy = 2.0f * (q[0] * q[1] + q[2] * q[3]);
@@ -137,13 +147,15 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
                      clamp01((RATE_GATE_HI_DPS - rate) / (RATE_GATE_HI_DPS - RATE_GATE_LO_DPS));
             wRollB = boost * wb;
             wPitchB = boostP * wb;
-            eyB = (bz * vx - ax * vz) / bN;
-            exB = (by * vz - bz * vy) / bN;
-            ezB = (ax * vy - by * vx) / bN;
+            const float inv = 1.0f / bN;
+            eyB = (bz * vx - ax * vz) * inv;
+            exB = (by * vz - bz * vy) * inv;
+            ezB = (ax * vy - by * vx) * inv;
         }
     }
     if (w > 0.0f) {
-        const float ux = ax / aN, uy = ay / aN, uz = az / aN;
+        const float inv = 1.0f / aN;
+        const float ux = ax * inv, uy = ay * inv, uz = az * inv;
         ex = uy * vz - uz * vy;   // e = a x v (Mahony): otáčí odhad k naměřené tíži
         ey = uz * vx - ux * vz;
         ez = ux * vy - uy * vx;
@@ -153,15 +165,15 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     // (tíže + odstředivá síla míří do osy Z), náklon proto jen z gyra
     float wTurn = 1.0f;
     {
-        const float rollR = atan2f(2.0f * (q[0] * q[1] + q[2] * q[3]), 1.0f - 2.0f * (q[1] * q[1] + q[2] * q[2]));
-        float ct = sqrtf(vy * vy + vz * vz); // cos(pitch)
-        if (ct < 0.2f) ct = 0.2f;
-        const float psiDot = fabsf((g[1] * sinf(rollR) + g[2] * cosf(rollR)) / ct);
+        // ψ' = (q sinφ + r cosφ) / cosθ,  sinφ = vy / cosθ, cosφ = vz / cosθ
+        float ct2 = vy * vy + vz * vz; // cos²(pitch)
+        if (ct2 < 0.04f) ct2 = 0.04f;
+        const float psiDot = fabsf(g[1] * vy + g[2] * vz) / ct2;
         wTurn = clamp01((TURN_HI_DPS - psiDot) / (TURN_HI_DPS - TURN_LO_DPS));
     }
 
     // trvalý velký rozpor s akcelerometrem v klidném letu = poloha je ztracená
-    if (w * wTurn > 0.5f && ex * ex + ey * ey + ez * ez > sinf(DISAGREE_DEG * DEG2RAD) * sinf(DISAGREE_DEG * DEG2RAD)) {
+    if (w * wTurn > 0.5f && ex * ex + ey * ey + ez * ez > DISAGREE_SIN2) {
         _disagreeS += dtS;
         if (_disagreeS > DISAGREE_S) { _uncDeg = fmaxf(_uncDeg, 30.0f); _uncPitchDeg = fmaxf(_uncPitchDeg, 30.0f); }
     } else _disagreeS = 0.0f;
@@ -185,23 +197,21 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
         _biasDps[1] = clampAbs(_biasDps[1] - KI_GROUND * ey * dtS * RAD2DEG, BIAS_MAX_DPS);
     }
 
-    // integrace kvaternionu: q' = 0,5 q (x) (0, w)
-    const float wx = g[0] * DEG2RAD + cx, wy = g[1] * DEG2RAD + cy, wz = g[2] * DEG2RAD + cz;
-    const float h = 0.5f * dtS;
-    const float q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3];
-    q[0] += h * (-q1 * wx - q2 * wy - q3 * wz);
-    q[1] += h * ( q0 * wx + q2 * wz - q3 * wy);
-    q[2] += h * ( q0 * wy - q1 * wz + q3 * wx);
-    q[3] += h * ( q0 * wz + q1 * wy - q2 * wx);
-    const float n = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
-    if (n > 1e-6f) for (int i = 0; i < 4; i++) q[i] /= n;
-    else { q[0] = 1; q[1] = q[2] = q[3] = 0; }
+    _corr[0] = cx; _corr[1] = cy; _corr[2] = cz;
+    integrate(in, dtGyroS);
 
     float sp = 2.0f * (q[0] * q[2] - q[3] * q[1]);
     if (sp > 1.0f) sp = 1.0f;
     if (sp < -1.0f) sp = -1.0f;
-    _out.rollDeg = atan2f(2.0f * (q[0] * q[1] + q[2] * q[3]), 1.0f - 2.0f * (q[1] * q[1] + q[2] * q[2])) * RAD2DEG;
-    _out.pitchDeg = asinf(sp) * RAD2DEG;
+    const float oy = 2.0f * (q[0] * q[1] + q[2] * q[3]);
+    const float oz = 1.0f - 2.0f * (q[1] * q[1] + q[2] * q[2]);
+    const float cp = sqrtf(oy * oy + oz * oz);
+    _out.rollDeg = atan2f(oy, oz) * RAD2DEG;
+    _out.pitchDeg = atan2f(sp, cp) * RAD2DEG;
+    _out.cosPitch = cp;
+    const float icp = cp > 1e-4f ? 1.0f / cp : 0.0f;
+    _out.sinRoll = oy * icp;
+    _out.cosRoll = cp > 1e-4f ? oz * icp : 1.0f;
     _out.accelWeight = w;
     _out.inFlight = _inFlight;
     _out.dynHold = dynHold;
@@ -211,4 +221,23 @@ void AttitudeFilter::update(const AttitudeInputs &in, float dtS, uint32_t nowMs)
     _out.forwardAccG = -ax - sp;
     _out.loadG = _loadLpf;
     _out.still = _still;
+}
+
+void AttitudeFilter::integrate(const AttitudeInputs &in, float dtS) {
+    float *q = _q;
+    // integrace kvaternionu: q' = 0,5 q (x) (0, w)
+    const float wx = (in.gyroDps[0] - _biasDps[0]) * DEG2RAD + _corr[0];
+    const float wy = (in.gyroDps[1] - _biasDps[1]) * DEG2RAD + _corr[1];
+    const float wz = (in.gyroDps[2] - _biasDps[2]) * DEG2RAD + _corr[2];
+    const float h = 0.5f * dtS;
+    const float q0 = q[0], q1 = q[1], q2 = q[2], q3 = q[3];
+    q[0] += h * (-q1 * wx - q2 * wy - q3 * wz);
+    q[1] += h * ( q0 * wx + q2 * wz - q3 * wy);
+    q[2] += h * ( q0 * wy - q1 * wz + q3 * wx);
+    q[3] += h * ( q0 * wz + q1 * wy - q2 * wx);
+    // délka se za krok změní jen o ~1e-4, stačí normalizace 1. řádu
+    const float n2 = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+    if (n2 > 0.5f && n2 < 1.5f) { const float f = 1.5f - 0.5f * n2; for (int i = 0; i < 4; i++) q[i] *= f; }
+    else if (n2 > 1e-6f) { const float f = 1.0f / sqrtf(n2); for (int i = 0; i < 4; i++) q[i] *= f; }
+    else { q[0] = 1; q[1] = q[2] = q[3] = 0; }
 }

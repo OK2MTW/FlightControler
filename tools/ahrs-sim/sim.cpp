@@ -140,7 +140,7 @@ static Result run(Scenario sc, float T, bool useNew, unsigned seed, bool csv = f
         for (int k = 0; k < 3; k++) gyr[k] = tb[k] * R2D + bias[k] + 0.15f * n01(rng) + vib * 4 * sinf(vibPh * 1.3f + k);
         float er, ep;
         AttitudeInputs in{{gyr[0], gyr[1], gyr[2]}, {acc[0], acc[1], acc[2]}, true, s.armed, s.thr};
-        nf.update(in, DT, (uint32_t)(t * 1000));
+        nf.update(in, DT, (uint32_t)(t * 1000), !(i & 1));
         of.update(acc, gyr);
         float estR = useNew ? nf.out().rollDeg : of.roll, estP = useNew ? nf.out().pitchDeg : of.pitch;
         // u přemetu jen mimo smyčku (Eulerovy úhly tam skáčou)
