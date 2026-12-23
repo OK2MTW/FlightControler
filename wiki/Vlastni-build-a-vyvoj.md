@@ -54,7 +54,7 @@ Podrobně: [docs/build.md](https://github.com/OK2MTW/FlightControler/blob/main/d
 
 ## FW Mateku přes USB modulu (od FW 1.5.0)
 
-**Netestováno.** Platí jen pro Matek s vlastním FW a zavaděčem
+Ověřeno na stole s FC IO 0.4.0 (16 kB za 9 s). Platí jen pro Matek s vlastním FW a zavaděčem
 [FCBL](https://github.com/OK2MTW/FCBL) v2 (např.
 [CRSF-PWM Stabilizer](https://github.com/OK2MTW/CRSF-PWM-Stabilizer)),
 ne pro původní FW Mateku. Modul ESP funguje jako most mezi USB a

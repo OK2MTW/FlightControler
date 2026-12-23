@@ -691,6 +691,10 @@ DATA / END) a ukáže verzi, zavaděč a číslo modulu. Přerušený přenos
 nechává desku v zavaděči, stačí ho spustit znovu. Při otevření portu
 nenastavuje DTR/RTS, aby se modul neresetoval.
 
+Ověřeno 2026-12-23 na stole (FW 1.5.0, FC IO 0.4.0 na Mateku, ELRS se
+spojením): `info` i `flash` (16 kB za 9 s, ~2 kB/s), po skončení mostu
+ESP zase posílá kanály.
+
 ## Otevřené body
 
 - Pořadí/mapování pozic CH7 (-100/0/+100 → která odpovídá kterému
