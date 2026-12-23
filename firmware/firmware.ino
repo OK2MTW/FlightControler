@@ -312,7 +312,17 @@ static void rtTaskFunc(void *) {
         ImuSample calibratedSample = rawSample;
         applyAccelCalibration(calibratedSample, g_settings);
         applyGyroBias(calibratedSample, g_settings);
-        ahrs.update(calibratedSample, dtS);
+        {
+            // nová nula gyra ze selfchecku -> zapomenout dolaďovanou (attitude_filter.h)
+            static float lastBias[3] = {0, 0, 0};
+            if (memcmp(lastBias, g_settings.cal.gyroBiasDps, sizeof(lastBias)) != 0) {
+                memcpy(lastBias, g_settings.cal.gyroBiasDps, sizeof(lastBias));
+                ahrs.resetGyroBias();
+            }
+            // ARM a plyn (předchozí průchod) - fáze letu a detekce rozletu
+            const float thrPct = haveChannels ? (float)crsfToPercent(chIn[g_settings.map.throttle - 1]) : -100.0f;
+            ahrs.update(calibratedSample, dtS, armingController.armed(), thrPct, nowMs);
+        }
 
         bool accelCalJustFinished = false;
         if (accelCalWizard.active()) {
@@ -695,7 +705,7 @@ static void rtTaskFunc(void *) {
             diagLastPrintMs = nowMs;
             char matekTxt[32];
             matekIdentText(matekTxt, sizeof(matekTxt));
-            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s\n",
+            Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f matek=%s roll=%.1f pitch=%.1f aw=%.2f fl=%d hold=%d\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",
                           (int)g_settings.dshotMode, (int)dshotEscActive(), (int)gimbalCalWizard.active(),
                           diagSysState, diagFlightMode, diagOut[0], diagOut[1], diagOut[2], diagOut[3], diagOut[4],
@@ -712,7 +722,9 @@ static void rtTaskFunc(void *) {
                           (int)armingController.armed(), (unsigned)armingController.block(),
                           altitudeTracker.altitudeM(), (unsigned)autoTrim.phase(), (unsigned)autoTrim.lastResult(),
                           stabDebug.trimAppliedPct[AXIS_AILERON_L], stabDebug.trimAppliedPct[AXIS_AILERON_R],
-                          stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER], matekTxt);
+                          stabDebug.trimAppliedPct[AXIS_ELEVATOR], stabDebug.trimAppliedPct[AXIS_RUDDER], matekTxt,
+                          ahrs.state().rollDeg, ahrs.state().pitchDeg, ahrs.state().accelWeight,
+                          (int)ahrs.state().inFlight, (int)ahrs.state().dynHold);
             diagGyroMaxDps = 0;
             diagAccDevMaxG = 0;
         }

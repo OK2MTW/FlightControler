@@ -14,11 +14,37 @@ magnetometru a GPS.
 
 - GY-86 (MPU-6050 gyro+accel, HMC5883L kompas, MS5611 baro), viz
   functional-spec.md.
-- **Roll a pitch**: komplementární filtr (případně Mahony bez mag
-  korekce) kombinující integraci gyroskopu (rychlá odezva) s
-  accel-odvozeným gravitačním vektorem (dlouhodobá reference proti
-  driftu) – stejný princip jako INAV/Betaflight IMU fusion pro ANGLE
-  mode.
+- **Roll a pitch** (od FW 1.7.0, [attitude_filter.h](../firmware/attitude_filter.h)):
+  integrace gyra ve 3D (kvaternion) a pomalá oprava driftu
+  akcelerometrem (Mahony, P člen), jen když akcelerometr měří tíži:
+  - `| |a| - 1 g |` (dolní propust 5 Hz) pod 0,02 g plná důvěra, nad
+    0,08 g žádná – zrychlení 0,3 g vpřed dá 1,044 g;
+  - otáčení pod 20 °/s plná důvěra, nad 60 °/s žádná (odstředivé
+    zrychlení v přemetu, zatáčce);
+  - náklon se z akcelerometru neopravuje v zatáčce (změna kurzu nad
+    3–10 °/s) – v koordinované zatáčce akcelerometr ukazuje vždy
+    „vodorovně“;
+  - po rázu (`| |a| - 1 g | > 0,35 g`, hod) a po přidání plynu o 30 %
+    za 0,5 s (rozlet) 2,5 s jen gyro;
+  - za letu oprava nejvýš 2 °/s, sklon slaběji (P 0,10) než náklon
+    (P 0,30): zrychlení vpřed/vzad kazí jen sklon;
+  - na zemi (před prvním ARM, nebo DISARM a 3 s klid) rychlá oprava
+    (P 2,0, ~0,5 s) a dolaďování nuly gyra (I člen); za letu se nula
+    nemění. DISARM ve vzduchu (větroň) letové zesílení nechává.
+- **Proč** (let 2026-12-23): starý komplementární filtr (0,98 při
+  500 Hz, časová konstanta 0,1 s) při hodu ukázal sklon +50 až +70°
+  (setrvačnost při zrychlení vpřed vypadá jako tíže dozadu) a
+  stabilizace dala výškovku dolů; v zatáčce ukazoval „vodorovně“.
+- **Simulace** [tools/ahrs-sim](../tools/ahrs-sim/sim.cpp)
+  (`powershell -ExecutionPolicy Bypass -File .\tools\ahrs-sim\run.ps1`):
+  hod z ruky, zatáčka 30°, zrychlení 0,3 g a brzdění, pád po ocase,
+  přemet, větroň po DISARM, 5 min smíšeného letu. Max. chyba
+  (starý → nový): hod 68° → 0,3°, zatáčka 31° → 1,1°, zrychlení
+  27° → 4°, pád po ocase 50° → 3,4°, 5 min 26° → 2,5°. Při 3× větší
+  zbytkové nule gyra (0,9 °/s) do ~10° (pád po ocase).
+- Kompas se ani tady nepoužívá (pravidlo projektu). Rychlost (GPS,
+  odloženo) by dovolila odečíst zrychlení přímo; bez ní se akcelerometr
+  při zrychlení ignoruje.
 - **Yaw**: HMC5883L se používá **jen jako informativní telemetrie**
   (kurz), nikdy pro regulaci – rozhodnutí uživatele: kompas je citlivý
   na elektrické/magnetické rušení (motor, kabely), stabilizace na něm

@@ -2,9 +2,12 @@
 #include "mpu6050.h"
 #include "hmc5883l.h"
 #include "settings.h"
+#include "attitude_filter.h"
 
 // ---------------------------------------------------------------------
-// Komplementární filtr pro odhad roll/pitch. Yaw regulace (rudder)
+// Odhad roll/pitch: od FW 1.7.0 attitude_filter.h (gyro ve 3D + pomalá
+// oprava akcelerometrem jen bez zrychlení; do 1.6.0 komplementární filtr,
+// který při hodu ukázal příď nahoru). Yaw regulace (rudder)
 // nadále nepoužívá kompas (rate-damping z gyroDps[2]) - HMC5883L
 // heading je jen informativní telemetrie, viz docs/algorithm.md.
 //
@@ -20,11 +23,18 @@ struct AhrsState {
     float yawRateDps = 0.0f;   // přímý přepis z gyra (rudder rate-damping)
     float headingDeg = 0.0f;   // 0-360, jen informativní (přesnost dle kalibrace kompasu)
     bool headingValid = false;
+    // diagnostika filtru (attitude_filter.h)
+    float accelWeight = 0.0f;  // 0..1 důvěra v akcelerometr v tomto kroku
+    bool inFlight = false;     // letové zesílení (po ARM)
+    bool dynHold = false;      // pauza akcelerometru po zrychlení / přidání plynu
 };
 
 class Ahrs {
 public:
-    void update(const ImuSample &s, float dtS);
+    // armed / throttlePct: fáze letu a detekce rozletu (attitude_filter.h)
+    void update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs);
+    // Nová nula gyra ze selfchecku - zapomenout dolaďovanou (attitude_filter)
+    void resetGyroBias();
     // Volat jen když je nový vzorek z HMC5883L (10-20 Hz) - používá
     // aktuální rollDeg/pitchDeg pro tilt-kompenzaci headingu. Aplikuje
     // hard-iron/scale kalibraci (s.cal.mag*) a přemapování os
@@ -35,7 +45,7 @@ public:
 
 private:
     AhrsState _state;
-    bool _initialized = false;
+    AttitudeFilter _filter;
 };
 
 extern Ahrs ahrs;

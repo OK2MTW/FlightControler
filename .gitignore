@@ -26,3 +26,4 @@ tools/websim/node_modules/
 
 # Pracovni snimky ze simulatoru (tools/websim/shots.mjs); snimky pro wiki jsou ve wiki/img
 docs/img/
+tools/ahrs-sim/out-*.csv

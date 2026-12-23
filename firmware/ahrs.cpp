@@ -3,32 +3,36 @@
 
 #define RAD2DEG 57.29577951308232f
 #define DEG2RAD 0.017453292519943295f
-#define COMPLEMENTARY_ALPHA 0.98f
 
 Ahrs ahrs;
 
-void Ahrs::update(const ImuSample &s, float dtS) {
+void Ahrs::update(const ImuSample &s, float dtS, bool armed, float throttlePct, uint32_t nowMs) {
     if (!s.valid) return; // senzor nedostupný - ponech poslední známý stav (fail-safe: nemění se)
 
-    float ax = s.accelG[0], ay = s.accelG[1], az = s.accelG[2];
-    float accelRoll = atan2f(ay, az) * RAD2DEG;
-    float accelPitch = atan2f(-ax, sqrtf(ay * ay + az * az)) * RAD2DEG;
-
-    if (!_initialized) {
-        _state.rollDeg = accelRoll;
-        _state.pitchDeg = accelPitch;
-        _initialized = true;
-    } else {
-        float gyroRoll = _state.rollDeg + s.gyroDps[0] * dtS;
-        float gyroPitch = _state.pitchDeg + s.gyroDps[1] * dtS;
-        _state.rollDeg = COMPLEMENTARY_ALPHA * gyroRoll + (1.0f - COMPLEMENTARY_ALPHA) * accelRoll;
-        _state.pitchDeg = COMPLEMENTARY_ALPHA * gyroPitch + (1.0f - COMPLEMENTARY_ALPHA) * accelPitch;
+    AttitudeInputs in;
+    for (int i = 0; i < 3; i++) {
+        in.gyroDps[i] = s.gyroDps[i];
+        in.accelG[i] = s.accelG[i];
     }
+    in.valid = true;
+    in.armed = armed;
+    in.throttlePct = throttlePct;
+    _filter.update(in, dtS, nowMs);
+    const AttitudeOutputs &o = _filter.out();
+    _state.rollDeg = o.rollDeg;
+    _state.pitchDeg = o.pitchDeg;
+    _state.accelWeight = o.accelWeight;
+    _state.inFlight = o.inFlight;
+    _state.dynHold = o.dynHold;
 
+    // rychlosti pro D členy a směrovku: přímo z gyra (bez dolaďované nuly -
+    // ta je jen zbytek desetin °/s po selfchecku)
     _state.rollRateDps = s.gyroDps[0];
     _state.pitchRateDps = s.gyroDps[1];
     _state.yawRateDps = s.gyroDps[2];
 }
+
+void Ahrs::resetGyroBias() { _filter.resetBias(); }
 
 // Vybere a zohlední znaménko surové osy magnetometru dle remap kódu
 // (1/-1=raw[0], 2/-2=raw[1], 3/-3=raw[2]) - viz settings.h.
