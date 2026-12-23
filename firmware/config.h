@@ -38,6 +38,10 @@
 #define CRSF_CHANNEL_MAX   1811
 #define CRSF_MAX_FRAME_LEN 64
 
+// USB most k Mateku (matek_bridge.h): bez dat z PC se most po této době
+// sám ukončí a ESP zase posílá Mateku kanály.
+#define MATEK_BRIDGE_IDLE_MS 3000
+
 // ---------------------------------------------------------------------
 // SBUS (alternativní vstupní protokol, viz sbus.h)
 // ---------------------------------------------------------------------

@@ -52,6 +52,24 @@ powershell -ExecutionPolicy Bypass -File .\tools\build.ps1 -Upload -Port COM5   
 
 Podrobně: [docs/build.md](https://github.com/OK2MTW/FlightControler/blob/main/docs/build.md).
 
+## FW Mateku přes USB modulu (od FW 1.5.0)
+
+**Netestováno.** Platí jen pro Matek s vlastním FW a zavaděčem
+[FCBL](https://github.com/OK2MTW/FCBL) v2 (např.
+[CRSF-PWM Stabilizer](https://github.com/OK2MTW/CRSF-PWM-Stabilizer)),
+ne pro původní FW Mateku. Modul ESP funguje jako most mezi USB a
+Matekem, Matek se přeprogramuje bez odpojování:
+
+```powershell
+python tools\matekfw.py --port COM5 info                    # FW, zavaděč a číslo modulu v Mateku
+python tools\matekfw.py --port COM5 flash mstab-1.1.0.bin   # nahrání FW
+```
+
+- Jen v DISARM a s výstupem přes Matek. Po dobu mostu Matek nedostává
+  kanály, přejde do failsafe a motor je vypnutý.
+- Přerušené nahrávání nechá Matek v zavaděči, stačí příkaz zopakovat.
+- Potřeba Python 3 s balíčkem `pyserial`.
+
 ## Simulátor web UI
 
 Web UI se dá ladit na PC bez modulu. Simulátor napodobuje API modulu

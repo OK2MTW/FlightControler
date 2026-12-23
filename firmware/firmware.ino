@@ -42,6 +42,7 @@
 #include "dshot_esc.h"
 #include "pwm_servo.h"
 #include "battery.h"
+#include "matek_bridge.h"
 
 static HardwareSerial &SerialRx = Serial0;   // vstup od přijímače, GPIO20/21 (CRSF nebo SBUS)
 static HardwareSerial SerialPwm(1);          // UART_PWM, GPIO2/3 (UART1), vždy CRSF
@@ -188,6 +189,7 @@ static void rtTaskFunc(void *) {
     if (g_settings.outputMode == OUTPUT_DIRECT_PWM) {
         pwmServoInit();
     } else {
+        SerialPwm.setRxBufferSize(1024); // rezerva pro USB most (matek_bridge.h)
         SerialPwm.begin(CRSF_BAUDRATE, SERIAL_8N1, PIN_UART_PWM_RX, PIN_UART_PWM_TX);
     }
     Serial.println("[rt] receiver uart ready, entering loop");
@@ -344,6 +346,15 @@ static void rtTaskFunc(void *) {
         // 4b) napětí baterie (GP0/ADC1_0, odporový dělič) - neblokující, viz battery.h
         batteryUpdate(g_settings);
 
+        // 4c) USB most k Mateku (matek_bridge.h) - nahrání FW / číslo modulu z PC.
+        // Jen v DISARM a s výstupem přes Matek; po dobu mostu ESP na UART
+        // k Mateku nic nepíše a nečte z něj (Matek bez kanálů = failsafe).
+        const char *bridgeRefuse = nullptr;
+        if (g_settings.outputMode != OUTPUT_CRSF_CONVERTER) bridgeRefuse = "output not via Matek";
+        else if (armingController.armed()) bridgeRefuse = "armed";
+        else if (gimbalCalWizard.active()) bridgeRefuse = "gimbal calibration";
+        const bool bridge = matekBridgeUpdate(Serial, SerialPwm, nowMs, bridgeRefuse);
+
         // 5) neblokující zpracování příchozích bajtů od přijímače (CRSF nebo SBUS)
         while (SerialRx.available()) {
             uint8_t b = (uint8_t)SerialRx.read();
@@ -362,7 +373,7 @@ static void rtTaskFunc(void *) {
                         haveChannels = true;
                         lastFrameMs = nowMs;
                         rateTracker.onFrame(nowMs);
-                    } else if (g_settings.outputMode == OUTPUT_CRSF_CONVERTER) {
+                    } else if (g_settings.outputMode == OUTPUT_CRSF_CONVERTER && !bridge) {
                         // Ostatní rámce od přijímače (hlavně LINK_STATISTICS) přeposlat
                         // Matek převodníku beze změny - ten jinak vidí jen RC_CHANNELS
                         // a nemusí spojení považovat za platné (skutečný ELRS
@@ -387,7 +398,7 @@ static void rtTaskFunc(void *) {
         // obrana proti nesmyslnému vstupu). Kombinuje se s vlastní
         // telemetrií (Attitude/BaroAltitude) v kroku 10 - každý typ
         // rámce se posílá samostatně, přijímač je jen předá dál k TX.
-        while (g_settings.outputMode == OUTPUT_CRSF_CONVERTER && SerialPwm.available()) {
+        while (g_settings.outputMode == OUTPUT_CRSF_CONVERTER && !bridge && SerialPwm.available()) {
             uint8_t b = (uint8_t)SerialPwm.read();
             diagMatekRxBytes++;
             if (matekTelemetryParser.processByte(b)) {
@@ -638,13 +649,15 @@ static void rtTaskFunc(void *) {
             // motoru (viz gimbal_cal.h).
             if (!gimbalCalWizard.active()) {
                 if (g_settings.outputMode == OUTPUT_CRSF_CONVERTER) {
-                    uint8_t payload[22];
-                    crsfPackChannels(chOut, payload);
-                    uint8_t frame[CRSF_MAX_FRAME_LEN];
-                    uint8_t frameLen = crsfBuildFrame(frame, CRSF_ADDR_FLIGHT_CONTROLLER, CRSF_FRAMETYPE_RC_CHANNELS, payload, 22);
-                    if (frameLen > 0) {
-                        SerialPwm.write(frame, frameLen);
-                        diagMatekTxFrames++;
+                    if (!bridge) { // USB most: Matek dostává jen data z PC
+                        uint8_t payload[22];
+                        crsfPackChannels(chOut, payload);
+                        uint8_t frame[CRSF_MAX_FRAME_LEN];
+                        uint8_t frameLen = crsfBuildFrame(frame, CRSF_ADDR_FLIGHT_CONTROLLER, CRSF_FRAMETYPE_RC_CHANNELS, payload, 22);
+                        if (frameLen > 0) {
+                            SerialPwm.write(frame, frameLen);
+                            diagMatekTxFrames++;
+                        }
                     }
                 } else { // OUTPUT_DIRECT_PWM
                     pwmServoWrite(AXIS_AILERON_L, crsfToPercent(chOut[g_settings.map.aileronL - 1]));
@@ -670,7 +683,7 @@ static void rtTaskFunc(void *) {
         // 9c) diagnostika na USB sériovou linku 1x za sekundu - jen když je
         // připojený host (jinak by zápis do USB CDC mohl zdržet RT smyčku).
         // Bring-up/test na stole bez WiFi (ta se vypíná při throttle > 15 %).
-        if (Serial && nowMs - diagLastPrintMs >= 1000) {
+        if (Serial && !bridge && nowMs - diagLastPrintMs >= 1000) {
             diagLastPrintMs = nowMs;
             Serial.printf("[diag] link=%d out=%s esc=%d/%d gcal=%d sys=%d mode=%d AilL=%d AilR=%d Ele=%d Rud=%d Thr=%d matekTx=%lu matekRx=%luB/%luf(last 0x%02X) rxLinkStats=%lu wifiKeep=%d heap=%u/%u tls=%lu batt=%.2f matekBatt=%.1f(%s) telem=own%lu/fwd%lu/drop%lu/supp%lu land=%d still=%.1f proof=%u gmax=%.1f adev=%.3f arm=%d blk=%u alt=%.1f at=%u/%u trim=%.1f/%.1f/%.1f/%.1f\n",
                           (int)linkOk, g_settings.outputMode == OUTPUT_CRSF_CONVERTER ? "crsf" : "pwm",

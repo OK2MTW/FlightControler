@@ -670,6 +670,27 @@ v `/api/version`, stejně se jmenuje balíček. Aplikace porovnává verze
 starší než každou `X.Y.Z`. Vedle verze ukazuje datum kompilace, které
 rozliší buildy se stejným číslem.
 
+### FW Mateku přes USB modulu (od FW 1.5.0)
+
+Pro Matek s vlastním FW a zavaděčem [FCBL](https://github.com/OK2MTW/FCBL)
+v2 (např. CRSF-PWM Stabilizer, ne původní FW Mateku). PC pošle na USB
+sériovou linku řádek `#matek-bridge`, modul odpoví `#bridge on` (nebo
+`#bridge refused: <důvod>`) a dál bajty mezi USB a UARTem k Mateku
+(GP2/GP3, 420000 Bd) jen předává ([matek_bridge.h](../firmware/matek_bridge.h)):
+
+- Mateku se po dobu mostu neposílají kanály ani rámce od přijímače,
+  rámce od Mateku nejdou do telemetrie a `[diag]` se nevypisuje.
+- Jen v DISARM a ve výstupním režimu přes Matek; ARM most hned ukončí
+  (`#bridge off: armed`). Matek bez kanálů přejde do failsafe a motor
+  vypne jeho vlastní FW.
+- Bez dat z PC se most po 3 s sám ukončí (`#bridge off: idle`).
+
+Nástroj `tools/matekfw.py` (`info`, `flash <soubor.bin>`) přes most
+nahraje FW rádiovým režimem FCBL v2 (příkaz 0x03 aplikaci, pak START /
+DATA / END) a ukáže verzi, zavaděč a číslo modulu. Přerušený přenos
+nechává desku v zavaděči, stačí ho spustit znovu. Při otevření portu
+nenastavuje DTR/RTS, aby se modul neresetoval.
+
 ## Otevřené body
 
 - Pořadí/mapování pozic CH7 (-100/0/+100 → která odpovídá kterému
